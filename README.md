@@ -10,9 +10,10 @@
 </p>
 
 <p>
-  <a href="https://github.com/1972124398/astrbot_plugin_play_together/releases/latest/download/astrbot_plugin_play_together.zip"><strong>下载 ZIP</strong></a> ·
+  <a href="https://github.com/1972124398/astrbot_plugin_play_together/releases/latest"><strong>下载 ZIP</strong></a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="docs/CONFIGURATION.md">配置文档</a> ·
+  <a href="docs/RELAY.md">公网网页游戏</a> ·
   <a href="https://github.com/1972124398/astrbot_plugin_play_together/issues/new/choose">问题反馈</a>
 </p>
 
@@ -56,6 +57,10 @@ https://github.com/1972124398/astrbot_plugin_play_together
 ```
 
 群聊与私聊在一个目标选择框里设置，共用一套节奏。默认主动目标为空，手动开局可以直接使用。
+
+## 公网网页游戏
+
+需要从公网打开网页游戏邀请时，在云服务器部署独立的[陪它玩中继](https://github.com/1972124398/astrbot-play-together-relay)，AstrBot 仍可运行在家中或内网。网页中继需要带相应设置的插件 **0.8.0 或更新版本**。当前 GitHub `main` 的 **0.3.4** 支持聊天小游戏。[查看兼容性与部署步骤](docs/RELAY.md)
 
 ## 玩起来是什么样
 
@@ -132,6 +137,7 @@ https://github.com/1972124398/astrbot_plugin_play_together
 | 文档 | 内容 |
 | --- | --- |
 | [配置参考](docs/CONFIGURATION.md) | 游戏、统一目标、规则、节奏与常见问题 |
+| [公网网页游戏](docs/RELAY.md) | 插件兼容性、云端部署与本地配置 |
 | [工作方式与扩展](docs/DEVELOPMENT.md) | 后台处理、已有插件配合与游戏扩展入口 |
 | [更新记录](CHANGELOG.md) | 版本变化 |
 
