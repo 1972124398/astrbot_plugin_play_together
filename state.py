@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import tempfile
 import uuid
 from dataclasses import dataclass, field
@@ -25,6 +26,20 @@ class Room:
     last_public: str = ""
     seen: list[str] = field(default_factory=list)
     paused_public: str = ""
+    messages: list[dict] = field(default_factory=list)
+    outcome: str = ""
+    retention: float = 7 * 86400
+    ai_due: float = 0
+    channel: str = "web"
+    chat_focus: bool = False  # legacy saves
+
+    def record(self, role, text, kind="game", now=None):
+        if text:
+            message = {"id": uuid.uuid4().hex, "role": role, "text": text,
+                       "kind": kind, "time": self.updated if now is None else now}
+            self.messages.append(message)
+            self.messages = self.messages[-120:]
+            return message
 
 
 @dataclass
@@ -36,6 +51,20 @@ class Target:
     last_result: str = ""
     recent: list[dict] = field(default_factory=list)
     last_room_id: str = ""
+    last_room: dict = field(default_factory=dict)
+    chats: dict[str, list[dict]] = field(default_factory=dict)
+
+
+@dataclass
+class WebAccess:
+    scope: str
+    origin: str
+    player_id: str
+    player_name: str
+    expires: float
+    invitation: str = ""
+    receipts: list[dict] = field(default_factory=list)
+    game: str = ""
 
 
 @dataclass
@@ -47,6 +76,7 @@ class PlayState:
     revision: int = 0
     invite_day: str = ""
     invites_today: int = 0
+    accesses: dict[str, WebAccess] = field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, data):
@@ -58,6 +88,8 @@ class PlayState:
             state.rooms[scope] = Room(**room)
         for origin, target in data.get("targets", {}).items():
             state.targets[origin] = Target(**target)
+        for digest, access in data.get("accesses", {}).items():
+            state.accesses[digest] = WebAccess(**access)
         return state
 
     def touch(self, now, delay, origin="", human=True):
@@ -68,23 +100,35 @@ class PlayState:
             self.targets.setdefault(origin, Target()).ignored = False
 
     def expire(self, now):
+        self.accesses = {key: access for key, access in self.accesses.items() if access.expires > now}
         expired = []
         for scope, room in list(self.rooms.items()):
             if room.expires <= now:
-                self.rooms.pop(scope)
                 expired.append(scope)
-                if room.phase == "invite":
+                if room.phase == "playing":
+                    room.phase = "paused"
+                    room.revision += 1
+                    room.paused_public = room.last_public
+                    room.expires = now + room.retention
+                    room.ai_due = 0
+                    room.record("system", "先帮你留着这一局，回来接着玩。")
+                elif room.phase == "invite":
+                    self.rooms.pop(scope)
                     self.targets.setdefault(room.origin, Target()).ignored = True
                 else:
-                    self.finish(room, "先收起来，之后想玩再继续开一局。", now)
+                    self.rooms.pop(scope)
+                    self.finish(room, "这局已收好，想玩时可以再来一局。", now)
         return expired
 
-    def finish(self, room, result, now):
+    def finish(self, room, result, now, snapshot=None):
         target = self.targets.setdefault(room.origin, Target())
         target.last_game = room.game
         target.last_player = room.player_id
         target.last_result = result
         target.last_room_id = room.uid
+        target.last_room = snapshot or {"id": room.uid, "game": room.game, "phase": "finished",
+                                        "revision": room.revision, "last_reply": result,
+                                        "messages": room.messages, "outcome": room.outcome}
         target.recent.append({"game": room.game, "result": result[:500], "time": now})
         target.recent = target.recent[-4:]
 
@@ -104,7 +148,13 @@ class Store:
     def load(self):
         if not self.path.exists():
             return PlayState()
-        return PlayState.from_dict(json.loads(self.path.read_text(encoding="utf-8")))
+        try:
+            return PlayState.from_dict(json.loads(self.path.read_text(encoding="utf-8")))
+        except (ValueError, TypeError, AttributeError):
+            # Preserve recoverable user data before the plugin starts fresh.
+            backup = self.path.with_name("play.invalid-" + uuid.uuid4().hex[:8] + ".json")
+            shutil.copyfile(self.path, backup)
+            raise ValueError("Invalid game state; original saved as " + backup.name) from None
 
     def save(self, data):
         descriptor, temporary = tempfile.mkstemp(prefix="play-", suffix=".tmp", dir=self.path.parent)

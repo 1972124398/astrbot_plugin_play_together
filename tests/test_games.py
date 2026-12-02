@@ -87,3 +87,29 @@ class GameTests(unittest.TestCase):
             restored = store.load().rooms["scope"]
             self.assertEqual(restored.data["answer"], 17)
             self.assertNotIn("17", restored.last_public)
+
+    def test_idle_room_pauses_then_expires_after_its_retention(self):
+        state = PlayState()
+        room = Room("scope", "origin", "number", "playing", 100, 200,
+                    data={"answer": 17}, last_public="比12大", retention=1000)
+        state.rooms["scope"] = room
+        state.expire(201)
+        self.assertEqual(room.phase, "paused")
+        self.assertEqual(room.data["answer"], 17)
+        self.assertEqual(room.expires, 1201)
+        self.assertEqual(room.revision, 1)
+        self.assertEqual(state.expire(1200), [])
+        state.expire(1202)
+        self.assertFalse(state.rooms)
+        self.assertEqual(state.targets["origin"].last_room_id, room.uid)
+
+    def test_bad_save_is_preserved_before_recovery(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = Store(folder)
+            original = '{"rooms":'
+            store.path.write_text(original, encoding="utf-8")
+            with self.assertRaises(ValueError):
+                store.load()
+            backups = list(Path(folder).glob("play.invalid-*.json"))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_text(encoding="utf-8"), original)

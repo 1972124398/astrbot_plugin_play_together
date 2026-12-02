@@ -1,0 +1,144 @@
+"""End-to-end: browser HTTP -> cloud WS -> local plugin -> actual game worker."""
+
+import asyncio
+import importlib.util
+import json
+import sys
+import unittest
+import uuid
+from pathlib import Path
+from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+CLOUD = Path(__file__).resolve().parents[2] / "astrbot-play-together-relay/server.py"
+AVAILABLE = CLOUD.is_file() and all(importlib.util.find_spec(name) is not None for name in ("astrbot", "aiohttp"))
+if AVAILABLE:
+    import aiohttp
+    from aiohttp.test_utils import TestServer
+    import test_plugin as fixtures
+    from astrbot_plugin_play_together.state import Store
+    spec = importlib.util.spec_from_file_location("play_together_cloud_test", CLOUD)
+    cloud = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cloud)
+
+KEY = "test-cloud-relay-key-more-than-32-chars"
+
+
+@unittest.skipUnless(AVAILABLE, "Requires SDK, aiohttp and the sibling relay source")
+class CloudRelayTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.fixture = fixtures.PluginTests()
+        await self.fixture.asyncSetUp()
+        self.addAsyncCleanup(self.fixture.asyncTearDown)
+        self.plugin = self.fixture.plugin
+        self.cloud_app = cloud.create_app(KEY)
+        self.server = TestServer(self.cloud_app)
+        await self.server.start_server()
+        self.addAsyncCleanup(self.server.close)
+        self.url = str(self.server.make_url(""))
+        self.plugin.config.update(web_enabled=True, web_port=0, web_relay_url=self.url, web_relay_key=KEY,
+                                  web_host="127.0.0.1", web_public_url="http://unused-lan-address:8765")
+        await self.plugin.web.start()
+        await self.connected()
+        self.client = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True), trust_env=False)
+        self.addAsyncCleanup(self.client.close)
+        self.link = await self.plugin.room_link(self.fixture.event("陪我玩五子棋"), "gomoku")
+        async with self.client.post(self.url + "/api/session", json={"token": urlsplit(self.link).fragment},
+                                    headers={"Origin": self.url}) as response:
+            self.assertEqual(response.status, 200, await response.text())
+            self.assertTrue(response.cookies["play_room"]["httponly"])
+            self.initial = await response.json()
+
+    async def connected(self):
+        for _ in range(200):
+            ws = self.cloud_app[cloud.RELAY].ws
+            if self.plugin.web.available and ws is not None and not ws.closed:
+                return
+            await asyncio.sleep(.02)
+        self.fail("Local plugin did not connect to relay: " + str(self.plugin.web.availability()))
+
+    async def state(self):
+        async with self.client.get(self.url + "/api/state") as response:
+            self.assertEqual(response.status, 200, await response.text())
+            return await response.json()
+
+    async def action(self, action, value="", body=None):
+        if body is None:
+            state = await self.state()
+            room = state["room"] or state["previous"]
+            body = {"id": uuid.uuid4().hex, "action": action, "value": value,
+                    "room_id": room["id"] if room else None, "revision": room["revision"] if state["room"] else None}
+        async with self.client.post(self.url + "/api/action", json=body, headers={"Origin": self.url}) as response:
+            self.assertEqual(response.status, 200, await response.text())
+            return await response.json(), body
+
+    async def test_cloud_invitation_static_assets_chat_and_real_game_actions(self):
+        self.assertTrue(self.link.startswith(self.url + "/#"))
+        self.assertEqual(self.initial["suggested_game"], "gomoku")
+        async with self.client.get(self.url + "/assets/games/xiangqi.js") as response:
+            self.assertEqual(response.status, 200)
+            self.assertIn("chess-players", await response.text())
+        await self.action("start", "number")
+        self.plugin.state.rooms[self.fixture.origin].data["answer"] = 17
+        chatted, _ = await self.action("chat", "云端也能边玩边聊吧？")
+        self.assertEqual(chatted["room"]["view"]["chances_left"], 6)
+        moved, body = await self.action("move", "12")
+        self.assertEqual(moved["room"]["view"]["range"], [13, 30])
+        duplicate, _ = await self.action("move", body=body)
+        self.assertEqual(duplicate["room"]["view"]["chances_left"], 5)
+        finished, _ = await self.action("move", "17")
+        self.assertEqual(finished["previous"]["outcome"], "user_won")
+        self.assertFalse(self.fixture.messages)
+
+    async def test_relay_disconnect_reconnect_keeps_room_cookie_and_saved_progress(self):
+        await self.action("start", "number")
+        self.plugin.state.rooms[self.fixture.origin].data["answer"] = 30
+        before, _ = await self.action("move", "12")
+        await self.plugin.persist()
+        await self.cloud_app[cloud.RELAY].ws.close(code=1001, message=b"test reconnect")
+        for _ in range(100):
+            if not self.plugin.web.relay.connected:
+                break
+            await asyncio.sleep(.01)
+        await self.connected()
+        self.plugin.state = Store(self.fixture.folder.name).load()
+        after = await self.state()
+        self.assertEqual(after["room"]["id"], before["room"]["id"])
+        self.assertEqual(after["room"]["view"], before["room"]["view"])
+        self.assertEqual(self.plugin.state.rooms[self.fixture.origin].data["answer"], 30)
+        await self.action("pause")
+        self.assertEqual((await self.state())["room"]["phase"], "paused")
+
+    async def test_cloud_never_exposes_local_dashboard_and_rejects_cross_origin(self):
+        async with self.client.get(self.url + "/api/v1/plugins") as response:
+            self.assertEqual(response.status, 404)
+        async with self.client.post(self.url + "/api/action", json={}, headers={"Origin": "http://foreign.invalid"}) as response:
+            self.assertEqual(response.status, 403)
+        async with aiohttp.ClientSession(trust_env=False) as stranger:
+            async with stranger.get(self.url + "/api/state") as response:
+                self.assertEqual(response.status, 401)
+
+    async def test_cloud_headers_survive_relay_and_block_cross_site_fetch(self):
+        async with self.client.get(self.url + "/") as response:
+            self.assertEqual(response.status, 200)
+            self.assertIn("frame-ancestors 'none'", response.headers["Content-Security-Policy"])
+            self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+        async with self.client.get(self.url + "/api/state", headers={"Sec-Fetch-Site": "cross-site"}) as response:
+            self.assertEqual(response.status, 403)
+        self.assertTrue((await self.state())["can_chat"])
+
+    async def test_cloud_process_restart_keeps_local_room_and_browser_session(self):
+        await self.action("start", "number")
+        self.plugin.state.rooms[self.fixture.origin].data["answer"] = 30
+        before, _ = await self.action("move", "12")
+        port = self.server.port
+        await self.server.close()
+        self.cloud_app = cloud.create_app(KEY)
+        self.server = TestServer(self.cloud_app, port=port)
+        await self.server.start_server()
+        self.addAsyncCleanup(self.server.close)
+        await self.connected()
+        after = await self.state()
+        self.assertEqual(after["room"]["id"], before["room"]["id"])
+        self.assertEqual(after["room"]["view"], before["room"]["view"])
+        self.assertEqual(after["room"]["view"]["chances_left"], 5)

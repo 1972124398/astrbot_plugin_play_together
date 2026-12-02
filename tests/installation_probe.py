@@ -54,26 +54,48 @@ async def main():
     assert instance is not None and metadata.activated
     assert metadata.config["targets"] == [] and metadata.config.schema["targets"]["_special"] == "umo"
     tool = core.star_context.get_llm_tool_manager().get_func("play_together_turn")
-    assert tool is not None and "end_story" in tool.parameters["properties"]
+    assert tool is not None and "action" in tool.parameters["properties"]
     handlers = star_handlers_registry.get_handlers_by_module_name(metadata.module_path)
-    handler = next(item for item in handlers if item.handler_name == "game_input")
-    assert handler.extras_configs["priority"] == 1000
+    assert not any(item.handler_name in {"game_input", "observe_input"} for item in handlers)
     instance.config["model_voice"] = False
     instance.runtime.send = AsyncMock(return_value=True)
-    event = incoming("陪我玩", "start")
-    assert all(item.filter(event, core.astrbot_config) for item in handler.event_filters)
-    await handler.handler(event)
+    event = incoming("/play", "entry")
+    replies = [item async for item in instance.play(event, "number")]
+    assert replies and not instance.state.rooms and not event.is_stopped()
+    import aiohttp
+    instance.config.update(web_enabled=True, web_port=0, web_public_url="http://127.0.0.1:8765")
+    instance.config.save_config()
+    await instance.web.start()
+    assert instance.web.available, instance.web.error
+    port = instance.web.site._server.sockets[0].getsockname()[1]
+    base = f"http://127.0.0.1:{port}"
+    link = await instance.room_link(event, "number")
+    assert not instance.state.rooms
+    room = instance.create_room(instance.runtime.event_scope(event), event.unified_msg_origin,
+                                "number", event.get_sender_id(), event.get_sender_name())
     await drain(instance)
-    room = next(iter(instance.state.rooms.values()))
-    assert room.phase == "playing"
-    assert event.is_stopped()
-    assert not all(item.filter(incoming("正常聊天不抢走", "ordinary"), core.astrbot_config) for item in handler.event_filters)
+    room = instance.state.rooms[room.scope]
+    async with aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as client:
+        async with client.get(base + "/assets/app.js") as response:
+            assert response.status == 200
+        async with client.post(base + "/api/session", json={"token": link.split("#")[1]}) as response:
+            assert response.status == 200
+            assert (await response.json())["room"]["id"] == room.uid
     previous = instance
     success, error = await core.plugin_manager.reload(metadata.name)
     assert success, error
     assert previous.scheduler.done() and previous.saver.done()
+    assert previous.web.runner is None
+    current = next(star for star in core.star_context.get_all_stars() if star.name == metadata.name).star_cls
+    assert current.web.available
+    port = current.web.site._server.sockets[0].getsockname()[1]
+    async with aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as client:
+        async with client.post(f"http://127.0.0.1:{port}/api/session", json={"token": link.split("#")[1]}) as response:
+            assert response.status == 200
+            assert (await response.json())["room"]["id"] == room.uid
     await core.stop()
-    print(json.dumps({"loaded": True, "native_configuration": True, "selective_input_routing": True, "background_game_opening": True, "hot_reload": True}))
+    print(json.dumps({"loaded": True, "native_configuration": True, "web_only_entry": True,
+                      "web_game_opening": True, "hot_reload": True, "web_hot_reload": True}))
 
 
 asyncio.run(main())

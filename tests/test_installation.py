@@ -10,7 +10,7 @@ from pathlib import Path
 
 @unittest.skipUnless(importlib.util.find_spec("astrbot") is not None, "Requires AstrBot SDK")
 class InstallationTests(unittest.TestCase):
-    def test_actual_loader_custom_filter_background_worker_and_hot_reload(self):
+    def test_actual_loader_web_only_entry_worker_and_hot_reload(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder:
             result = subprocess.run(
@@ -21,6 +21,7 @@ class InstallationTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr[-3000:])
             report = json.loads(result.stdout.strip().splitlines()[-1])
-            self.assertTrue(report["selective_input_routing"])
-            self.assertTrue(report["background_game_opening"])
+            self.assertTrue(report["web_only_entry"])
+            self.assertTrue(report["web_game_opening"])
             self.assertTrue(report["hot_reload"])
+            self.assertTrue(report["web_hot_reload"])

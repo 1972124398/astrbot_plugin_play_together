@@ -11,7 +11,30 @@ from astrbot.api.provider import ProviderRequest
 from astrbot.core.platform.astrbot_message import Group
 from astrbot.core.platform.message_session import MessageSession
 
-from .interop import CompanionLink
+from .interop import CompanionLink, human_dialogue, message_text
+from .framework import model_game
+
+
+def short_dialogue(messages, budget=3600, limit=10, exclude=""):
+    """A bounded tail, keeping recent speech and dropping transport metadata."""
+    result, seen = [], set()
+    for item in reversed(messages):
+        text = str(item.get("text", "")).strip()
+        role = item.get("role", "")
+        if not text or role not in {"ai", "human", "user", "assistant"} or text == exclude:
+            continue
+        signature = (role, text)
+        if signature in seen:
+            continue
+        seen.add(signature)
+        # A long older reply must not displace the latest exchange.
+        maximum = min(700, budget)
+        clipped = text if len(text) <= maximum else text[:maximum - 1] + "…"
+        result.append({"role": role, "text": clipped})
+        budget -= len(clipped)
+        if budget < 80 or len(result) >= limit:
+            break
+    return list(reversed(result))
 
 
 class GameEvent(AstrMessageEvent):
@@ -104,9 +127,41 @@ class Runtime:
         return SimpleNamespace(origin=origin, event=event, persona=prompt, provider_id=provider)
 
     async def generate(self, view, system, data):
-        data = {**data, "play_preferences": str(self.config.get("play_preferences", "") or "")[:2000]}
+        from .prompts import WEB_CHAT_SYSTEM
+        chatting = system == WEB_CHAT_SYSTEM
+        data = dict(data)
+        dialogue = data.pop("recent_chat", None)
+        if dialogue is None:
+            dialogue = data.get("recent_play", [])
+        data.pop("recent_play", None)
+        data["recent_chat"] = short_dialogue(dialogue, 3600 if chatting else 1500,
+                                              10 if chatting else 6, data.get("message", ""))
+        for key in ("game", "state"):
+            if isinstance(data.get(key), dict):
+                data[key] = model_game(data[key])
+        data["play_preferences"] = str(self.config.get("play_preferences", "") or "")[:1200]
         data["companion"] = self.link.context_for(view.origin)
-        request = ProviderRequest(system_prompt=view.persona + "\n\n" + system, prompt=json.dumps(data, ensure_ascii=False))
+        # Refresh the original conversation rather than freezing it when the
+        # room opened. Tool/task transcripts are not personal conversation.
+        manager = self.context.conversation_manager
+        cid = await manager.get_curr_conversation_id(view.origin)
+        conversation = await manager.get_conversation(view.origin, cid) if cid else None
+        try:
+            history = getattr(conversation, "history", "[]") or "[]"
+            history = json.loads(history) if isinstance(history, str) else history
+            dialogue = human_dialogue(history) if isinstance(history, list) else []
+            original = [{"role": item["role"], "text": message_text(item)} for item in dialogue
+                        if item.get("role") in {"user", "assistant"} and message_text(item)]
+            web_texts = {item["text"] for item in data["recent_chat"]}
+            original = [item for item in original if item["text"] not in web_texts]
+            data["recent_conversation"] = short_dialogue(original, 1800 if chatting else 600, 4 if chatting else 2)
+        except (TypeError, ValueError):
+            data["recent_conversation"] = []
+        roles = data.get("player_roles", {})
+        identity = ("\n身份对照：human=" + roles["human"] + "；ai=" + roles["ai"]
+                    + "。你说的‘我’永远是AI伙伴，称呼‘你’时指用户。facts是规则播报，其中‘你’指用户、‘我’指AI，不能交换双方身份。") if roles else ""
+        request = ProviderRequest(system_prompt=view.persona + "\n\n" + system + identity,
+                                  prompt=json.dumps(data, ensure_ascii=False, separators=(",", ":")))
         mood = self.link.peer("short_term_mood", view.origin)
         if mood:
             view.event.set_extra("astrbot_short_term_mood.hint", None)

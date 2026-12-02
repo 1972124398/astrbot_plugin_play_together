@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6f3">
+  <meta name="color-scheme" content="light">
+  <title>陪它玩 · 游戏小屋</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./assets/style.css">
+  <link rel="stylesheet" href="./assets/games/chess.css">
+  <link rel="stylesheet" href="./assets/table.css">
+  <script type="module" src="./assets/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="陪它玩首页"><span class="brand-mark">p<span>•</span></span><span>陪它玩<small>A LITTLE TIME TOGETHER</small></span></a>
+      <div class="presence"><span class="presence-dot"></span><span id="connection" role="status">正在推开小屋的门…</span></div>
+    </header>
+    <section id="welcome" class="welcome">
+      <div><p class="eyebrow">A SPACE FOR THE TWO OF US</p><h1>这一局，<br class="mobile-break">有我陪你。</h1><p class="intro" id="greeting">选个喜欢的游戏。想说的话，我也在听。</p></div>
+      <svg class="room-art" viewBox="0 0 260 160" fill="none" aria-hidden="true"><path d="M12 137h234" stroke="#d7d5c8" stroke-width="2"/><rect x="45" y="40" width="87" height="91" rx="42" fill="#e4e9d9"/><path d="M88 40v90M46 84h86" stroke="#c4ceb4" stroke-width="2"/><path d="M164 48c8-16 17-20 19-9 7-13 17-14 15 0 25 5 23 44-1 48-26 6-45-15-33-39Z" fill="#dbb89c"/><path d="M168 67c4 2 7 2 10-1m14 0c4 2 7 2 10-1" stroke="#805c47" stroke-width="2" stroke-linecap="round"/><path d="m153 121 13-32h35l13 32" fill="#d9b294"/><path d="m158 119-15 12m64-12 12 12" stroke="#805c47" stroke-width="3" stroke-linecap="round"/><rect x="79" y="111" width="111" height="8" rx="4" fill="#78876b"/><path d="m92 119-5 18m90-18 5 18" stroke="#78876b" stroke-width="4" stroke-linecap="round"/><rect x="109" y="94" width="17" height="17" rx="4" fill="#e1b65b" transform="rotate(-12 109 94)"/><circle cx="116" cy="100" r="2" fill="#fff9e9"/><rect x="139" y="93" width="18" height="18" rx="4" fill="#b55e43" transform="rotate(9 139 93)"/><circle cx="144" cy="99" r="1.7" fill="#fff9e9"/><circle cx="149" cy="105" r="1.7" fill="#fff9e9"/><path d="m216 26 2-6m13 17 5-3m-14 16 6 1" stroke="#b6bd9d" stroke-width="3" stroke-linecap="round"/></svg>
+    </section>
+    <div id="notice" class="notice" role="status" hidden></div>
+    <main id="entry" class="entry" hidden>
+      <span class="entry-icon">⌂</span><h2>这里给你留了个位置。</h2><p id="entry-text">在原来的聊天里发 <code>/play</code>，<br>点开伙伴给你的邀请，就能进来一起玩。</p><button id="reconnect" class="secondary">重新连接</button>
+    </main>
+    <main id="space" class="workspace" hidden>
+      <aside class="library">
+        <div class="section-label"><span>今天玩点什么</span><span class="tiny-spark">✧</span></div>
+        <button id="game-prev" class="game-arrow" aria-label="上一个游戏">‹</button>
+        <div id="games" class="game-list" role="navigation" aria-label="选择游戏，左右滑动切换"></div>
+        <button id="game-next" class="game-arrow" aria-label="下一个游戏">›</button>
+        <div class="library-note"><span>☕</span><p>走开一会儿也没关系，<br>这局会帮你留着。</p></div>
+        <button id="back-chat" class="text-button">↗ 回原来的聊天</button>
+        <p id="back-note" class="small-note" hidden>切回微信、QQ 或原来的聊天窗口，就能接着说话。</p>
+      </aside>
+      <section class="play-area" id="play-pane" aria-label="游戏区">
+        <div class="card room-card">
+          <div class="room-heading"><div><p class="eyebrow" id="room-tag">JUST YOU & ME</p><h2 id="room-name">想玩哪一个？</h2></div><span class="phase" id="phase">随时开始</span></div>
+          <div id="game-moment" class="game-moment" role="status" hidden></div>
+          <p id="room-description" class="room-description"></p>
+          <div id="game-view" class="game-view"></div>
+          <div id="result" class="result" hidden></div>
+          <div id="game-input" class="game-input"></div>
+          <div id="room-actions" class="room-actions"></div>
+          <div id="thinking" class="thinking" role="status" hidden><span></span><span></span><span></span> 伙伴正在接上这一步</div>
+        </div>
+        <div class="companion-line" hidden><span class="companion-avatar">✦</span><div><span class="companion-label">身边的伙伴</span><p id="latest-line">我在。选一个你想玩的，我们就开始。</p></div></div>
+        <p class="save-note" id="save-note">游戏进度自动保存 · 所有出招都在这里完成</p>
+        <button id="return-chat" class="text-button return-chat">↗ 回原来的聊天</button>
+      </section>
+      <aside class="card conversation" id="chat-pane" aria-label="与伙伴聊天">
+        <div class="chat-heading"><span class="chat-avatar">✦</span><div><h2>和 AI 边玩边聊 <span id="unread" hidden></span></h2><span class="chat-presence">想说什么，我都在听</span></div><button id="chat-toggle" class="icon-button" aria-label="展开聊天记录" aria-expanded="false" aria-controls="messages">聊天记录 ⌃</button><button id="chat-close" class="icon-button" aria-label="收起对话" hidden>回到游戏 ⌄</button></div>
+        <div id="table-bubbles" class="table-bubbles" aria-live="polite" aria-label="最新对话，长消息可在气泡内滚动"></div>
+        <div id="messages" class="messages" role="log" aria-live="polite" aria-relevant="additions"><div class="chat-empty">游戏里的小得意、小脑洞，<br>都可以在这里说。</div></div>
+        <button id="new-messages" class="new-messages" hidden>↓ 有新消息</button>
+        <div id="chat-thinking" class="chat-thinking" role="status" hidden><span class="mini-avatar">✦</span><span class="typing-dots">•••</span><span>正在回复</span></div>
+        <div id="quick-messages" class="quick-messages" aria-label="快捷消息"></div>
+        <form id="chat-form" class="chat-form"><label class="sr-only" for="chat-text">想对伙伴说的话</label><textarea id="chat-text" rows="1" maxlength="4000" placeholder="想说什么，我都在听…"></textarea><button type="submit" aria-label="发送聊天">↑</button></form>
+        <p class="chat-footnote" id="chat-footnote">和熟悉的 AI 自然聊聊，出招请用游戏区。</p>
+      </aside>
+    </main>
+    <footer class="footer"><span>陪伴，从一起玩开始。</span><span>PLAY TOGETHER, STAY A LITTLE.</span></footer>
+  </div>
+</body>
+</html>

@@ -6,7 +6,7 @@
 
 ## 先检查插件版本
 
-网页中继功能从「陪它玩」**0.8.0** 开始支持。目前本仓库 GitHub `main` 是 **0.3.4**，公开发行包也早于 0.8.0。已有兼容版本的用户可以按下文配置。通过本仓库新安装时，请先在[插件发行页](https://github.com/1972124398/astrbot_plugin_play_together/releases)确认可取得 0.8.0 或更新的兼容版本，再部署网页中继。聊天小游戏可以按[快速开始](../README.md#快速开始)单独使用。
+网页中继需要「陪它玩」**0.8.0 或更新的兼容版本**。从 GitHub 下载 **0.10.2 或更新的插件 ZIP**，在 AstrBot 管理面板上传安装，确认配置页中有 `web_relay_url` 和 `web_relay_key`。[插件发布页](https://github.com/1972124398/astrbot_plugin_play_together/releases/latest)
 
 ## 配置顺序
 

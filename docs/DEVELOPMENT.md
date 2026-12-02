@@ -1,49 +1,90 @@
-# 工作方式与扩展
+# 框架与新游戏接入
 
-[返回首页](../README.md) · [配置参考](CONFIGURATION.md)
+[首页](../README.md) · [部署](WEB.md) · [配置](CONFIGURATION.md)
 
-## 游戏是规则与接话一起推进
+## 流程与边界
 
-`games.py` 注册三个游戏，每个提供 `start`、`opening`、`accepts`、`advance` 和 `hint`。返回的 `Turn` 描述公开规则结果及这一刻可以有的感受。后续可以在同一接口加入新游戏，并在配置页增加选项。
+所有游戏都在 Web 小屋执行。原平台只有邀请命令、可选的模型获取链接工具与自动邀约；不注册消息匹配或出招过滤器。普通聊天不因进行中的游戏被暂停、替换或取消。
 
-猜数字开局时固定答案，接话输入包含当前公开结果与玩家刚说的话。猜拳开局及每轮结束时选好下一拳，用户出拳后按规则比较。模型得到当前结果后可以自己组织整条自然回复。
+`main.py` 负责房间、逐局队列、AI、存档与邀请，`web_service.py` 将页面操作送入队列，`framework.py` 提供公开状态投影。`game_api.py` 是轻量游戏合约，`games.py` 注册五个实际玩法，`board_games.py` 实现棋类规则与 AI；`web/app.js` 负责公共页面交互和同步，`web/games/*.js` 负责各玩法展示。
 
-故事开头由模型即兴生成，后续可根据玩家的直接表达往下接。自然接龙通过工具传入玩家一句和模型下一段，并可按双方兴致决定是否收尾。普通聊天最终展示的故事内容会回填到游戏记录，方便后续沿着实际说过的内容继续。
+一个会话范围对应一张游戏桌、一位人类玩家和 AI。每步复制私有状态，在副本上处理规则与 AI，再确认当前局号、版本仍有效才提交。页面使用操作 ID 去重，防止断网重试重复出招；换局和清理会话使迟到的旧回合失效。
 
-## 自然玩法
+原子存档位于 `data/plugin_data/astrbot_plugin_play_together/play.json`。旧存档补齐新字段；升级后的进行中游戏转为暂停，保留答案、比分和故事。损坏存档先备份为 `play.invalid-*.json`。实现面向一个 AstrBot 进程，不需要数据库或分布式服务。
 
-`play_together_turn` 为当前玩家提供开局、出招、提示、换玩法、认输、暂停、继续和收起等动作。普通聊天请求会附上当前公开状态，让模型理解玩家随口说的话、自由接梗和组织回复。
+## 接入规则
 
-动作由后台游戏队列按顺序更新，结果返回给当前聊天模型。这个入口由模型给出最终回复，插件不会另行发送重复的游戏消息。群内工具只对当前玩家的请求开放，邀请尚未接住时可以自然开始或收起。
+先读 `NumberGame`、`RpsGame` 和 `StoryGame`：分别展示隐藏答案、本地规则与预先隐藏动作、模型参与合作创作。新增游戏不需要修改公共房间和网络流程。
 
-自然故事的轮数只是参考，模型通过 `end_story` 表示这一次是否落下结尾。暂停保存当前进度，换玩法会把原局放下，再开新局。
+1. 新建模块，继承 `.game_api.Game`。
+2. 在 `games.py` 末尾导入新类，`register_game("my_game", MyGame())`。类模块不要反向导入注册表。
+3. 将键与名称加入 `_conf_schema.json` 的 `games.options` / `games.labels`，在配置中勾选启用。
+4. 需要专用界面时添加 `web/games/my_game.js`，设置 `web_script="games/my_game.js"`；普通文字与选择玩法可复用通用控件。
 
-## 只接收明确的游戏输入
+| 方法或属性 | 用途 |
+| --- | --- |
+| `name` / `aliases` / `description` / `icon` | 名称、聊天邀请中的别名、目录介绍与图标 |
+| `start(config,rng)` | 返回可 JSON 序列化的私有规则状态 |
+| `opening(data)` | 返回开场 Turn |
+| `advance(data,text,rng)` | 处理网页提交的人类操作，修改副本并返回 Turn |
+| `hint(data)` / `concede(data)` | 提示与结束，concede 有默认实现 |
+| `public(data,viewer="human")` | 显式挑选可公开字段，不把答案、暗牌等原始状态直接返回 |
+| `instructions(data)` | 给 AI 理解局势的公开规则，默认 description |
+| `controls(data)` | 公共输入控件描述 |
+| `describe_action(data,text)` | 可选；把棋盘 JSON 等操作变成聊天记录中可读的描述，默认原文字 |
 
-自定义 `PlayInputFilter` 只在有效游戏操作、邀请回应或明确“陪我玩”时匹配。游戏处理器优先级为 1000，在消息合并等常规监听器前处理属于游戏的输入，入队后立即停止该条事件。
+`Turn(facts,feeling="playful",finished=False,outcome="")` 记录规则确定的公开结果。常用 outcome 为 user_won、bot_won、story_finished、stopped，也可自定义。`generated=True` 表示正文已由游戏生成，无须再让模型改写。规则仍由服务端验证，前端与模型不决定合法性。
 
-其他自然表达由正常聊天里的模型处理，普通话题和其他插件命令可以继续。当前群维护一局，WeChat Native 的成员隔离会话 ID 会按真实群 ID 归到同一游戏范围。
+## AI 参与
 
-## 后台处理与已有插件
+- `async prepare_start(data,job,speak)`：可选开场主动行为，例如故事种子。
+- `async complete(data,turn,job,speak)`：开局、出招、收尾和自主回合后的 AI 行为；聊天、提示、暂停不会误触发它。
+- `ai_delay(data)`：有自主动作时返回等待秒数，否则 None。
+- `async ai_turn(data,rng,speak)`：执行自主动作，返回 Turn，同样进入队列。暂停会停止，重启恢复时间安排。
 
-游戏输入只更新小量状态并加入对应局的队列。规则、人格化接话、故事生成及发送在后台处理。主动邀玩使用独立任务，普通聊天到来时取消尚未发出的邀请和可中断的接话生成。
+`await speak(system,payload,fallback)` 复用 AstrBot 会话模型、人格、偏好、可用情绪、近期原聊天与小屋交谈；超时返回 fallback。钩子只改副本，不自行发送平台消息。AI 决策可采用算法、模型或混合方式，模型动作仍须符合规则。
 
-人格通过 AstrBot 的会话人格解析接口读取。安装短期共享情绪时，合成事件 ID 以 `proactive:` 开头，复用其表达提示而不作为新的用户刺激。正常游戏输入不会伪装成普通用户聊天。
+## 专用网页
 
-安装自娱自乐时，可以读取它对当前会话的相处印象，邀玩更偏向聊得来的人。游戏进行中将其下一次活动延后到本局暂歇，降低两边同时搭话的可能。两者仍是独立插件。
+无须 Node 构建和外部 CDN。公共 controls：
 
-游戏结束的公开结果可作为临时 `TextPart` 加入下一次普通对话，让后续聊天记得刚才一起玩的经历。未将游戏答案或未公开出拳加入普通对话。
+```python
+{"type":"number","min":1,"max":30,"placeholder":"你猜是几？","submit":"猜一下"}
+{"type":"text","placeholder":"接下来发生了什么？","submit":"接上故事"}
+{"type":"choices","choices":[{"value":"石头","label":"石头","icon":"✊"}]}
+{"type":"custom"}  # 专用棋盘、卡牌等
+```
 
-## 状态与验证范围
+可选 `concede_label` 指定收尾按钮文案。页面模块导出 `render(root,room,api)`：
 
-数据写入 `data/plugin_data/astrbot_plugin_play_together/play.json`，包含当前游戏、公开消息、必要的游戏秘密和最近结果。状态原子写入，重启后未过期的局可以继续，旧消息不会自动重发。
+```javascript
+import {el,button} from "../ui.js";
+export function render(root,room,api){
+  root.append(el("p","generic-view",room.view.text));
+  if(room.phase==="playing")
+    root.append(button("走这一步","primary",()=>api.move({position:3})));
+}
+```
+
+`room.view` 是公开规则状态，其他字段包含 phase、revision、participants 等。`api.move` 接受字符串或对象，对象序列化成 JSON 交给 advance。公共页面负责网络、权限、版本、重试、存档和移动布局，不必重复开发。渲染时不自动出招，主动行为在服务端 AI 钩子实现。
+
+资源放在 web/ 下，以模块相对路径加载。状态在可见页面每 1.8 秒同步一次，适合棋类、隐藏信息、故事与低频合作，不面向实时动作游戏。
+
+棋盘参考 `web/games/gomoku.js` 和 `xiangqi.js`，它们共用 board.js 的网格与 SVG 线条。受规则约束的按钮设置 `data-game-disabled="true"`，公共页面的忙碌/权限刷新不会重新启用非法落点。象棋的合法走法由服务端 public 投影给出，前端只展示选择与高亮。棋类自己的样式在 `web/games/chess.css`。
+
+board.js 也统一提供坐标和局部放大。暂停属于同局生命周期操作，允许作用于同一局的最新版本，后台先取消当前任务再落盘；普通走棋仍要求准确局号和版本。网页草稿用 conversation_id 与房间 ID 在 sessionStorage 隔离，未提交内容不写入服务端。
+
+棋类使用 `ai_delay` / `ai_turn` 提供独立 AI 回合，用户提交后先展示棋子，再异步应手；暂停、换局和刷新恢复沿用公共流程。长计算可通过 `asyncio.to_thread` 避免阻塞网页与聊天。目录可用 category、duration 描述类型和大致局长，不需修改网络协议。
+
+## 对话与验证
+
+网页对话独立于出招：使用相同人格和模型，以最近小屋消息、公开进度、正常聊天为上下文，结果写入 Target.chats。聊天请求直接调用 process_chat，不进入规则队列，因此可在 AI 思考期间交谈；提交规则副本前合入最新的 room.messages，避免覆盖并行对话。原平台对话历史不被网页强行改写。网页对话不运行平台完整工具代理或发送平台消息，也不会把说出的数字当成游戏动作。游戏记录与结果通过可选联动成为共同经历。
+
+Game.companion_speech 可启用棋类落子后的自然发言。发言独立异步生成，只在同局同版本仍有效时写入 speech 消息，不增加规则版本。Game 控制算法/模型决策，宿主处理评论、暂停与换局取消。前端 table.css 统一所有游戏的单页桌面与底部可展开聊天框，快捷消息走普通 chat 请求。
 
 ```shell
+python -m pip install "astrbot==4.29.4" -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-测试覆盖三种游戏规则、九种猜拳组合、选择性输入、群内玩家区分、连续操作、停止慢生成、原生配置窗口、真实核心加载及热重载。独立运行状态中使用已配置模型进行过猜数字开场与收尾、故事接龙生成预览。
-
-0.2.0 还用真实模型验证了自然语句“我猜十七吧”的操作理解、直接续写故事的动作调用与自由接话。实际生成过路由器自行改密码的故事开头，以及猫去月亮进货的后续。游戏记录会随最终可见回复更新，后面可以沿着实际讲出的故事接下去。
-
-自动邀请与游戏投递通过平台既有主动消息接口。真实微信或其他平台的现场投递需要安装并选择目标后验证，群聊能力与主动推送能力以适配器为准。
+测试包含真实 SDK 加载、热重载、网页五种游戏、对话连续性、重复操作、恢复、主动邀请及平台聊天不操作游戏。棋类补测胜负、合法走法、应将、重复局面及 AI 应手。模型使用可控回复；真实模型质量、微信真机和公网入口需在部署环境验证。

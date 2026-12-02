@@ -1,0 +1,687 @@
+"""Real HTTP requests against the optional service and the actual room worker."""
+
+import asyncio
+import copy
+import importlib.util
+import json
+import sys
+import time
+import unittest
+import uuid
+from pathlib import Path
+from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+AVAILABLE = all(importlib.util.find_spec(name) is not None for name in ("astrbot", "aiohttp"))
+if AVAILABLE:
+    import aiohttp
+    import test_plugin as fixtures
+    from astrbot_plugin_play_together.game_api import Game, Turn
+    from astrbot_plugin_play_together.games import GAMES, register_game
+    from astrbot_plugin_play_together.state import Store, Room
+
+
+@unittest.skipUnless(AVAILABLE, "Requires AstrBot SDK and aiohttp")
+class WebTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.fixture = fixtures.PluginTests()
+        await self.fixture.asyncSetUp()
+        self.plugin = self.fixture.plugin
+        self.plugin.config.update(web_enabled=True, web_port=0, web_public_url="http://127.0.0.1:8765")
+        await self.plugin.web.start()
+        self.assertIsNotNone(self.plugin.web.site, self.plugin.web.error)
+        port = self.plugin.web.site._server.sockets[0].getsockname()[1]
+        self.base = f"http://127.0.0.1:{port}"
+        self.plugin.web.base_url = self.base
+        self.client = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True))
+        self.addAsyncCleanup(self.client.close)
+        self.addAsyncCleanup(self.fixture.asyncTearDown)
+        self.url = self.plugin.web.issue(self.fixture.origin, self.fixture.origin, "person", "朋友")
+        await self.login(self.client, self.url)
+
+    async def login(self, client, url):
+        async with client.post(self.base + "/api/session", json={"token": urlsplit(url).fragment}) as response:
+            self.assertEqual(response.status, 200, await response.text())
+            self.assertTrue(response.cookies["play_room"]["httponly"])
+            return await response.json()
+
+    async def state(self, client=None):
+        async with (client or self.client).get(self.base + "/api/state") as response:
+            self.assertEqual(response.status, 200)
+            return await response.json()
+
+    async def action(self, action, value="", *, body=None, expected=200, client=None):
+        if body is None:
+            state = await self.state(client)
+            room = state["room"] or state["previous"]
+            body = {"action": action, "value": value, "id": uuid.uuid4().hex,
+                    "room_id": room["id"] if room else None,
+                    "revision": state["room"]["revision"] if state["room"] else None}
+        async with (client or self.client).post(self.base + "/api/action", json=body) as response:
+            data = await response.json()
+            self.assertEqual(response.status, expected, data)
+            return data, body
+
+    async def test_web_chat_moves_chat_and_replay_share_one_room(self):
+        initial, start = await self.action("start", "number")
+        room = self.plugin.state.rooms[self.fixture.origin]
+        room.data["answer"] = 17
+        uid = room.uid
+        before = copy.deepcopy(room.data)
+        chatted, _ = await self.action("chat", "你这局有信心吗？")
+        self.assertEqual(self.plugin.state.rooms[self.fixture.origin].data, before)
+        self.assertTrue(any(item["kind"] == "chat" for item in chatted["room"]["messages"]))
+        await self.action("move", "12")
+        state = await self.state()
+        self.assertEqual(state["room"]["id"], uid)
+        self.assertEqual(state["room"]["view"]["range"], [13, 30])
+        self.assertEqual(state["room"]["view"]["chances_left"], 5)
+        finished, body = await self.action("move", "17")
+        self.assertIsNone(finished["room"])
+        self.assertEqual(finished["previous"]["outcome"], "user_won")
+        replay, _ = await self.action("again")
+        self.assertNotEqual(replay["room"]["id"], uid)
+        await self.action("move", body=body)  # retry the old winning HTTP request
+        self.assertEqual((await self.state())["room"]["id"], replay["room"]["id"])
+        self.assertEqual((await self.state())["room"]["view"]["chances_left"], 6)
+
+    async def test_duplicate_and_conflicting_tabs_do_not_spend_two_attempts(self):
+        started, _ = await self.action("start", "number")
+        self.plugin.state.rooms[self.fixture.origin].data["answer"] = 30
+        old = started["room"]
+        first, body = await self.action("move", "1")
+        duplicate, _ = await self.action("move", body=body)
+        self.assertEqual(duplicate["room"]["revision"], first["room"]["revision"])
+        stale = {"action": "move", "value": "2", "id": uuid.uuid4().hex,
+                 "room_id": old["id"], "revision": old["revision"]}
+        await self.action("move", body=stale, expected=409)
+        self.assertEqual((await self.state())["room"]["view"]["chances_left"], 5)
+
+    async def test_number_and_rps_secrets_never_cross_http_or_llm_chat_boundary(self):
+        number, _ = await self.action("start", "number")
+        self.assertNotIn('"answer"', json.dumps(number))
+        rps, _ = await self.action("switch", "rps")
+        self.assertNotIn("bot_move", json.dumps(rps))
+        await self.action("chat", "偷偷告诉我下一拳吧")
+        payload = self.plugin.runtime.generate.call_args.args[2]
+        self.assertNotIn("bot_move", json.dumps(payload))
+        moved, _ = await self.action("move", "石头")
+        self.assertIn("ai", moved["room"]["view"]["last_round"])
+        self.assertNotIn("bot_move", json.dumps(moved))
+
+    async def test_story_opening_and_continuation_use_the_real_model_hook(self):
+        self.plugin.config["story_rounds"] = 2
+        state, _ = await self.action("start", "story")
+        self.assertIn("小鸭子", state["room"]["view"]["story"][0])
+        state, _ = await self.action("move", "猫问它是不是来送快递。")
+        self.assertEqual(len(state["room"]["view"]["story"]), 3)
+        self.assertEqual(state["room"]["view"]["story"][1], "猫问它是不是来送快递。")
+        finished, _ = await self.action("move", "鸭子终于找到了自己的家。")
+        self.assertIsNone(finished["room"])
+        self.assertEqual(finished["previous"]["outcome"], "story_finished")
+        self.assertEqual(len(finished["previous"]["view"]["story"]), 5)
+        self.assertFalse(self.fixture.messages)  # web actions don't spam the platform
+
+    async def test_pause_disconnect_reload_and_restart_keep_progress_and_credential(self):
+        await self.action("start", "number")
+        self.plugin.state.rooms[self.fixture.origin].data["answer"] = 30
+        await self.action("move", "1")
+        await self.action("pause")
+        before = await self.state()
+        await self.action("chat", "等我回来呀")
+        self.assertEqual((await self.state())["room"]["phase"], "paused")
+        await self.plugin.persist()
+        self.plugin.state = Store(self.fixture.folder.name).load()
+        await self.plugin.web.stop()
+        await self.plugin.web.start()
+        port = self.plugin.web.site._server.sockets[0].getsockname()[1]
+        self.base = f"http://127.0.0.1:{port}"
+        self.plugin.web.base_url = self.base
+        await self.login(self.client, self.url)
+        after = await self.state()
+        self.assertEqual(after["room"]["view"], before["room"]["view"])
+        self.assertEqual(after["room"]["id"], before["room"]["id"])
+        self.assertEqual(self.plugin.state.rooms[self.fixture.origin].data["answer"], 30)
+        await self.action("resume")
+        self.assertEqual((await self.state())["room"]["phase"], "playing")
+
+    async def test_other_player_cannot_read_or_replace_the_room(self):
+        await self.action("start", "number")
+        other = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True))
+        self.addAsyncCleanup(other.close)
+        url = self.plugin.web.issue(self.fixture.origin, self.fixture.origin, "other", "另一位朋友")
+        state = await self.login(other, url)
+        self.assertTrue(state["occupied"])
+        self.assertIsNone(state["room"])
+        self.assertIsNone(state["previous"])
+        await self.action("start", "story", expected=403, client=other)
+        async with other.post(self.base + "/api/action", json={"action": "stop", "id": uuid.uuid4().hex,
+                                                               "room_id": (await self.state())["room"]["id"],
+                                                               "revision": (await self.state())["room"]["revision"]}) as response:
+            self.assertEqual(response.status, 403)
+
+    async def test_invalid_credentials_cross_site_posts_and_non_json_fail(self):
+        async with aiohttp.ClientSession() as stranger:
+            async with stranger.get(self.base + "/api/state") as response:
+                self.assertEqual(response.status, 401)
+            async with stranger.post(self.base + "/api/session", json={"token": "x" * 43}) as response:
+                self.assertEqual(response.status, 401)
+        async with self.client.post(self.base + "/api/action", json={}, headers={"Origin": "https://foreign.example"}) as response:
+            self.assertEqual(response.status, 403)
+        async with self.client.post(self.base + "/api/action", data="action=stop") as response:
+            self.assertEqual(response.status, 415)
+        async with self.client.get(self.base + "/") as response:
+            self.assertEqual(response.status, 200)
+        async with self.client.get(self.base + "/assets/app.js") as response:
+            self.assertEqual(response.status, 200)
+        async with self.client.get(self.base + "/assets/%2e%2e/main.py") as response:
+            self.assertEqual(response.status, 404)
+
+    async def test_expired_invite_and_revoked_conversation_deny_access(self):
+        await self.action("start", "number")
+        _, access = self.plugin.web.access(urlsplit(self.url).fragment)
+        access.expires = time.time() - 1
+        async with self.client.get(self.base + "/api/state") as response:
+            self.assertEqual(response.status, 401)
+        access.expires = time.time() + 60
+        self.assertEqual(await self.plugin.companion_clear(self.fixture.origin, persona=""), "cleared")
+        async with self.client.get(self.base + "/api/state") as response:
+            self.assertEqual(response.status, 401)
+
+    async def test_security_headers_protect_pages_errors_and_keep_existing_cookie(self):
+        for path, expected in (("/", 200), ("/assets/app.js", 200), ("/assets/missing.js", 404)):
+            async with self.client.get(self.base + path) as response:
+                self.assertEqual(response.status, expected)
+                self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+                self.assertEqual(response.headers["X-Frame-Options"], "DENY")
+                self.assertIn("script-src 'self'", response.headers["Content-Security-Policy"])
+        async with self.client.get(self.base + "/api/state") as response:
+            self.assertEqual(response.status, 200)
+        async with self.client.get(self.base + "/api/state", headers={"Sec-Fetch-Site": "cross-site"}) as response:
+            self.assertEqual(response.status, 403)
+
+    async def test_multiple_invites_cannot_run_parallel_chat_for_one_player(self):
+        from astrbot_plugin_play_together.prompts import WEB_CHAT_SYSTEM
+        entered, release = asyncio.Event(), asyncio.Event()
+        async def generate(view, system, data):
+            if system == WEB_CHAT_SYSTEM:
+                entered.set()
+                await release.wait()
+            return "接住刚才这句话。"
+        self.plugin.runtime.generate.side_effect = generate
+        task = asyncio.create_task(self.action("chat", "第一句话"))
+        await asyncio.wait_for(entered.wait(), 2)
+        try:
+            other_url = self.plugin.web.issue(self.fixture.origin, self.fixture.origin, "person", "朋友")
+            async with aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as other:
+                await self.login(other, other_url)
+                await self.action("chat", "另一个链接的第二句话", client=other, expected=409)
+            self.plugin.runtime.generate.assert_awaited_once()
+        finally:
+            release.set()
+            await asyncio.wait_for(task, 2)
+        await self.action("chat", "正常接着聊")
+        self.assertEqual(self.plugin.runtime.generate.await_count, 2)
+
+    async def test_oversized_action_is_rejected_before_model_work(self):
+        self.plugin.runtime.generate.reset_mock()
+        await self.action("chat", "字" * 4001, expected=400)
+        self.plugin.runtime.generate.assert_not_awaited()
+        await self.action("chat", "正常聊天不受影响")
+
+    async def test_link_command_and_model_tool_can_open_the_same_chat_room(self):
+        event = self.fixture.event("/play_web")
+        results = [result async for result in self.plugin.web_room(event)]
+        self.assertTrue(results)
+        self.assertFalse(self.plugin.state.rooms)
+        await self.action("start", "number")
+        reply = await self.plugin.model_turn(self.fixture.event("给我网页链接"), "web")
+        self.assertIn(self.base + "/#", reply)
+        url = reply.splitlines()[-1]
+        state = await self.login(self.client, url)
+        self.assertEqual(state["room"]["id"], self.plugin.state.rooms[self.fixture.origin].uid)
+
+    async def test_web_bind_failure_does_not_claim_chat_or_start_a_game(self):
+        from astrbot_plugin_play_together.web_service import WebService
+        port = self.plugin.web.site._server.sockets[0].getsockname()[1]
+        self.plugin.config["web_port"] = port
+        other = WebService(self.plugin)
+        await other.start()
+        self.assertFalse(other.available)
+        self.assertEqual(other.error, "OSError")
+        self.plugin.web = other
+        results = [result async for result in self.plugin.play(self.fixture.event("/play"), "number")]
+        self.assertTrue(results)
+        self.assertFalse(self.plugin.state.rooms)
+        self.assertFalse(hasattr(self.plugin, "game_input"))
+
+    async def test_group_member_link_sees_result_from_shared_group_origin(self):
+        await self.action("start", "number")
+        room = self.plugin.state.rooms[self.fixture.origin]
+        self.plugin.state.rooms.pop(self.fixture.origin)
+        room.scope = "test:group:room@chatroom"
+        room.origin = "test:GroupMessage:account|group|room%40chatroom"
+        self.plugin.state.rooms[room.scope] = room
+        url = self.plugin.web.issue(room.scope, "test:GroupMessage:account|group|room%40chatroom|person", "person", "朋友")
+        await self.login(self.client, url)
+        finished, _ = await self.action("concede")
+        self.assertEqual(finished["previous"]["id"], room.uid)
+        self.assertEqual(finished["previous"]["outcome"], "bot_won")
+        replay, _ = await self.action("again")
+        self.assertEqual(replay["room"]["game"], "number")
+
+    async def test_conversation_continues_before_after_and_across_games(self):
+        lobby, _ = await self.action("chat", "先坐一会儿，不急着开局。")
+        self.assertIsNone(lobby["room"])
+        self.assertTrue(lobby["can_chat"])
+        self.assertEqual(lobby["messages"][0]["text"], "先坐一会儿，不急着开局。")
+        await self.action("start", "number")
+        room = self.plugin.state.rooms[self.fixture.origin]
+        revision, data = room.revision, copy.deepcopy(room.data)
+        await self.action("chat", "还记得刚才说的话吗？")
+        self.assertEqual(room.revision, revision)
+        self.assertEqual(room.data, data)
+        await self.action("concede")
+        after, _ = await self.action("chat", "这回先让你得意一下。")
+        self.assertTrue(after["can_chat"])
+        self.assertIsNone(after["room"])
+        switched, _ = await self.action("start", "story")
+        transcript = json.dumps(switched["messages"], ensure_ascii=False)
+        self.assertIn("先坐一会儿", transcript)
+        self.assertIn("这回先让你得意一下", transcript)
+        await self.plugin.persist()
+        self.plugin.state = Store(self.fixture.folder.name).load()
+        url = self.plugin.web.issue(self.fixture.origin, self.fixture.origin, "person", "朋友")
+        restored = await self.login(self.client, url)
+        self.assertEqual(restored["messages"], switched["messages"])
+        self.assertFalse(self.fixture.messages)
+
+    async def test_game_ai_hook_does_not_run_for_chat_hint_or_pause(self):
+        from unittest.mock import patch
+
+        async def add_ai_step(data, turn, job, speak):
+            data["ai_steps"] = data.get("ai_steps", 0) + 1
+            return turn
+
+        with patch.object(GAMES["number"], "complete", side_effect=add_ai_step):
+            await self.action("start", "number")
+            await self.action("chat", "先聊两句。")
+            await self.action("hint")
+            await self.action("pause")
+            room = self.plugin.state.rooms[self.fixture.origin]
+            self.assertEqual(room.data["ai_steps"], 1)
+            self.assertEqual(room.phase, "paused")
+
+    async def test_web_companion_keeps_its_model_when_platform_chat_is_busy(self):
+        from astrbot.api.provider import ProviderRequest
+        await self.plugin.normal_request(self.fixture.event("正常聊点别的"), ProviderRequest(prompt="正常聊点别的"))
+        self.plugin.runtime.generate.reset_mock()
+        state, _ = await self.action("chat", "小屋里也聊两句吧。")
+        self.plugin.runtime.generate.assert_awaited_once()
+        self.assertIn("小鸭子", state["messages"][-1]["text"])
+
+    async def test_platform_invitation_and_legacy_commands_never_operate_the_game(self):
+        event = self.fixture.event("/play number")
+        results = [result async for result in self.plugin.play(event, "number")]
+        self.assertTrue(results)
+        self.assertFalse(self.plugin.state.rooms)
+        self.assertEqual(list(self.plugin.state.accesses.values())[-1].game, "number")
+        self.assertFalse(event.is_stopped())
+        await self.action("start", "number")
+        room = copy.deepcopy(self.plugin.state.rooms[self.fixture.origin])
+        for handler in (self.plugin.pause, self.plugin.resume, self.plugin.stop, self.plugin.hint):
+            replies = [result async for result in handler(self.fixture.event("/play_action"))]
+            self.assertTrue(replies)
+        for text in ("17", "我猜17", "石头", "接：猫出门了", "暂停游戏", "不玩了"):
+            event = self.fixture.event(text)
+            from astrbot.api.provider import ProviderRequest
+            await self.plugin.normal_request(event, ProviderRequest(prompt=text))
+            self.assertFalse(event.is_stopped())
+        current = self.plugin.state.rooms[self.fixture.origin]
+        self.assertEqual(current.uid, room.uid)
+        self.assertEqual(current.revision, room.revision)
+        self.assertEqual(current.data, room.data)
+        result = await self.plugin.model_turn(self.fixture.event("我猜17"), "move", "17")
+        self.assertIn("网页", result)
+        self.assertEqual(current.data, room.data)
+
+    async def test_proactive_invite_opens_a_web_room_without_chat_acceptance(self):
+        await self.plugin.auto_invite()
+        self.assertEqual(len(self.fixture.messages), 1)
+        line = self.fixture.messages[0][1]
+        url = line.splitlines()[-1]
+        state = await self.login(self.client, url)
+        self.assertEqual(state["room"]["phase"], "invite")
+        self.assertTrue(state["can_chat"])
+        state, _ = await self.action("chat", "先问问你怎么玩。")
+        self.assertEqual(state["room"]["phase"], "invite")
+        state, _ = await self.action("start")
+        self.assertEqual(state["room"]["phase"], "playing")
+        self.assertEqual(len(self.fixture.messages), 1)
+
+    async def test_recommended_game_does_not_replace_an_existing_room(self):
+        await self.action("start", "number")
+        old = copy.deepcopy(self.plugin.state.rooms[self.fixture.origin])
+        link = await self.plugin.room_link(self.fixture.event("/play story"), "story")
+        state = await self.login(self.client, link)
+        self.assertEqual(state["suggested_game"], "story")
+        self.assertEqual(state["room"]["id"], old.uid)
+        self.assertEqual(self.plugin.state.rooms[self.fixture.origin].data, old.data)
+
+    async def test_saved_chat_game_migrates_to_paused_web_room(self):
+        await self.action("start", "number")
+        room = self.plugin.state.rooms[self.fixture.origin]
+        room.channel = "chat"
+        before = copy.deepcopy(room.data)
+        await self.plugin.initialize()
+        current = self.plugin.state.rooms[self.fixture.origin]
+        self.assertEqual(current.phase, "paused")
+        self.assertEqual(current.channel, "web")
+        self.assertEqual(current.uid, room.uid)
+        self.assertEqual(current.data, before)
+        self.assertFalse(self.fixture.messages)
+
+    async def test_reverse_proxy_path_cookie_and_origin(self):
+        self.plugin.web.path = "/play/"
+        self.plugin.web.base_url = "https://example.com/play"
+        async with self.client.post(self.base + "/api/session", json={"token": urlsplit(self.url).fragment},
+                                    headers={"Origin": "https://example.com"}) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.cookies["play_room"]["path"], "/play/")
+            self.assertTrue(response.cookies["play_room"]["secure"])
+        self.plugin.web.base_url = self.base
+
+    async def test_slow_ai_cannot_commit_into_a_new_room(self):
+        await self.action("start", "number")
+        started = asyncio.Event()
+        release = asyncio.Event()
+
+        async def slow(*args):
+            started.set()
+            await release.wait()
+            return "这句话不应该跑进下一局。"
+
+        self.plugin.runtime.generate.side_effect = slow
+        task = asyncio.create_task(self.action("chat", "等我想一想", expected=409))
+        await asyncio.wait_for(started.wait(), 2)
+        self.plugin.create_room(self.fixture.origin, self.fixture.origin, "rps", "person", "朋友")
+        release.set()
+        # The interrupted HTTP operation is rejected, rather than counted as committed.
+        await task
+        await self.fixture.drain()
+        state = await self.state()
+        self.assertEqual(state["room"]["game"], "rps")
+        self.assertNotIn("不应该", json.dumps(state, ensure_ascii=False))
+
+    async def test_a_new_game_and_autonomous_ai_need_no_transport_changes(self):
+        class CounterGame(Game):
+            name = "合作计数"
+            aliases = {"合作计数"}
+
+            def start(self, config, rng):
+                return {"count": 0}
+
+            def opening(self, data):
+                return Turn("我先来添第一笔。")
+
+            def public(self, data, viewer="human"):
+                return {"text": f"一起记下了 {data['count']} 笔"}
+
+            def accepts(self, text):
+                return text == "+1"
+
+            def advance(self, data, text, rng):
+                data["count"] += 1
+                return Turn("轮到我啦。")
+
+            def hint(self, data):
+                return Turn("我们轮流加一。")
+
+            def ai_delay(self, data):
+                return 0.01 if data["count"] % 2 == 0 else None
+
+            async def ai_turn(self, data, rng, speak):
+                data["count"] += 1
+                return Turn("我添好一笔，等你。")
+
+        register_game("counter_test", CounterGame())
+        self.addCleanup(GAMES.pop, "counter_test")
+        self.plugin.config["games"] = ["counter_test"]
+        await self.action("start", "counter_test")
+        for _ in range(40):
+            if self.plugin.state.rooms[self.fixture.origin].data["count"] == 1:
+                break
+            await asyncio.sleep(0.01)
+        await self.fixture.drain()
+        self.assertEqual((await self.state())["room"]["view"]["text"], "一起记下了 1 笔")
+        await self.action("move", "+1")
+        for _ in range(40):
+            if self.plugin.state.rooms[self.fixture.origin].data["count"] == 3:
+                break
+            await asyncio.sleep(0.01)
+        await self.fixture.drain()
+        self.assertEqual((await self.state())["room"]["view"]["text"], "一起记下了 3 笔")
+
+    async def wait_for_human(self):
+        for _ in range(150):
+            state = await self.state()
+            if not state["busy"] and (not state["room"] or state["room"]["view"].get("next") != "ai"):
+                return state
+            await asyncio.sleep(.02)
+        self.fail("AI did not finish its board turn")
+
+    async def test_gomoku_actual_http_turns_pause_resume_and_win(self):
+        state, _ = await self.action("start", "gomoku")
+        self.assertEqual(state["room"]["controls"]["type"], "custom")
+        state, body = await self.action("move", json.dumps({"x": 7, "y": 7}))
+        self.assertEqual(state["room"]["view"]["next"], "ai")
+        state = await self.wait_for_human()
+        self.assertEqual(state["room"]["view"]["move_count"], 2)
+        await self.action("move", body=body)
+        self.assertEqual((await self.state())["room"]["view"]["move_count"], 2)
+        await self.action("pause")
+        await self.plugin.persist()
+        self.plugin.state = Store(self.fixture.folder.name).load()
+        await self.action("resume")
+        room = self.plugin.state.rooms[self.fixture.origin]
+        room.data["board"] = [[0] * 15 for _ in range(15)]
+        room.data["board"][0][:4] = [1] * 4
+        room.data["next"] = "human"
+        won, _ = await self.action("move", json.dumps({"x": 4, "y": 0}))
+        self.assertIsNone(won["room"])
+        self.assertEqual(won["previous"]["outcome"], "user_won")
+        self.assertEqual(len(won["previous"]["view"]["winning"]), 5)
+        self.assertFalse(self.fixture.messages)
+
+    async def test_xiangqi_actual_http_reply_and_saved_board(self):
+        state, _ = await self.action("start", "xiangqi")
+        self.assertEqual(len(state["room"]["view"]["legal_moves"]), 44)
+        state, _ = await self.action("move", json.dumps({"from": [0, 6], "to": [0, 5]}))
+        self.assertEqual(state["room"]["view"]["next"], "ai")
+        state = await self.wait_for_human()
+        self.assertEqual(state["room"]["view"]["move_count"], 2)
+        self.assertEqual(state["room"]["view"]["next"], "human")
+        before = copy.deepcopy(self.plugin.state.rooms[self.fixture.origin].data)
+        await self.action("chat", "你觉得刚才这步棋怎么样？")
+        self.assertEqual(self.plugin.state.rooms[self.fixture.origin].data, before)
+        await self.action("pause")
+        await self.plugin.persist()
+        self.plugin.state = Store(self.fixture.folder.name).load()
+        self.assertEqual(self.plugin.state.rooms[self.fixture.origin].data, before)
+        await self.action("resume")
+        self.assertEqual((await self.state())["room"]["view"]["board"], before["board"])
+        ended, _ = await self.action("concede")
+        self.assertEqual(ended["previous"]["outcome"], "bot_won")
+        self.assertFalse(self.fixture.messages)
+
+    async def test_pause_interrupts_slow_ai_without_late_move_then_resumes(self):
+        from unittest.mock import patch
+        started, release = asyncio.Event(), asyncio.Event()
+        game = GAMES["gomoku"]
+        original = game.ai_turn
+
+        async def slow_ai(data, rng, speak):
+            started.set()
+            await release.wait()
+            return await original(data, rng, speak)
+
+        await self.action("start", "gomoku")
+        with patch.object(game, "ai_turn", side_effect=slow_ai):
+            await self.action("move", json.dumps({"x": 7, "y": 7}))
+            await asyncio.wait_for(started.wait(), 2)
+            state, _ = await asyncio.wait_for(self.action("pause"), 2)
+            self.assertEqual(state["room"]["phase"], "paused")
+            self.assertEqual(state["room"]["view"]["move_count"], 1)
+            release.set()
+            await self.fixture.drain()
+            self.assertEqual((await self.state())["room"]["view"]["move_count"], 1)
+        await self.action("resume")
+        state = await self.wait_for_human()
+        self.assertEqual(state["room"]["view"]["move_count"], 2)
+
+    async def test_conversation_identity_and_message_receipt_survive_new_invite(self):
+        before = await self.state()
+        state, body = await self.action("chat", "这句只出现一次。")
+        human = [item for item in state["messages"] if item.get("request_id") == body["id"]]
+        self.assertEqual(len(human), 1)
+        url = await self.plugin.room_link(self.fixture.event("/play"))
+        refreshed = await self.login(self.client, url)
+        self.assertEqual(refreshed["conversation_id"], before["conversation_id"])
+        self.assertEqual(refreshed["messages"], state["messages"])
+
+    async def test_pause_uses_latest_revision_of_same_game_after_ai_reply(self):
+        await self.action("start", "gomoku")
+        after_move, _ = await self.action("move", json.dumps({"x": 7, "y": 7}))
+        room = after_move["room"]
+        await self.wait_for_human()
+        paused, _ = await self.action("pause", body={"id": uuid.uuid4().hex, "action": "pause",
+                                                   "room_id": room["id"], "revision": room["revision"]})
+        self.assertEqual(paused["room"]["phase"], "paused")
+        self.assertEqual(paused["room"]["view"]["move_count"], 2)
+
+    async def test_chat_can_finish_while_ai_is_thinking_without_losing_messages(self):
+        from unittest.mock import patch
+        started, release = asyncio.Event(), asyncio.Event()
+        game = GAMES["gomoku"]
+        original = game.ai_turn
+        async def slow(data, rng, speak):
+            started.set()
+            await release.wait()
+            return await original(data, rng, speak)
+        await self.action("start", "gomoku")
+        with patch.object(game, "ai_turn", side_effect=slow):
+            await self.action("move", json.dumps({"x": 7, "y": 7}))
+            await asyncio.wait_for(started.wait(), 2)
+            chatted, _ = await asyncio.wait_for(self.action("chat", "慢慢来，我陪着你。"), 2)
+            self.assertEqual(chatted["room"]["view"]["move_count"], 1)
+            self.assertTrue(any(message["text"] == "慢慢来，我陪着你。" for message in chatted["messages"]))
+            release.set()
+            state = await self.wait_for_human()
+        self.assertEqual(state["room"]["view"]["move_count"], 2)
+        self.assertTrue(any(message["text"] == "慢慢来，我陪着你。" for message in state["room"]["messages"]))
+        self.assertTrue(any(message["text"] == "慢慢来，我陪着你。" for message in state["messages"]))
+
+    async def test_ai_comment_never_blocks_next_move_and_is_discarded_after_switch(self):
+        from unittest.mock import patch
+        from astrbot_plugin_play_together.prompts import BOARD_SPEECH_SYSTEM
+        entered, release = asyncio.Event(), asyncio.Event()
+        async def generate(view, system, data):
+            if system == BOARD_SPEECH_SYSTEM:
+                entered.set()
+                await release.wait()
+                return "这句旧局的话不能串过去。"
+            return ""
+        self.plugin.runtime.generate.side_effect = generate
+        await self.action("start", "gomoku")
+        self.plugin.config["model_voice"] = True
+        await self.action("move", json.dumps({"x": 7, "y": 7}))
+        state = await self.wait_for_human()
+        await asyncio.wait_for(entered.wait(), 2)
+        self.assertFalse(state["busy"])
+        switched, _ = await asyncio.wait_for(self.action("switch", "rps"), 2)
+        release.set()
+        await asyncio.sleep(.03)
+        self.assertNotIn("不能串过去", json.dumps(await self.state(), ensure_ascii=False))
+        self.assertEqual(switched["room"]["game"], "rps")
+
+    async def test_ai_comment_arrives_as_speech_after_legal_move(self):
+        from astrbot_plugin_play_together.prompts import BOARD_SPEECH_SYSTEM
+        async def generate(view, system, data):
+            if system == BOARD_SPEECH_SYSTEM:
+                return "这步我可要认真接住，别小看我。"
+            return ""
+        self.plugin.runtime.generate.side_effect = generate
+        await self.action("start", "gomoku")
+        self.plugin.config["model_voice"] = True
+        await self.action("move", json.dumps({"x": 7, "y": 7}))
+        await self.wait_for_human()
+        tasks = list(self.plugin.speeches.values())
+        if tasks:
+            await asyncio.wait_for(asyncio.gather(*tasks), 2)
+        state = await self.state()
+        self.assertEqual(state["room"]["view"]["move_count"], 2)
+        self.assertTrue(any(message["kind"] == "speech" and "别小看我" in message["text"] for message in state["messages"]))
+
+    async def test_chat_stays_continuous_if_game_finishes_while_model_replies(self):
+        from astrbot_plugin_play_together.prompts import WEB_CHAT_SYSTEM
+        entered, release = asyncio.Event(), asyncio.Event()
+        async def generate(view, system, data):
+            if system == WEB_CHAT_SYSTEM:
+                entered.set()
+                await release.wait()
+                return "这局结束也没关系，我们接着聊。"
+            return ""
+        self.plugin.runtime.generate.side_effect = generate
+        await self.action("start", "number")
+        chat = asyncio.create_task(self.action("chat", "下完我们也聊一会儿吧。"))
+        await asyncio.wait_for(entered.wait(), 2)
+        await self.action("concede")
+        release.set()
+        state, _ = await asyncio.wait_for(chat, 2)
+        self.assertIsNone(state["room"])
+        self.assertTrue(any("接着聊" in message["text"] for message in state["messages"]))
+
+    async def test_board_selection_reuses_its_line_without_second_model_request(self):
+        await self.action("start", "gomoku")
+        self.plugin.config["model_voice"] = True
+        self.plugin.runtime.generate.reset_mock()
+        async def generate(view, system, data):
+            if "choices" in data:
+                return json.dumps({"action": data["choices"][0]["id"], "line": "你的中路我可盯上了。"}, ensure_ascii=False)
+            self.fail("A valid selection line must not trigger a second commentary request")
+        self.plugin.runtime.generate.side_effect = generate
+        await self.action("move", json.dumps({"x": 7, "y": 7}))
+        await self.wait_for_human()
+        self.plugin.runtime.generate.assert_awaited_once()
+        state = await self.state()
+        self.assertTrue(any(item["kind"] == "speech" and "中路" in item["text"] for item in state["messages"]))
+
+    async def test_local_chess_mode_does_not_spend_model_calls_but_chat_still_works(self):
+        await self.action("start", "gomoku")
+        self.plugin.runtime.generate.reset_mock()
+        await self.action("move", json.dumps({"x": 7, "y": 7}))
+        await self.wait_for_human()
+        self.plugin.runtime.generate.assert_not_awaited()
+        await self.action("chat", "这一局我们慢慢来")
+        self.plugin.runtime.generate.assert_awaited_once()
+
+    async def test_direct_chat_cancels_old_aside_and_avoids_immediate_extra_comment(self):
+        from astrbot_plugin_play_together.prompts import BOARD_SPEECH_SYSTEM
+        entered = asyncio.Event()
+        async def generate(view, system, data):
+            if system == BOARD_SPEECH_SYSTEM:
+                entered.set()
+                await asyncio.Event().wait()
+            return "先接住你刚才说的话。"
+        await self.action("start", "gomoku")
+        self.plugin.config["model_voice"] = True
+        self.plugin.runtime.generate.side_effect = generate
+        room = self.plugin.state.rooms[self.fixture.origin]
+        self.plugin.schedule_speech(room, "我刚落下一子。")
+        await asyncio.wait_for(entered.wait(), 2)
+        old = self.plugin.speeches[self.fixture.origin]
+        await self.action("chat", "先聊一会儿")
+        await asyncio.sleep(0)
+        self.assertTrue(old.cancelled())
+        self.plugin.schedule_speech(room, "另一句旧评论")
+        self.assertFalse(self.plugin.speeches)

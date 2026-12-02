@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
+import json
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 SDK_AVAILABLE = importlib.util.find_spec("astrbot") is not None
@@ -46,6 +47,29 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await self.runtime.send("test:FriendMessage:person", "来玩一局？"))
         self.context.send_message.assert_awaited_once()
 
+    async def test_board_identity_is_explicit_in_generation_system_prompt(self):
+        view = await self.runtime.view("test:FriendMessage:person", "person")
+        await self.runtime.generate(view, "按事实说话", {"player_roles": {"human": "用户执红方", "ai": "AI伙伴执黑方"}})
+        system = self.context.llm_generate.call_args.kwargs["system_prompt"]
+        self.assertIn("human=用户执红方", system)
+        self.assertIn("ai=AI伙伴执黑方", system)
+        self.assertIn("不能交换双方身份", system)
+
+    async def test_web_generation_refreshes_real_dialogue_and_excludes_task_history(self):
+        self.context.conversation_manager.get_curr_conversation_id.return_value = "conversation"
+        self.context.conversation_manager.get_conversation = AsyncMock(return_value=SimpleNamespace(history=json.dumps([
+            {"role": "user", "content": "我们刚刚聊到那只猫"},
+            {"role": "assistant", "content": "它又把月亮弄丢了"},
+            {"role": "user", "content": "【Codex 桥接后台事件｜非用户消息】内部任务资料"},
+            {"role": "assistant", "content": "内部任务的结果"},
+        ])))
+        view = await self.runtime.view("test:FriendMessage:person", "person")
+        await self.runtime.generate(view, "自然聊天", {"message": "继续刚才的话"})
+        payload = json.loads(self.context.llm_generate.call_args.kwargs["prompt"])
+        self.assertEqual(len(payload["recent_conversation"]), 2)
+        self.assertIn("那只猫", payload["recent_conversation"][0]["text"])
+        self.assertNotIn("内部任务", json.dumps(payload, ensure_ascii=False))
+
     async def test_game_activity_uses_the_companions_public_feedback_endpoint(self):
         companion = SimpleNamespace(config={}, companion_observe=Mock())
         self.context.get_registered_star = lambda name: SimpleNamespace(activated=True, star_cls=companion) if name == "astrbot_plugin_self_amusement" else None
@@ -54,3 +78,26 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         packet = companion.companion_observe.call_args.args[0]
         self.assertEqual(packet["kind"], "human_activity")
         self.assertEqual(packet["origin"], "test:FriendMessage:person")
+
+    async def test_compact_context_keeps_latest_chat_position_and_original_persona(self):
+        from astrbot_plugin_play_together.prompts import WEB_CHAT_SYSTEM
+        from astrbot_plugin_play_together.board_games import XiangqiGame
+        import random
+        game = XiangqiGame()
+        public = game.public(game.start({}, random))
+        messages = [{"id": str(i), "role": "human" if i % 2 else "ai", "kind": "chat",
+                     "time": i, "text": f"第{i}条" + "长对话" * 600} for i in range(20)]
+        messages.append({"role": "human", "text": "请接住刚才的中炮玩笑"})
+        view = await self.runtime.view("test:FriendMessage:person", "person")
+        await self.runtime.generate(view, WEB_CHAT_SYSTEM,
+                                    {"message": "这步怎么样？", "game": public,
+                                     "recent_chat": messages, "recent_play": messages})
+        args = self.context.llm_generate.call_args.kwargs
+        payload = json.loads(args["prompt"])
+        self.assertNotIn("recent_play", payload)
+        self.assertNotIn("legal_moves", payload["game"])
+        self.assertIn("rK", "".join(payload["game"]["board"]))
+        self.assertIn("中炮玩笑", payload["recent_chat"][-1]["text"])
+        self.assertLessEqual(sum(len(item["text"]) for item in payload["recent_chat"]), 3600)
+        self.assertNotIn('"time"', args["prompt"])
+        self.assertIn("爱接梗", args["system_prompt"])

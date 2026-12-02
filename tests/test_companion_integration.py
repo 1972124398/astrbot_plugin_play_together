@@ -136,7 +136,7 @@ class TogetherTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(event.get_extra("w1_event")["recipient"], "astrbot")
         self.assertFalse(event.get_extra("w1_event")["user_has_seen_report"])
         self.assertIn("用户尚未看到原文", request.system_prompt)
-        self.assertFalse(self.play.match(event))
+        self.assertFalse(hasattr(self.play, 'game_input'))
         self.assertFalse(self.mood.clocks.sessions)
         self.assertFalse(self.leisure.reflection_jobs)
         await self.drain()
@@ -255,7 +255,7 @@ class TogetherTests(unittest.IsolatedAsyncioTestCase):
         room=self.play.room_for(self.event())
         room.data['answer']=17
         before=self.mood.read_state().levels.get('joy',0)
-        await self.play.game_input(self.event('17'))
+        self.play.enqueue(room.scope, 'turn', '17', sender='alice')
         await self.drain()
         self.assertGreater(self.mood.read_state().levels['joy'],before)
         job=self.leisure.reflection_jobs[self.origin]
@@ -265,28 +265,19 @@ class TogetherTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(self.play.runtime.social(self.origin)[1],1)
         self.assertFalse(self.play.state.rooms)
 
-    async def test_model_led_play_only_sends_the_regular_reply_and_records_new_result(self):
-        event=self.event('陪我猜数字')
-        request=ProviderRequest(prompt='陪我猜数字',system_prompt='你是爱玩的朋友。')
-        await self.play.normal_request(event,request)
-        await self.leisure.observe_request(event,request)
-        await self.mood.apply_mood(event,request)
-        result=await self.play.model_turn(event,'start','number')
-        self.assertIn('公开结果',result)
-        self.assertEqual(self.sent,[])
-        response=SimpleNamespace(completion_text='好呀，我藏好了，来猜猜！')
-        await self.play.normal_response(event,response)
-        await self.leisure.observe_response(event,response)
-        await self.mood.finish_response(event,response)
-        await self.drain()
-        calls=[json.loads(call.kwargs['prompt']) for call in self.context.llm_generate.call_args_list if call.kwargs.get('system_prompt')==APPRAISAL_SYSTEM]
-        experience=next(call for call in calls if call['event_kind']=='shared_experience')
-        self.assertTrue(experience['shared_experience']['already_appraised_input'])
-        self.assertEqual(experience['shared_experience']['human_text'],'')
-        self.assertEqual(len(self.leisure.reflection_jobs),1)
-        await self.leisure.reflect(self.leisure.reflection_jobs[self.origin])
-        self.assertTrue(self.leisure.state.targets[self.origin].impressions)
-        self.assertEqual(self.sent,[])
+    async def test_chat_model_only_receives_a_web_invitation_tool(self):
+        from unittest.mock import Mock
+        self.play.web.runner = Mock()
+        self.play.web.base_url = 'https://play.example.test'
+        event = self.event('陪我猜数字')
+        request = ProviderRequest(prompt=event.get_message_str(), system_prompt='原人格')
+        await self.play.normal_request(event, request)
+        result = await self.play.model_turn(event, 'start', 'number')
+        self.assertIn('https://play.example.test/#', result)
+        self.assertFalse(self.play.state.rooms)
+        self.assertEqual(self.sent, [])
+        self.assertEqual(request.system_prompt, '原人格')
+        self.play.web.runner = None
 
     async def test_background_codex_result_does_not_clear_unanswered_or_restore_an_ignored_invite(self):
         from astrbot_plugin_play_together.state import Target
@@ -308,6 +299,9 @@ class TogetherTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls[-1]['event_kind'],'task_event')
 
     async def test_leisure_can_choose_a_game_with_one_shared_invitation(self):
+        from unittest.mock import Mock
+        self.play.web.runner = Mock()
+        self.play.web.base_url = 'https://play.example.test'
         self.plan='play'
         await self.leisure.cycle()
         self.assertEqual(len(self.sent),1)
@@ -316,6 +310,7 @@ class TogetherTests(unittest.IsolatedAsyncioTestCase):
         await self.play.auto_invite()
         await self.leisure.cycle()
         self.assertEqual(len(self.sent),1)
+        self.play.web.runner = None
 
     async def test_context_injection_is_once_temporary_local_and_excludes_game_secret(self):
         self.play.start_room(self.event(), 'number')
@@ -335,6 +330,20 @@ class TogetherTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('当前会话的项目任务',text)
         self.assertIn('play_together',text)
         self.assertTrue(request.extra_user_content_parts[0].get('_no_save',False) if isinstance(request.extra_user_content_parts[0],dict) else True)
+
+    async def test_companion_link_keeps_game_rules_out_of_an_unrelated_conversation(self):
+        self.play.start_room(self.event(), 'number')
+        await self.drain()
+        event = self.event('先聊聊明天的工作安排')
+        request = ProviderRequest(prompt=event.get_message_str(), system_prompt='原人格')
+        await self.play.normal_request(event, request)
+        await self.leisure.observe_request(event, request)
+        injected = '\n'.join(part.text for part in request.extra_user_content_parts)
+        self.assertNotIn('"chances_left"', injected)
+        self.assertNotIn('"controls"', injected)
+        self.assertNotIn('play_together_turn', injected)
+        self.assertEqual(request.prompt, event.get_message_str())
+        self.assertEqual(request.system_prompt, '原人格')
 
     async def test_live_mood_refreshes_between_two_background_game_lines(self):
         view=await self.play.runtime.view(self.origin,'alice','朋友')

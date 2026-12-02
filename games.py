@@ -1,22 +1,29 @@
-"""Small chat games. Each game owns its rules and public turn facts."""
+"""Web games. Each game owns its rules, public turn facts and AI behavior."""
 
-from dataclasses import dataclass
 import random
 import re
 
-
-@dataclass
-class Turn:
-    facts: str
-    feeling: str = "playful"
-    finished: bool = False
-    outcome: str = ""
-    story: bool = False
+from .game_api import Game, Turn
+from .prompts import STORY_OPEN_SYSTEM, STORY_SYSTEM
 
 
-class NumberGame:
+class NumberGame(Game):
     name = "猜数字"
     aliases = {"number", "数字", "猜数字"}
+    description = "我藏一个数字，你来一点点靠近答案。"
+    icon = "#"
+    web_script = "games/number.js"
+
+    def public(self, data, viewer="human"):
+        return {"range": [data["low"], data["high"]], "chances_left": data["left"],
+                "upper": data["upper"], "attempts": data["attempts"], "hinted": data["hinted"]}
+
+    def controls(self, data):
+        return {"type": "number", "min": data["low"], "max": data["high"],
+                "placeholder": "你猜是几？", "submit": "猜一下", "concede_label": "揭晓答案"}
+
+    def concede(self, data):
+        return Turn(f"好，那我揭晓：藏的是 {data['answer']}。这局就先让我得意一下。", "smug", True, "bot_won")
 
     def start(self, config, rng):
         upper = int(config.get("number_upper", 30))
@@ -25,7 +32,7 @@ class NumberGame:
                 "left": attempts, "attempts": attempts, "hinted": False}
 
     def opening(self, data):
-        return Turn(f"我藏好了一个 1～{data['upper']} 的整数。你有 {data['attempts']} 次机会，直接发数字来猜。")
+        return Turn(f"我藏好了一个 1～{data['upper']} 的整数。你有 {data['attempts']} 次机会，在游戏区填数字来猜吧。")
 
     def guess(self, text):
         match = re.fullmatch(r"(?:我猜|猜|是不是|是)?\s*(\d{1,3})\s*(?:吗|吧|呢)?[?？!！。]*", text.strip())
@@ -37,14 +44,14 @@ class NumberGame:
     def advance(self, data, text, rng):
         guess = self.guess(text)
         if guess is None:
-            return Turn("直接猜一个整数就好，也可以说“不玩了”。")
+            return Turn("在游戏区填一个整数就好，想收尾也可以点“揭晓答案”。")
         if not data["low"] <= guess <= data["high"]:
             return Turn(f"现在已经缩到 {data['low']}～{data['high']} 了，这次先不算，重新猜一个。")
         data["left"] -= 1
         if guess == data["answer"]:
-            return Turn(f"被你猜中了，就是 {guess}！用了 {data['attempts'] - data['left']} 次。想再玩可说“再来一局”。", "impressed", True, "user_won")
+            return Turn(f"被你猜中了，就是 {guess}！用了 {data['attempts'] - data['left']} 次。想再玩可以点“再来一局”。", "impressed", True, "user_won")
         if data["left"] <= 0:
-            return Turn(f"这次机会用完啦，我藏的是 {data['answer']}。想再玩可说“再来一局”。", "smug", True, "bot_won")
+            return Turn(f"这次机会用完啦，我藏的是 {data['answer']}。想再玩可以点“再来一局”。", "smug", True, "bot_won")
         if guess < data["answer"]:
             data["low"] = guess + 1
             direction = "大"
@@ -65,16 +72,30 @@ class NumberGame:
 MOVES = ("石头", "剪刀", "布")
 
 
-class RpsGame:
+class RpsGame(Game):
     name = "石头剪刀布"
     aliases = {"rps", "猜拳", "石头剪刀布", "剪刀石头布"}
+    description = "我已经藏好这一拳了。三、二、一！"
+    icon = "✌"
+    web_script = "games/rps.js"
+
+    def public(self, data, viewer="human"):
+        return {"user_wins": data["user_wins"], "your_wins": data["bot_wins"],
+                "best_of": data["best_of"], "last_round": data.get("last_round")}
+
+    def controls(self, data):
+        return {"type": "choices", "concede_label": "这局算你赢", "choices": [{"value": move, "label": move, "icon": icon}
+                for move, icon in zip(MOVES, ("✊", "✌️", "✋"))]}
+
+    def concede(self, data):
+        return Turn(f"这局你先认输啦，当前比分是你 {data['user_wins']} : 我 {data['bot_wins']}。", "smug", True, "bot_won")
 
     def start(self, config, rng):
         best = int(config.get("rps_best_of", 3))
         return {"bot_move": rng.choice(MOVES), "user_wins": 0, "bot_wins": 0, "best_of": best}
 
     def opening(self, data):
-        return Turn(f"{data['best_of']} 局先赢 {data['best_of'] // 2 + 1} 局。我已经出好藏着了，发“石头”“剪刀”或“布”吧，平局重来。")
+        return Turn(f"{data['best_of']} 局先赢 {data['best_of'] // 2 + 1} 局。我已经出好藏着了，点“石头”“剪刀”或“布”出拳吧，平局重来。")
 
     def move(self, text):
         text = re.sub(r"[\s!！。?？\ufe0f]", "", text).removeprefix("我出").removeprefix("出")
@@ -86,7 +107,7 @@ class RpsGame:
     def advance(self, data, text, rng):
         user, bot = self.move(text), data["bot_move"]
         if user not in MOVES:
-            return Turn("发“石头”“剪刀”或“布”就能出拳。")
+            return Turn("点“石头”“剪刀”或“布”就能出拳。")
         if user == bot:
             result, feeling = "这轮平局，重来", "playful"
         elif (MOVES.index(user) - MOVES.index(bot)) % 3 == 2:
@@ -96,16 +117,17 @@ class RpsGame:
             data["bot_wins"] += 1
             result, feeling = "这轮我赢", "smug"
         facts = f"你出{user}，我出{bot}。{result}！你 {data['user_wins']} : 我 {data['bot_wins']}。"
+        data["last_round"] = {"human": user, "ai": bot, "result": result}
         needed = data["best_of"] // 2 + 1
         if max(data["user_wins"], data["bot_wins"]) >= needed:
             outcome = "user_won" if data["user_wins"] >= needed else "bot_won"
-            facts += "这局结束，想再玩可说“再来一局”。"
+            facts += "这局结束，想再玩可以点“再来一局”。"
             return Turn(facts, feeling, True, outcome)
         data["bot_move"] = rng.choice(MOVES)
         return Turn(facts + "下一轮也藏好了，继续出拳？", feeling)
 
     def hint(self, data):
-        return Turn("这回谁也不偷看。发“石头”“剪刀”或“布”吧。")
+        return Turn("这回谁也不偷看。点“石头”“剪刀”或“布”吧。")
 
 
 STARTERS = (
@@ -118,9 +140,36 @@ STARTERS = (
 )
 
 
-class StoryGame:
+class StoryGame(Game):
     name = "一句话故事接龙"
     aliases = {"story", "故事", "接龙", "故事接龙", "一句话故事接龙"}
+    description = "你一句，我一句。看看脑洞会带我们去哪里。"
+    icon = "✎"
+    web_script = "games/story.js"
+
+    def public(self, data, viewer="human"):
+        return {"story": data["lines"], "rounds": data["rounds"], "total_rounds": data["total"]}
+
+    def controls(self, data):
+        return {"type": "text", "placeholder": "接下来发生了什么？", "submit": "接上故事", "concede_label": "给故事收尾"}
+
+    def concede(self, data):
+        return Turn("", "curious", True, "story_finished", True)
+
+    async def prepare_start(self, data, job, speak):
+        data["lines"][0] = job.get("story_line") or await speak(
+            STORY_OPEN_SYSTEM, {"previous_start": data["lines"][0]}, data["lines"][0])
+
+    async def complete(self, data, turn, job, speak):
+        if not turn.story:
+            return turn
+        fallback = ("于是，他们决定把这个秘密留到明天再慢慢研究。" if turn.finished else
+                    "话音刚落，门外又传来三声敲门声，还有一句小小的“我也想参加”。")
+        line = job.get("story_line") or await speak(STORY_SYSTEM, {"lines": data["lines"], "closing": turn.finished}, fallback)
+        data["lines"].append(line)
+        turn.generated = True
+        turn.facts = "我接：" + line + ("\n这段小故事先收在这里，想继续可以点“再来一局”。" if turn.finished else "\n轮到你，在故事输入框接上下一句吧。")
+        return turn
 
     def start(self, config, rng):
         return {"lines": [rng.choice(STARTERS)], "rounds": 0, "total": int(config.get("story_rounds", 4))}
@@ -128,7 +177,7 @@ class StoryGame:
     def opening(self, data):
         return Turn(f"""一起编个小故事，每人一句，先大概接 {data['total']} 轮。
 我先来：{data['lines'][0]}
-你可以直接续一句，也可以用“接：”接上。随时可以说“不玩了”。""")
+在故事输入框写下你的下一句，我们一起接着编。随时可以点“给故事收尾”。""", generated=True)
 
     def accepts(self, text):
         return bool(re.match(r"^(?:接|续)[：:]", text.strip()))
@@ -136,21 +185,31 @@ class StoryGame:
     def advance(self, data, text, rng):
         line = re.sub(r"^(?:接|续)[：:]\s*", "", text.strip())
         if not line:
-            return Turn("用“接：”加上你想续的那句话就好。")
+            return Turn("在故事输入框写下你想续的下一句就好。")
         data["lines"].append(line)
         data["rounds"] += 1
         return Turn("", "curious", data["rounds"] >= data["total"], "story_finished", True)
 
     def hint(self, data):
-        return Turn("可以让刚才的人物遇到一件更奇怪的小事。用“接：”续一句，脑洞大一点也行。")
+        return Turn("可以让刚才的人物遇到一件更奇怪的小事。在故事输入框续一句，脑洞大一点也行。")
 
 
-GAMES = {"number": NumberGame(), "rps": RpsGame(), "story": StoryGame()}
+from .board_games import GomokuGame, XiangqiGame
+
+GAMES = {"number": NumberGame(), "rps": RpsGame(), "story": StoryGame(),
+         "gomoku": GomokuGame(), "xiangqi": XiangqiGame()}
+
+
+def register_game(key, game):
+    """Register a real game before plugin initialization; keys are URL-safe."""
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", key) or key in GAMES or not isinstance(game, Game):
+        raise ValueError("Invalid or duplicate game registration")
+    GAMES[key] = game
 
 
 def game_key(value):
     for key, game in GAMES.items():
-        if value.strip().lower() in game.aliases:
+        if value.strip().lower() in {key, *game.aliases}:
             return key
     return None
 
