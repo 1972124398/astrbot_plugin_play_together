@@ -221,11 +221,12 @@ class WebService:
         owns = bool(room and access.player_id and room.player_id == access.player_id)
         invited = bool(room and not room.player_id and room.phase == "invite" and access.invitation == room.uid)
         target = self.last_target(access)
-        previous = target.last_room if target and access.player_id and target.last_player == access.player_id else None
+        games = plugin.games()
+        previous = target.last_room if target and target.last_room.get("game") in games and access.player_id and target.last_player == access.player_id else None
         busy = bool(plugin.queues.get(access.scope) or (access.scope in plugin.workers and not plugin.workers[access.scope].done()))
-        return {"stamp": time.time(), "games": catalog(plugin.games()), "player": access.player_name or "你",
+        return {"stamp": time.time(), "games": catalog(games), "player": access.player_name or "你",
                 "conversation_id": hashlib.sha256(f"{access.scope}\0{access.player_id}".encode()).hexdigest()[:16],
-                "suggested_game": access.game,
+                "suggested_game": access.game if access.game in games else "",
                 "room": public_room(room) if owns or invited else None,
                 "previous": previous, "occupied": bool(room and not owns and not invited),
                 "busy": busy if not room or owns or invited else False,
@@ -337,7 +338,7 @@ class WebService:
                 raise ActionError("没有找到这个游戏，选一种已开放的玩法吧。", 400)
             target = self.last_target(access)
             if not key and action == "again" and target and target.last_player == access.player_id:
-                key = target.last_game
+                key = target.last_game if target.last_game in plugin.games() else None
             key = key or choose_game(plugin.games())
             if key not in plugin.games():
                 raise ActionError("这个游戏还没开放，可以选一种别的。", 400)

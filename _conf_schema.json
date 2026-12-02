@@ -21,7 +21,7 @@
     "hint": "群聊和私聊一起选择，共用一套设置。也可用管理员命令 /play_here 加入当前会话。"},
   "games": {"description": "想一起玩的游戏", "type": "list", "default": ["number", "rps", "story", "gomoku", "xiangqi"],
     "options": ["number", "rps", "story", "gomoku", "xiangqi"], "labels": ["猜数字", "石头剪刀布", "一句话故事接龙", "五子棋", "中国象棋"],
-    "hint": "全部在网页操作。/play 五子棋、/play 象棋会推荐对应棋类。旧版升级后可在这里勾选新增游戏；象棋为休闲规则，AI 使用轻量策略与模型，不是专业棋力引擎。"},
+    "hint": "全部在网页操作。发送 /play 五子棋 等命令可获取相应游戏的邀请链接。"},
   "provider_id": {"description": "邀玩与故事接龙使用的模型", "type": "string", "default": "", "_special": "select_provider",
     "hint": "留空跟随目标会话模型。生成在后台，数字提示和出拳判定使用本地规则。"},
   "model_voice": {"description": "让模型自由接住游戏里的话", "type": "bool", "default": true,

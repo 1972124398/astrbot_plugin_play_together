@@ -3,11 +3,15 @@
 import random
 import re
 
-from .game_api import Game, Turn
+from .board_games import GomokuGame
+from .game_api import BOARD_GAMES, CASUAL_GAMES, STORY_GAMES, Game, GameCategory, Turn
 from .prompts import STORY_OPEN_SYSTEM, STORY_SYSTEM
+from .xiangqi import XiangqiGame
 
 
 class NumberGame(Game):
+    quick_messages = (("快藏不住啦", "范围越来越小了，你是不是快藏不住啦？"),
+                      ("教我想想", "聊聊猜数字的思路吧，不要透露答案，也别替我猜。"))
     name = "猜数字"
     aliases = {"number", "数字", "猜数字"}
     description = "我藏一个数字，你来一点点靠近答案。"
@@ -73,6 +77,9 @@ MOVES = ("石头", "剪刀", "布")
 
 
 class RpsGame(Game):
+    short_name = "猜拳"
+    quick_messages = (("心理战开始", "你觉得我下一拳会怎么想？先别揭晓你的出拳。"),
+                      ("不服，再来", "这手我不服，我们认真再较量一下。"))
     name = "石头剪刀布"
     aliases = {"rps", "猜拳", "石头剪刀布", "剪刀石头布"}
     description = "我已经藏好这一拳了。三、二、一！"
@@ -141,6 +148,10 @@ STARTERS = (
 
 
 class StoryGame(Game):
+    category = STORY_GAMES
+    short_name = "故事接龙"
+    quick_messages = (("来点反转", "你觉得故事能有什么反转？我们先聊灵感，不要替我续写。"),
+                      ("最喜欢谁？", "你最喜欢我们故事里的谁，为什么？"))
     name = "一句话故事接龙"
     aliases = {"story", "故事", "接龙", "故事接龙", "一句话故事接龙"}
     description = "你一句，我一句。看看脑洞会带我们去哪里。"
@@ -194,22 +205,49 @@ class StoryGame(Game):
         return Turn("可以让刚才的人物遇到一件更奇怪的小事。在故事输入框续一句，脑洞大一点也行。")
 
 
-from .board_games import GomokuGame, XiangqiGame
+GAMES = {}
 
-GAMES = {"number": NumberGame(), "rps": RpsGame(), "story": StoryGame(),
-         "gomoku": GomokuGame(), "xiangqi": XiangqiGame()}
+
+def game_terms(key, game):
+    return {value.strip().casefold() for value in (key, game.name, game.short_name, *game.aliases) if value.strip()}
+
+
+def game_category(game):
+    category = game.category
+    if isinstance(category, GameCategory):
+        return category
+    # Older game modules used the category label directly.
+    if isinstance(category, str) and category.strip():
+        label = category.strip()
+        for built_in in (CASUAL_GAMES, BOARD_GAMES, STORY_GAMES):
+            if built_in.label == label:
+                return built_in
+        return GameCategory(label, label)
+    raise ValueError("Invalid game category")
 
 
 def register_game(key, game):
     """Register a real game before plugin initialization; keys are URL-safe."""
     if not re.fullmatch(r"[a-z][a-z0-9_]*", key) or key in GAMES or not isinstance(game, Game):
         raise ValueError("Invalid or duplicate game registration")
+    if not getattr(game, "name", "").strip():
+        raise ValueError("A game needs a display name")
+    terms = game_terms(key, game)
+    if any(terms & game_terms(existing, handler) for existing, handler in GAMES.items()):
+        raise ValueError("Game names and aliases must be unique")
+    category = game_category(game)
+    if not category.key.strip() or not category.label.strip():
+        raise ValueError("A category needs a key and a label")
+    for handler in GAMES.values():
+        existing = game_category(handler)
+        if category.key == existing.key and category != existing:
+            raise ValueError("Conflicting definitions for the same game category")
     GAMES[key] = game
 
 
 def game_key(value):
     for key, game in GAMES.items():
-        if value.strip().lower() in {key, *game.aliases}:
+        if value.strip().casefold() in game_terms(key, game):
             return key
     return None
 
@@ -218,3 +256,10 @@ def choose_game(enabled, previous="", rng=random):
     choices = [key for key in enabled if key in GAMES]
     choices = [key for key in choices if key != previous] or choices
     return rng.choice(choices) if choices else None
+
+
+register_game("number", NumberGame())
+register_game("rps", RpsGame())
+register_game("story", StoryGame())
+register_game("gomoku", GomokuGame())
+register_game("xiangqi", XiangqiGame())

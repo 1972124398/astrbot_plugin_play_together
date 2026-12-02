@@ -89,9 +89,9 @@ class CloudRelayTests(unittest.IsolatedAsyncioTestCase):
     async def test_cloud_invitation_static_assets_chat_and_real_game_actions(self):
         self.assertTrue(self.link.startswith(self.url + "/#"))
         self.assertEqual(self.initial["suggested_game"], "gomoku")
-        async with self.client.get(self.url + "/assets/games/xiangqi.js") as response:
+        async with self.client.get(self.url + "/assets/games/gomoku.js") as response:
             self.assertEqual(response.status, 200)
-            self.assertIn("chess-players", await response.text())
+            self.assertIn("boardShell", await response.text())
         await self.action("start", "number")
         self.plugin.state.rooms[self.fixture.origin].data["answer"] = 17
         chatted, _ = await self.action("chat", "云端也能边玩边聊吧？")

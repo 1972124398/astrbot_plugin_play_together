@@ -81,13 +81,15 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_compact_context_keeps_latest_chat_position_and_original_persona(self):
         from astrbot_plugin_play_together.prompts import WEB_CHAT_SYSTEM
-        from astrbot_plugin_play_together.board_games import XiangqiGame
+        from astrbot_plugin_play_together.board_games import GomokuGame
         import random
-        game = XiangqiGame()
-        public = game.public(game.start({}, random))
+        game = GomokuGame()
+        data = game.start({}, random)
+        game.place(data, 7, 7, 1)
+        public = game.public(data)
         messages = [{"id": str(i), "role": "human" if i % 2 else "ai", "kind": "chat",
                      "time": i, "text": f"第{i}条" + "长对话" * 600} for i in range(20)]
-        messages.append({"role": "human", "text": "请接住刚才的中炮玩笑"})
+        messages.append({"role": "human", "text": "请接住刚才的落子玩笑"})
         view = await self.runtime.view("test:FriendMessage:person", "person")
         await self.runtime.generate(view, WEB_CHAT_SYSTEM,
                                     {"message": "这步怎么样？", "game": public,
@@ -96,8 +98,8 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         payload = json.loads(args["prompt"])
         self.assertNotIn("recent_play", payload)
         self.assertNotIn("legal_moves", payload["game"])
-        self.assertIn("rK", "".join(payload["game"]["board"]))
-        self.assertIn("中炮玩笑", payload["recent_chat"][-1]["text"])
+        self.assertEqual(payload["game"]["board"][7].split()[7], "1")
+        self.assertIn("落子玩笑", payload["recent_chat"][-1]["text"])
         self.assertLessEqual(sum(len(item["text"]) for item in payload["recent_chat"]), 3600)
         self.assertNotIn('"time"', args["prompt"])
         self.assertIn("爱接梗", args["system_prompt"])

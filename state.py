@@ -77,6 +77,7 @@ class PlayState:
     invite_day: str = ""
     invites_today: int = 0
     accesses: dict[str, WebAccess] = field(default_factory=dict)
+    retired_rooms: dict[str, Room] = field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, data):
@@ -86,6 +87,8 @@ class PlayState:
                 setattr(state, key, data[key])
         for scope, room in data.get("rooms", {}).items():
             state.rooms[scope] = Room(**room)
+        for uid, room in data.get("retired_rooms", {}).items():
+            state.retired_rooms[uid] = Room(**room)
         for origin, target in data.get("targets", {}).items():
             state.targets[origin] = Target(**target)
         for digest, access in data.get("accesses", {}).items():
@@ -99,8 +102,42 @@ class PlayState:
         if origin and human:
             self.targets.setdefault(origin, Target()).ignored = False
 
+    def retire_unavailable_games(self, available, now):
+        invitations = set()
+        for scope, room in list(self.rooms.items()):
+            if room.game in available:
+                continue
+            if room.phase == "invite" and not room.player_id:
+                invitations.add((scope, room.uid))
+            else:
+                room.expires = now + room.retention
+                self.retired_rooms[room.uid] = room
+                if room.player_id and room.messages:
+                    target = self.targets.setdefault(room.origin, Target())
+                    if not target.chats.get(room.player_id):
+                        target.chats[room.player_id] = list(room.messages)
+            del self.rooms[scope]
+        for access in self.accesses.values():
+            if not access.player_id and (access.scope, access.invitation) in invitations:
+                access.player_id = "web:" + uuid.uuid4().hex
+                access.player_name = "你"
+                access.invitation = ""
+
+    def restore_available_rooms(self, available, now):
+        for room in sorted(self.retired_rooms.values(), key=lambda item: item.updated, reverse=True):
+            if room.game not in available or room.expires <= now or room.scope in self.rooms:
+                continue
+            if room.phase not in {"playing", "paused"}:
+                continue
+            room.phase = "paused"
+            room.paused_public = room.paused_public or room.last_public
+            room.revision += 1
+            room.ai_due = 0
+            self.rooms[room.scope] = self.retired_rooms.pop(room.uid)
+
     def expire(self, now):
         self.accesses = {key: access for key, access in self.accesses.items() if access.expires > now}
+        self.retired_rooms = {uid: room for uid, room in self.retired_rooms.items() if room.expires > now}
         expired = []
         for scope, room in list(self.rooms.items()):
             if room.expires <= now:

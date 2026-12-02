@@ -1,12 +1,17 @@
 import { el } from "../ui.js";
+import { createReader } from "../text-reader.js";
 
 export function render(root, room) {
   const book = el("div", "story-book");
-  room.view.story.forEach((text, index) => {
-    const line = el("div", `story-line${index % 2 ? " human" : ""}`);
-    line.append(el("small", "", index === 0 ? "故事从这里开始" : index % 2 ? "你接" : "我接"), el("p", "", text));
-    book.append(line);
-  });
-  root.append(book, el("p", "story-foot", `已经一起编了 ${room.view.rounds} 轮${room.phase === "finished" ? " · 故事先收藏在这里" : " · 想象力慢慢来"}`));
-  requestAnimationFrame(() => { book.scrollTop = book.scrollHeight; });
+  const foot = el("p", "story-foot");
+  root.append(book, foot);
+  const reader = createReader(book, "故事正在开始。");
+  function update(next) {
+    reader.update(next.view.story.map((text, index) => ({
+      id: String(index), label: index === 0 ? "故事开头" : index % 2 ? "你接" : "伙伴接", text,
+    })));
+    foot.textContent = `已一起写了 ${next.view.rounds} 轮`;
+  }
+  update(room);
+  return { update, destroy: reader.destroy };
 }

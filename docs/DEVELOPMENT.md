@@ -6,7 +6,7 @@
 
 所有游戏都在 Web 小屋执行。原平台只有邀请命令、可选的模型获取链接工具与自动邀约；不注册消息匹配或出招过滤器。普通聊天不因进行中的游戏被暂停、替换或取消。
 
-`main.py` 负责房间、逐局队列、AI、存档与邀请，`web_service.py` 将页面操作送入队列，`framework.py` 提供公开状态投影。`game_api.py` 是轻量游戏合约，`games.py` 注册五个实际玩法，`board_games.py` 实现棋类规则与 AI；`web/app.js` 负责公共页面交互和同步，`web/games/*.js` 负责各玩法展示。
+`main.py` 管理房间、逐局队列、AI、存档和邀请，`web_service.py` 将页面操作送入队列，`framework.py` 投影公开状态。`game_api.py` 定义游戏和分类合约，`games.py` 注册内置玩法。`web/app.js` 同步状态并协调界面，游戏库、翻页阅读和专用玩法各有独立模块。
 
 一个会话范围对应一张游戏桌、一位人类玩家和 AI。每步复制私有状态，在副本上处理规则与 AI，再确认当前局号、版本仍有效才提交。页面使用操作 ID 去重，防止断网重试重复出招；换局和清理会话使迟到的旧回合失效。
 
@@ -24,6 +24,8 @@
 | 方法或属性 | 用途 |
 | --- | --- |
 | `name` / `aliases` / `description` / `icon` | 名称、聊天邀请中的别名、目录介绍与图标 |
+| `short_name` / `quick_messages` | 可选。顶部游戏名称与快捷聊天按钮，快捷消息用 `(按钮名, 发送内容)` 表示 |
+| `category` | 游戏库的分组。可使用 `CASUAL_GAMES`、`BOARD_GAMES`、`STORY_GAMES`，或定义并共享 `GameCategory(key, label, order)`。`key` 保持稳定，同一组的定义应一致 |
 | `start(config,rng)` | 返回可 JSON 序列化的私有规则状态 |
 | `opening(data)` | 返回开场 Turn |
 | `advance(data,text,rng)` | 处理网页提交的人类操作，修改副本并返回 Turn |
@@ -32,6 +34,7 @@
 | `instructions(data)` | 给 AI 理解局势的公开规则，默认 description |
 | `controls(data)` | 公共输入控件描述 |
 | `describe_action(data,text)` | 可选；把棋盘 JSON 等操作变成聊天记录中可读的描述，默认原文字 |
+| `scene_details(view)` | 可选。从公开视图提取本局已提交的事实，供聊天衔接使用。五子棋通过此方法提供步数、最近着法和胜利连线 |
 
 `Turn(facts,feeling="playful",finished=False,outcome="")` 记录规则确定的公开结果。常用 outcome 为 user_won、bot_won、story_finished、stopped，也可自定义。`generated=True` 表示正文已由游戏生成，无须再让模型改写。规则仍由服务端验证，前端与模型不决定合法性。
 
@@ -68,11 +71,11 @@ export function render(root,room,api){
 
 `room.view` 是公开规则状态，其他字段包含 phase、revision、participants 等。`api.move` 接受字符串或对象，对象序列化成 JSON 交给 advance。公共页面负责网络、权限、版本、重试、存档和移动布局，不必重复开发。渲染时不自动出招，主动行为在服务端 AI 钩子实现。
 
-资源放在 web/ 下，以模块相对路径加载。状态在可见页面每 1.8 秒同步一次，适合棋类、隐藏信息、故事与低频合作，不面向实时动作游戏。
+资源放在 `web/` 下，以模块相对路径加载。状态在可见页面每 1.8 秒同步一次，适合棋类、隐藏信息、故事与低频合作。游戏库从已启用玩法的分类字段构建选项，并自动以名称和别名索引搜索。
 
-棋盘参考 `web/games/gomoku.js` 和 `xiangqi.js`，它们共用 board.js 的网格与 SVG 线条。受规则约束的按钮设置 `data-game-disabled="true"`，公共页面的忙碌/权限刷新不会重新启用非法落点。象棋的合法走法由服务端 public 投影给出，前端只展示选择与高亮。棋类自己的样式在 `web/games/chess.css`。
+棋盘参考 `web/games/gomoku.js` 与 `web/games/board.js`。受规则约束的按钮使用 `data-game-disabled="true"`，公共页面刷新忙碌状态时会继续尊重这个限制。游戏视图占用 `.game-view` 内的可用尺寸。长文本可复用 `web/text-reader.js` 翻页，故事接龙提供了示例。
 
-board.js 也统一提供坐标和局部放大。暂停属于同局生命周期操作，允许作用于同一局的最新版本，后台先取消当前任务再落盘；普通走棋仍要求准确局号和版本。网页草稿用 conversation_id 与房间 ID 在 sessionStorage 隔离，未提交内容不写入服务端。
+渲染模块可返回 `{ update(room), destroy() }` 在同局刷新时复用视图与阅读位置，并在切换游戏时释放观察器。暂停可作用于同一局的最新版本，后台先取消当前任务再落盘。普通出招要求匹配局号和版本。网页草稿以会话和房间 ID 隔离，保存在 sessionStorage。
 
 棋类使用 `ai_delay` / `ai_turn` 提供独立 AI 回合，用户提交后先展示棋子，再异步应手；暂停、换局和刷新恢复沿用公共流程。长计算可通过 `asyncio.to_thread` 避免阻塞网页与聊天。目录可用 category、duration 描述类型和大致局长，不需修改网络协议。
 
@@ -95,4 +98,4 @@ python -m pip install "astrbot==4.29.4" -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-测试包含真实 SDK 加载、热重载、网页五种游戏、对话连续性、重复操作、恢复、主动邀请及平台聊天不操作游戏。棋类补测胜负、合法走法、应将、重复局面及 AI 应手。模型使用可控回复；真实模型质量、微信真机和公网入口需在部署环境验证。
+测试包含真实 SDK 加载、热重载、网页游戏、对话连续性、重复操作、恢复、主动邀请、象棋归档恢复和游戏目录分类。棋类覆盖合法走法、胜负与本地 AI 应手。模型使用可控回复。真实模型质量、微信真机和公网入口需在部署环境验证。

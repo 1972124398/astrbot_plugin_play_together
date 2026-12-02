@@ -88,6 +88,21 @@ class GameTests(unittest.TestCase):
             self.assertEqual(restored.data["answer"], 17)
             self.assertNotIn("17", restored.last_public)
 
+    def test_restored_game_never_displaces_another_active_room(self):
+        state = PlayState()
+        chess = Room("scope", "origin", "xiangqi", "paused", 100, 300)
+        active = Room("scope", "origin", "number", "playing", 150, 300)
+        state.retired_rooms[chess.uid] = chess
+        state.rooms[active.scope] = active
+        state.restore_available_rooms(GAMES, 200)
+        self.assertIs(state.rooms[active.scope], active)
+        self.assertIs(state.retired_rooms[chess.uid], chess)
+        state.rooms.clear()
+        state.restore_available_rooms(GAMES, 210)
+        self.assertIs(state.rooms[chess.scope], chess)
+        self.assertEqual(chess.phase, "paused")
+        self.assertFalse(state.retired_rooms)
+
     def test_idle_room_pauses_then_expires_after_its_retention(self):
         state = PlayState()
         room = Room("scope", "origin", "number", "playing", 100, 200,

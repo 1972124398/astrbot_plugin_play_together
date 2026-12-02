@@ -16,7 +16,7 @@ AVAILABLE = all(importlib.util.find_spec(name) is not None for name in ("astrbot
 if AVAILABLE:
     import aiohttp
     import test_plugin as fixtures
-    from astrbot_plugin_play_together.game_api import Game, Turn
+    from astrbot_plugin_play_together.game_api import Game, GameCategory, Turn
     from astrbot_plugin_play_together.games import GAMES, register_game
     from astrbot_plugin_play_together.state import Store, Room
 
@@ -417,6 +417,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         class CounterGame(Game):
             name = "合作计数"
             aliases = {"合作计数"}
+            category = GameCategory("cooperative", "合作游戏", 40)
 
             def start(self, config, rng):
                 return {"count": 0}
@@ -447,6 +448,8 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         register_game("counter_test", CounterGame())
         self.addCleanup(GAMES.pop, "counter_test")
         self.plugin.config["games"] = ["counter_test"]
+        game = (await self.state())["games"][0]
+        self.assertEqual((game["category_id"], game["category"], game["category_order"]), ("cooperative", "合作游戏", 40))
         await self.action("start", "counter_test")
         for _ in range(40):
             if self.plugin.state.rooms[self.fixture.origin].data["count"] == 1:
@@ -493,26 +496,66 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(won["previous"]["view"]["winning"]), 5)
         self.assertFalse(self.fixture.messages)
 
-    async def test_xiangqi_actual_http_reply_and_saved_board(self):
-        state, _ = await self.action("start", "xiangqi")
-        self.assertEqual(len(state["room"]["view"]["legal_moves"]), 44)
-        state, _ = await self.action("move", json.dumps({"from": [0, 6], "to": [0, 5]}))
-        self.assertEqual(state["room"]["view"]["next"], "ai")
-        state = await self.wait_for_human()
-        self.assertEqual(state["room"]["view"]["move_count"], 2)
-        self.assertEqual(state["room"]["view"]["next"], "human")
-        before = copy.deepcopy(self.plugin.state.rooms[self.fixture.origin].data)
-        await self.action("chat", "你觉得刚才这步棋怎么样？")
-        self.assertEqual(self.plugin.state.rooms[self.fixture.origin].data, before)
-        await self.action("pause")
+    async def test_retired_game_keeps_chat_and_old_invitation_can_start_another_game(self):
+        origin = self.fixture.origin
+        now = time.time()
+        room = Room(origin, origin, "retired_test", "playing", now, now + 120, player_id="person")
+        room.record("ai", "刚才聊到的内容", "chat")
+        self.plugin.state.rooms[origin] = room
+        invite = Room("another-scope", origin, "retired_test", "invite", now, now + 120)
+        self.plugin.state.rooms[invite.scope] = invite
+        old_link = self.plugin.web.issue(invite.scope, origin, invitation=invite.uid, game="retired_test")
+        self.plugin.config["games"] = ["number", "gomoku", "retired_test"]
         await self.plugin.persist()
         self.plugin.state = Store(self.fixture.folder.name).load()
-        self.assertEqual(self.plugin.state.rooms[self.fixture.origin].data, before)
-        await self.action("resume")
-        self.assertEqual((await self.state())["room"]["view"]["board"], before["board"])
-        ended, _ = await self.action("concede")
-        self.assertEqual(ended["previous"]["outcome"], "bot_won")
-        self.assertFalse(self.fixture.messages)
+        await self.plugin.initialize()
+
+        state = await self.state()
+        self.assertIsNone(state["room"])
+        self.assertIsNone(state["previous"])
+        self.assertEqual([game["key"] for game in state["games"]], ["number", "gomoku"])
+        self.assertIn("刚才聊到的内容", [message["text"] for message in state["messages"]])
+        saved = Store(self.fixture.folder.name).load()
+        self.assertEqual(saved.retired_rooms[room.uid].game, "retired_test")
+        saved.expire(saved.retired_rooms[room.uid].expires)
+        self.assertFalse(saved.retired_rooms)
+        await self.action("start", "retired_test", expected=400)
+        async with aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as invited:
+            state = await self.login(invited, old_link)
+            self.assertTrue(state["can_start"])
+            self.assertEqual(state["suggested_game"], "")
+            started, _ = await self.action("start", "number", client=invited)
+            self.assertEqual(started["room"]["game"], "number")
+        self.assertEqual(await self.plugin.companion_clear(origin, persona=""), "cleared")
+        self.assertFalse(Store(self.fixture.folder.name).load().retired_rooms)
+
+    async def test_xiangqi_archive_restores_original_board_and_allows_play(self):
+        started, _ = await self.action("start", "象棋")
+        self.assertEqual(started["room"]["game"], "xiangqi")
+        self.assertEqual(len(started["room"]["view"]["legal_moves"]), 44)
+        await self.action("move", json.dumps({"from": [0, 6], "to": [0, 5]}))
+        state = await self.wait_for_human()
+        existing = state["room"]
+        self.assertEqual(existing["view"]["move_count"], 2)
+        self.plugin.state.retire_unavailable_games(GAMES.keys() - {"xiangqi"}, time.time())
+        await self.plugin.persist()
+        self.plugin.state = Store(self.fixture.folder.name).load()
+        await self.plugin.initialize()
+        restored = (await self.state())["room"]
+        self.assertEqual((restored["id"], restored["phase"]), (existing["id"], "paused"))
+        self.assertEqual(restored["view"]["board"], existing["view"]["board"])
+        self.assertFalse(self.plugin.state.retired_rooms)
+        resumed, _ = await self.action("resume")
+        self.assertEqual(resumed["room"]["phase"], "playing")
+
+    async def test_catalog_contains_only_enabled_games_and_shared_categories(self):
+        games = {item["key"]: item for item in (await self.state())["games"]}
+        self.assertEqual(set(games), {"number", "rps", "story", "gomoku", "xiangqi"})
+        self.assertEqual(games["gomoku"]["category_id"], games["xiangqi"]["category_id"])
+        self.assertEqual(games["story"]["category_id"], "story")
+        self.assertIn("象棋", games["xiangqi"]["aliases"])
+        self.plugin.config["games"] = ["xiangqi", "xiangqi", "unavailable"]
+        self.assertEqual([item["key"] for item in (await self.state())["games"]], ["xiangqi"])
 
     async def test_pause_interrupts_slow_ai_without_late_move_then_resumes(self):
         from unittest.mock import patch

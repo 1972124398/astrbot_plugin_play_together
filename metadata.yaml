@@ -1,7 +1,7 @@
 name: astrbot_plugin_play_together
 display_name: 陪它玩
 desc: AI 自然发送邀请，所有游戏在网页小屋进行；带着熟悉的人格边玩边聊、暂停再继续。
-version: 0.10.3
+version: 0.11.0
 author: W1
 repo: https://github.com/1972124398/astrbot_plugin_play_together
 astrbot_version: ">=4.29.4,<5"

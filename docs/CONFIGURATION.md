@@ -14,7 +14,7 @@
 | web_relay_url | 空 | 可选云服务器入口，例如 `https://play.example.com/play`；非空时替代 web_public_url，本地主动连接 |
 | web_relay_key | 空 | 云端 relay.env 中的 PLAY_RELAY_KEY，独立于模型密钥 |
 | save_days | 7 | 暂停游戏保留天数和邀请有效天数 |
-| games | number,rps,story,gomoku,xiangqi | 网页开放的五种玩法，已有安装需自行勾选新增项 |
+| games | number,rps,story,gomoku,xiangqi | 网页开放的五种玩法，可按需勾选。已有配置可勾选“中国象棋”恢复入口 |
 | provider_id | 空 | 留空跟随邀请会话模型 |
 | model_voice | true | 规则结果由人格化模型接话，关闭则本地事实话术；故事和聊天仍使用模型 |
 | comment_gap_seconds | 30 | 额外棋局感想的最短间隔；选着法已有接话就不再请求，直接聊天不受限制 |

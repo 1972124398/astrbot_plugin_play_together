@@ -2,7 +2,7 @@
 
 import copy
 
-from .games import GAMES
+from .games import GAMES, game_category, game_terms
 
 
 class ActionError(ValueError):
@@ -12,9 +12,18 @@ class ActionError(ValueError):
 
 
 def catalog(enabled):
-    return [{"key": key, "name": GAMES[key].name, "description": GAMES[key].description,
-             "icon": GAMES[key].icon, "script": GAMES[key].web_script,
-             "category": GAMES[key].category, "duration": GAMES[key].duration} for key in enabled if key in GAMES]
+    entries = []
+    for key in dict.fromkeys(enabled):
+        game = GAMES.get(key)
+        if game is None:
+            continue
+        category = game_category(game)
+        entries.append({"key": key, "name": game.name, "short_name": game.short_name or game.name,
+                        "description": game.description, "icon": game.icon, "script": game.web_script,
+                        "category": category.label, "category_id": category.key, "category_order": category.order,
+                        "aliases": sorted(game_terms(key, game)), "duration": game.duration,
+                        "quick_messages": game.quick_messages})
+    return entries
 
 
 def public_room(room):
@@ -39,37 +48,20 @@ def model_game(value):
     if "view" in value:
         value["view"] = model_game(value["view"])
     board = value.get("board")
-    if isinstance(board, list):
-        value = {**value, "board": [" ".join(str(cell) if cell else "." for cell in row) for row in board],
-                 "coordinates": "列A起，行1起；.=空位；五子棋1=用户黑子,2=AI白子；象棋r=用户红方,b=AI黑方"}
+    if isinstance(board, list) and all(isinstance(row, list) for row in board):
+        value["board"] = [" ".join(str(cell) if cell else "." for cell in row) for row in board]
     return value
 
 
 def committed_scene(snapshot):
     """Small factual bridge for both transports, including pre-upgrade saves."""
-    key = snapshot.get("game", "")
-    game = GAMES.get(key)
-    view = snapshot.get("view", snapshot)
-    moves = list(view.get("recent_moves", []))[-6:]
-    last = view.get("last_move")
-    if not moves and last:
-        if key == "gomoku":
-            moves = [{"actor": "ai" if last["color"] == 2 else "human",
-                      "piece": "白子" if last["color"] == 2 else "黑子",
-                      "to": f"{chr(65 + last['x'])}{last['y'] + 1}"}]
-        elif key == "xiangqi":
-            moves = [{"actor": "ai" if last["piece"].startswith("b") else "human",
-                      "piece": game.labels[last["piece"]],
-                      "from": f"{chr(65 + last['from'][0])}{last['from'][1] + 1}",
-                      "to": f"{chr(65 + last['to'][0])}{last['to'][1] + 1}",
-                      "captured": game.labels.get(last.get("captured"), "")}]
-    scene = {"game": game.name if game else key, "phase": snapshot.get("phase", ""),
+    game = GAMES.get(snapshot.get("game"))
+    details = game.scene_details(snapshot.get("view", snapshot)) if game else None
+    if details is None:
+        return None
+    scene = {"game": game.name, "phase": snapshot.get("phase", ""),
              "outcome": snapshot.get("outcome", ""), "updated": snapshot.get("updated", 0),
-             "player_roles": game.player_roles if game else {},
-             "move_count": view.get("move_count", 0), "next": view.get("next", ""),
-             "recent_moves": moves}
+             "player_roles": game.player_roles, **details}
     scene["result"] = {"bot_won": "你（AI伙伴）获胜", "user_won": "用户获胜", "draw": "和棋",
                        "stopped": "这局已收起"}.get(scene["outcome"], "尚未结束")
-    if view.get("winning"):
-        scene["winning_line"] = [f"{chr(65 + x)}{y + 1}" for x, y in view["winning"]]
     return scene

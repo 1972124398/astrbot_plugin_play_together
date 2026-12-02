@@ -7,6 +7,18 @@ private, including while an AI decision is being generated.
 from dataclasses import dataclass
 
 
+@dataclass(frozen=True)
+class GameCategory:
+    key: str
+    label: str
+    order: int = 100
+
+
+CASUAL_GAMES = GameCategory("casual", "轻松互动", 10)
+BOARD_GAMES = GameCategory("board", "棋类对弈", 20)
+STORY_GAMES = GameCategory("story", "故事创作", 30)
+
+
 @dataclass
 class Turn:
     facts: str
@@ -19,12 +31,15 @@ class Turn:
 
 
 class Game:
+    aliases = ()
+    short_name = ""
     description = "一起玩一小会儿。"
     icon = "✦"
     web_script = ""
-    category = "轻松互动"
+    category = CASUAL_GAMES
     duration = "2–5 分钟"
     companion_speech = False
+    quick_messages = ()
     player_roles = {"human": "用户玩家", "ai": "你，AI伙伴"}
 
     def public(self, data, viewer="human"):
@@ -36,6 +51,10 @@ class Game:
 
     def instructions(self, data):
         return self.description
+
+    def scene_details(self, view):
+        """Optionally derive committed facts for conversation from a public view."""
+        return None
 
     def describe_action(self, data, text):
         """Human-readable activity for the shared conversation, e.g. board moves."""

@@ -17,7 +17,7 @@ from astrbot.api.star import Context, Star, StarTools
 from astrbot.core.agent.message import TextPart
 from astrbot.core.agent.tool import ToolSet
 
-from .games import GAMES, Turn, choose_game, game_key
+from .games import GAMES, Turn, choose_game, game_key, game_terms
 from .framework import ActionError, public_room, committed_scene
 from .interop import CompanionLink, conversation_key, event_kind, human_dialogue, message_text
 from .prompts import INVITE_SYSTEM, MODEL_PLAY_HINT, VOICE_SYSTEM, parse_invite
@@ -83,12 +83,10 @@ class PlayTogether(Star):
 
     async def initialize(self):
         now = time.time()
+        self.state.retire_unavailable_games(GAMES, now)
         self.state.expire(now)
+        self.state.restore_available_rooms(self.games(), now)
         for scope, room in list(self.state.rooms.items()):
-            if room.game not in GAMES:
-                self.state.finish(room, "这个玩法暂时不可用，进度已收好，可以选择其他游戏。", now)
-                self.state.rooms.pop(scope)
-                continue
             room.channel = "web"
             if room.phase == "playing":
                 room.phase = "paused"
@@ -193,6 +191,8 @@ class PlayTogether(Star):
                 self.state.targets.pop(umo)
         self.state.accesses = {key: access for key, access in self.state.accesses.items()
                                if conversation_key(access.origin) != scope}
+        self.state.retired_rooms = {uid: room for uid, room in self.state.retired_rooms.items()
+                                    if conversation_key(room.origin) != scope}
         self.changed()
         await self.persist()
         return "cleared"
@@ -252,10 +252,11 @@ class PlayTogether(Star):
         return history
 
     def game_related(self, event, room=None):
-        text = event.get_message_str()
-        words = {"一起玩", "陪我玩", "玩一会", "玩点", "玩什么", "下棋", "下一盘", "对弈", "游戏", "网页", "小屋", "来一局", "再来一局",
-                 *(alias for key in self.games() for alias in GAMES[key].aliases)}
-        return any(word in text.lower() for word in words)
+        return self.mentions_game(event.get_message_str(), {"陪我玩", "玩一会", "玩点", "玩什么", "下棋", "下一盘", "对弈", "网页", "来一局"})
+
+    def mentions_game(self, text, extra=()):
+        words = {"游戏", "一起玩", "小屋", *extra, *(term for key in self.games() for term in game_terms(key, GAMES[key]))}
+        return any(word in text.casefold() for word in words)
 
     def invitation_related(self, event, request):
         if self.game_related(event):
@@ -269,8 +270,7 @@ class PlayTogether(Star):
         if not isinstance(contexts, list):
             return False
         for item in human_dialogue(contexts)[-4:]:
-            if item.get("role") in {"user", "assistant"} and any(
-                    word in message_text(item) for word in ("游戏", "五子棋", "象棋", "猜数字", "猜拳", "接龙", "一起玩", "小屋")):
+            if item.get("role") in {"user", "assistant"} and self.mentions_game(message_text(item), {"接龙"}):
                 return True
         return False
 
@@ -406,8 +406,10 @@ class PlayTogether(Star):
                                          for item in target.recent[-2:]] if target else []}
                 if "recent_chat" not in data:
                     data["recent_chat"] = self.dialogue(room.origin, room.player_id)[-10:]
-                if room.game in {"gomoku", "xiangqi"} and not data.get("play_scene"):
-                    data["play_scene"] = committed_scene(public_room(room))
+                if room.game in GAMES and not data.get("play_scene"):
+                    scene = committed_scene(public_room(room))
+                    if scene is not None:
+                        data["play_scene"] = scene
                 view = self.views.get(room.scope)
                 if view is None:
                     view = await self.runtime.view(room.origin, room.player_id, room.player_name)
@@ -489,7 +491,7 @@ class PlayTogether(Star):
                 "game": GAMES[room.game].name, "moment": "opening" if job["kind"] == "start" else turn.feeling,
                 "facts": turn.facts, "player_message": job["text"], "previous_reply": source.last_public,
                 "play_scene": committed_scene({**public_room(room), "phase": "finished", "outcome": turn.outcome})
-                              if turn.finished and room.game in {"gomoku", "xiangqi"} else None,
+                              if turn.finished else None,
             }, turn.facts)
         if self.state.rooms.get(scope) is not source or source.revision != room.revision:
             if job.get("channel") == "web":
@@ -594,13 +596,13 @@ class PlayTogether(Star):
         if speech:
             speech.cancel()
         target = self.result_for(origin, player)
-        context = self.public_game(source) if source else (target.last_room if target else {"phase": "not_started"})
+        previous = target.last_room if target and target.last_room.get("game") in GAMES else None
+        context = self.public_game(source) if source else previous or {"phase": "not_started"}
         room = source or Room(scope, origin, "", "lobby", time.time(), 0, player_id=player, player_name=job["label"])
         started = time.monotonic()
         reply = await self.voice(room, WEB_CHAT_SYSTEM, {
             "message": job["text"], "game": context, "recent_chat": history[-16:],
-            "play_scene": committed_scene(target.last_room) if not source and target
-                          and target.last_room.get("game") in {"gomoku", "xiangqi"} else None,
+            "play_scene": committed_scene(previous) if not source and previous else None,
             "games": {key: GAMES[key].name for key in self.games()},
         }, "我在呢。我们可以慢慢聊，也可以接着玩。", lane="chat")
         current = self.state.rooms.get(scope)
@@ -764,6 +766,7 @@ class PlayTogether(Star):
     async def run(self):
         while True:
             self.wake.clear()
+            archived_count = len(self.state.retired_rooms)
             expired = self.state.expire(time.time())
             for scope in expired:
                 self.views.pop(scope, None)
@@ -775,7 +778,7 @@ class PlayTogether(Star):
                 task = self.workers.get(scope)
                 if task and not task.done() and scope not in self.sending:
                     task.cancel()
-            if expired:
+            if expired or len(self.state.retired_rooms) != archived_count:
                 self.changed()
             if self.auto_task and self.auto_task.done() and not self.auto_task.cancelled():
                 error = self.auto_task.exception()
@@ -801,10 +804,12 @@ class PlayTogether(Star):
     def conversation_scene(self, event):
         room = self.room_for(event)
         player = event.get_sender_id()
-        if room and room.player_id == player and room.game in {"gomoku", "xiangqi"}:
-            return committed_scene(public_room(room))
+        if room and room.player_id == player:
+            scene = committed_scene(public_room(room))
+            if scene is not None:
+                return scene
         target = self.result_for(event.unified_msg_origin, player)
-        if target and target.last_room and target.last_room.get("game") in {"gomoku", "xiangqi"}:
+        if target and target.last_room:
             updated = target.last_room.get("updated", 0)
             # Short-lived background, not a permanent topic or a new command.
             if time.time() - updated < 1800 or self.game_related(event):
