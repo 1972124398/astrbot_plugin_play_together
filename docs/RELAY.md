@@ -6,7 +6,7 @@
 
 ## 先检查插件版本
 
-网页中继需要「陪它玩」**0.8.0 或更新的兼容版本**。从 GitHub 下载 **0.10.2 或更新的插件 ZIP**，在 AstrBot 管理面板上传安装，确认配置页中有 `web_relay_url` 和 `web_relay_key`。[插件发布页](https://github.com/1972124398/astrbot_plugin_play_together/releases/latest)
+网页中继需要「陪它玩」**0.8.0 或更新的兼容版本**。从 GitHub 下载 **0.10.3 或更新的插件 ZIP**，在 AstrBot 管理面板上传安装，确认配置页中有 `web_relay_url` 和 `web_relay_key`。小游戏专用 HTTP 接口需要插件 0.10.3 及中继 1.2.0。[插件发布页](https://github.com/1972124398/astrbot_plugin_play_together/releases/latest)
 
 ## 配置顺序
 

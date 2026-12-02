@@ -7,6 +7,7 @@ import sys
 import unittest
 import uuid
 from pathlib import Path
+from unittest.mock import patch
 from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -38,7 +39,20 @@ class CloudRelayTests(unittest.IsolatedAsyncioTestCase):
         self.url = str(self.server.make_url(""))
         self.plugin.config.update(web_enabled=True, web_port=0, web_relay_url=self.url, web_relay_key=KEY,
                                   web_host="127.0.0.1", web_public_url="http://unused-lan-address:8765")
-        await self.plugin.web.start()
+
+        async def game_route(request):
+            access = request[self.plugin.web.game_access_key]
+            return aiohttp.web.json_response({"player": access.game, "path": request.raw_path,
+                                              "value": await request.text()}, headers={"ETag": '"puzzle-1"'})
+
+        register = self.plugin.web.register_routes
+
+        def register_with_game(router):
+            register(router)
+            router.add_patch("/api/games/puzzle/level", game_route)
+
+        with patch.object(self.plugin.web, "register_routes", register_with_game):
+            await self.plugin.web.start()
         await self.connected()
         self.client = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True), trust_env=False)
         self.addAsyncCleanup(self.client.close)
@@ -126,6 +140,37 @@ class CloudRelayTests(unittest.IsolatedAsyncioTestCase):
         async with self.client.get(self.url + "/api/state", headers={"Sec-Fetch-Site": "cross-site"}) as response:
             self.assertEqual(response.status, 403)
         self.assertTrue((await self.state())["can_chat"])
+
+    @unittest.skipUnless(AVAILABLE and hasattr(cloud, "GAME_API_HEADER"), "Requires relay with game API support")
+    async def test_game_endpoint_and_asset_http_semantics(self):
+        from yarl import URL
+
+        path = "/api/games/puzzle/level?tag=a%2Bb&tag=c"
+        target = URL(self.url + path, encoded=True)
+        async with self.client.patch(target, data="第二关", headers={"Origin": self.url}) as response:
+            self.assertEqual(response.status, 200, await response.text())
+            self.assertEqual(await response.json(), {"player": "gomoku", "path": path, "value": "第二关"})
+            self.assertEqual(response.headers["ETag"], '"puzzle-1"')
+        async with self.client.patch(target, headers={"Origin": "https://foreign.invalid"}) as response:
+            self.assertEqual(response.status, 403)
+        async with aiohttp.ClientSession() as stranger:
+            async with stranger.patch(target, cookies={"play_room": "invalid"}) as response:
+                self.assertEqual(response.status, 401)
+        async with self.client.get(self.url + "/api/games/puzzle/missing") as response:
+            self.assertEqual(response.status, 404)
+
+        asset = self.url + "/assets/app.js"
+        async with self.client.head(asset) as response:
+            self.assertEqual(response.status, 200)
+            self.assertGreater(int(response.headers["Content-Length"]), 10)
+            self.assertEqual(await response.read(), b"")
+            etag = response.headers["ETag"]
+        async with self.client.get(asset, headers={"If-None-Match": etag}) as response:
+            self.assertEqual(response.status, 304)
+        async with self.client.get(asset, headers={"Range": "bytes=0-9"}) as response:
+            self.assertEqual(response.status, 206)
+            self.assertTrue(response.headers["Content-Range"].startswith("bytes 0-9/"))
+            self.assertEqual(len(await response.read()), 10)
 
     async def test_cloud_process_restart_keeps_local_room_and_browser_session(self):
         await self.action("start", "number")

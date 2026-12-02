@@ -63,7 +63,9 @@ class WebService:
         from astrbot.api import logger
         try:
             from aiohttp import web
+            from .relay_client import GAME_API_PREFIX, RelayClient
             self.http = web
+            self.game_access_key = web.RequestKey("play_access", WebAccess) if hasattr(web, "RequestKey") else "play_access"
             relay_url = str(self.plugin.config.get("web_relay_url", "") or "").strip().rstrip("/")
             raw = relay_url or str(self.plugin.config.get("web_public_url", "") or "").strip().rstrip("/")
             parsed = urlsplit(raw)
@@ -80,14 +82,17 @@ class WebService:
                         raise ActionError("陪它玩现在歇着，稍后再回来吧。", 503)
                     if request.path.startswith("/api/") and request.headers.get("Sec-Fetch-Site") == "cross-site":
                         raise ActionError("请从原来的游戏链接进入。", 403)
-                    if request.method == "POST":
-                        if request.content_type != "application/json":
-                            raise ActionError("请使用游戏页面提交操作。", 415)
+                    game_api = request.path.startswith(GAME_API_PREFIX)
+                    if not game_api and request.method == "POST" and request.content_type != "application/json":
+                        raise ActionError("请使用游戏页面提交操作。", 415)
+                    if request.method == "POST" or (game_api and request.method not in {"GET", "HEAD", "OPTIONS"}):
                         origin = request.headers.get("Origin")
                         expected = urlsplit(self.base_url) if self.base_url else None
                         allowed = f"{expected.scheme}://{expected.netloc}" if expected else f"{request.scheme}://{request.host}"
                         if origin and origin != allowed:
                             raise ActionError("请从原来的游戏链接进入。", 403)
+                    if game_api:
+                        _, request[self.game_access_key] = self.authenticate(request)
                     response = await handler(request)
                 except ActionError as error:
                     response = web.json_response({"error": str(error)}, status=error.status)
@@ -100,12 +105,7 @@ class WebService:
                 return response
 
             app = web.Application(middlewares=[boundary], client_max_size=32 * 1024)
-            app.router.add_get("/", self.index)
-            app.router.add_get("/health", self.health)
-            app.router.add_post("/api/session", self.session)
-            app.router.add_get("/api/state", self.state)
-            app.router.add_post("/api/action", self.action)
-            app.router.add_get("/assets/{asset:.*}", self.asset)
+            self.register_routes(app.router)
             runner = web.AppRunner(app, access_log=None)
             self.runner = runner
             await runner.setup()
@@ -113,7 +113,6 @@ class WebService:
                                     int(self.plugin.setting("web_port", 8765, 0, 65535)))
             await self.site.start()
             if relay_url:
-                from .relay_client import RelayClient
                 key = str(self.plugin.config.get("web_relay_key", "") or "").strip()
                 if len(key) < 24:
                     raise ValueError("Relay key must match the cloud service and contain at least 24 characters")
@@ -128,6 +127,14 @@ class WebService:
             self.error = type(error).__name__
             await self.stop()
             logger.warning("Play Together web unavailable (%s); platform conversations continue normally", self.error)
+
+    def register_routes(self, router):
+        router.add_get("/", self.index)
+        router.add_get("/health", self.health)
+        router.add_post("/api/session", self.session)
+        router.add_get("/api/state", self.state)
+        router.add_post("/api/action", self.action)
+        router.add_get("/assets/{asset:.*}", self.asset)
 
     async def stop(self):
         if self.relay:

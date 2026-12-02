@@ -76,6 +76,14 @@ board.js 也统一提供坐标和局部放大。暂停属于同局生命周期�
 
 棋类使用 `ai_delay` / `ai_turn` 提供独立 AI 回合，用户提交后先展示棋子，再异步应手；暂停、换局和刷新恢复沿用公共流程。长计算可通过 `asyncio.to_thread` 避免阻塞网页与聊天。目录可用 category、duration 描述类型和大致局长，不需修改网络协议。
 
+## 游戏专用 HTTP 接口
+
+普通游戏可继续复用 `api.move`、公共状态和 `web/` 下的静态资源。需要专用接口时，在 `WebService.register_routes` 注册 `/api/games/<game>/<resource>` 下的路由。网页用 `new URL("api/games/<game>/<resource>", document.baseURI)` 生成地址，部署在 `/play/` 时也会带上前缀。
+
+`WebService` 的处理函数通过 `request[self.game_access_key]` 取得已验证的房间访问凭据，并按玩法检查房间 ID、玩家和版本。接口可使用 `GET`、`HEAD`、`POST`、`PUT`、`PATCH` 和 `DELETE`，由处理函数校验内容类型和数据格式。请求体上限为 32 KiB。涉及游戏规则的操作沿用现有的 Worker、权限和存档逻辑。
+
+首次使用该路由前缀需要升级云端中继和插件。此后可以仅在插件添加路由和游戏资源。旧中继继续支持原有的入房、状态、操作和资源接口。
+
 ## 对话与验证
 
 网页对话独立于出招：使用相同人格和模型，以最近小屋消息、公开进度、正常聊天为上下文，结果写入 Target.chats。聊天请求直接调用 process_chat，不进入规则队列，因此可在 AI 思考期间交谈；提交规则副本前合入最新的 room.messages，避免覆盖并行对话。原平台对话历史不被网页强行改写。网页对话不运行平台完整工具代理或发送平台消息，也不会把说出的数字当成游戏动作。游戏记录与结果通过可选联动成为共同经历。

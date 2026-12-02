@@ -3,9 +3,44 @@
 import asyncio
 import base64
 import json
-from urllib.parse import urlsplit, urlunsplit
+from http.cookies import SimpleCookie
+from urllib.parse import unquote, urlsplit, urlunsplit
 
 import aiohttp
+from yarl import URL
+
+
+GAME_API_PREFIX = "/api/games/"
+GAME_API_HEADER = "X-Play-Relay-Game-API"
+LEGACY_PATHS = {"/", "/api/session", "/api/state", "/api/action"}
+LEGACY_METHODS = {"GET", "HEAD", "POST"}
+GAME_API_METHODS = LEGACY_METHODS | {"PUT", "PATCH", "DELETE"}
+REQUEST_HEADERS = {
+    "accept", "accept-language", "content-type", "origin", "sec-fetch-site", "range",
+    "if-range", "if-match", "if-none-match", "if-modified-since", "if-unmodified-since",
+}
+RESPONSE_HEADERS = {
+    "content-type", "content-encoding", "content-language", "content-disposition", "set-cookie",
+    "cache-control", "referrer-policy", "etag", "last-modified", "accept-ranges", "content-range",
+    "allow", "retry-after",
+}
+
+
+def game_target(target, method):
+    if not isinstance(target, str):
+        raise ValueError("Invalid relay target")
+    raw_path = target.partition("?")[0]
+    path = unquote(raw_path, errors="strict")
+    if (not raw_path.startswith("/") or "#" in target or "//" in path or "\\" in path
+            or any(part in {".", ".."} for part in path.split("/"))
+            or any(ord(char) < 32 or ord(char) == 127 for char in target + path)):
+        raise ValueError("Invalid relay target")
+    if path.startswith(GAME_API_PREFIX) and len(path) > len(GAME_API_PREFIX):
+        allowed = method in GAME_API_METHODS
+    else:
+        allowed = (path in LEGACY_PATHS or path.startswith("/assets/")) and method in LEGACY_METHODS
+    if not allowed:
+        raise ValueError("Unsupported game request")
 
 
 class RelayClient:
@@ -34,25 +69,21 @@ class RelayClient:
         identifier = packet.get("id")
         path, method = packet.get("path", ""), packet.get("method", "")
         try:
-            # This is a game-room proxy, never a general local network tunnel.
-            parsed = urlsplit(path)
-            allowed = parsed.path in {"/", "/api/session", "/api/state", "/api/action"} or parsed.path.startswith("/assets/")
-            if not allowed or parsed.scheme or parsed.netloc or method not in {"GET", "HEAD", "POST"}:
-                raise ValueError("Unsupported game request")
-            headers = {name: value for name, value in packet.get("headers", {}).items()
-                       if name.lower() in {"content-type", "origin", "sec-fetch-site"}}
-            from http.cookies import SimpleCookie
+            game_target(path, method)
+            incoming = packet.get("headers", {})
+            headers = {name: value for name, value in incoming.items() if name.lower() in REQUEST_HEADERS}
             cookies = SimpleCookie()
-            cookies.load(next((value for name, value in packet.get("headers", {}).items() if name.lower() == "cookie"), ""))
+            cookies.load(next((value for name, value in incoming.items() if name.lower() == "cookie"), ""))
             if "play_room" in cookies:
                 headers["Cookie"] = cookies["play_room"].OutputString()
             body = base64.b64decode(packet.get("body", ""), validate=True)
-            async with session.request(method, self.local_url + path, headers=headers, data=body,
+            async with session.request(method, URL(self.local_url + path, encoded=True), headers=headers, data=body,
                                        allow_redirects=False) as response:
                 payload = await response.read()
+                allowed_headers = RESPONSE_HEADERS | {"content-length"} if method == "HEAD" else RESPONSE_HEADERS
                 result = {"id": identifier, "status": response.status,
                           "headers": [[name, value] for name, value in response.headers.items()
-                                      if name.lower() in {"content-type", "set-cookie", "cache-control", "referrer-policy"}],
+                                      if name.lower() in allowed_headers],
                           "body": base64.b64encode(payload).decode("ascii")}
         except asyncio.CancelledError:
             raise
@@ -75,8 +106,10 @@ class RelayClient:
             try:
                 timeout = aiohttp.ClientTimeout(total=185, sock_connect=10)
                 async with aiohttp.ClientSession(timeout=timeout, auto_decompress=False, trust_env=False,
-                                                 headers={"Accept-Encoding": "identity"}) as session:
-                    async with session.ws_connect(url, headers={"Authorization": "Bearer " + self.key},
+                                                 headers={"Accept-Encoding": "identity"},
+                                                 cookie_jar=aiohttp.DummyCookieJar()) as session:
+                    async with session.ws_connect(url, headers={"Authorization": "Bearer " + self.key,
+                                                               GAME_API_HEADER: "1"},
                                                   heartbeat=20, max_msg_size=16 * 1024 * 1024) as ws:
                         self.connected, self.last_error, delay = True, "", 1
                         logger.info("Play Together cloud relay connected")
