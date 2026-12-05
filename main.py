@@ -905,13 +905,15 @@ class PlayTogether(Star):
         不要求用户发送 /play。普通聊天不调用，游戏动作仍在网页完成。
 
         Args:
-            action(string): web 获取游戏入口。start / switch 兼容旧调用，只获取链接，不操作对局。
-            value(string): 可选游戏名称，作为进入网页后的推荐玩法，不会立即开始或替换当前局。
+            action(string): web 获取游戏入口。read 把当前私聊选中的文学艺术作品送进小屋朗读。start / switch 兼容旧调用。
+            value(string): 游戏入口可传推荐玩法。read 可传作品编号，留空用最近的文字作品。
         """
         if self.closing or not self.config.get("enabled", True):
             return "陪它玩当前未启用，原聊天照常继续。"
         if event_kind(event) != "dialogue":
             return "这是后台事件，不代表用户现在想开局；等用户表达想玩时再邀请。"
+        if action == "read":
+            return await self.read_literary_work(event, value)
         if action not in {"web", "start", "switch", "invite"}:
             return "游戏操作都在网页进行。可以用 web 获取小屋链接，原聊天中的数字、出拳和接龙不会改变进度。"
         try:
@@ -1001,6 +1003,21 @@ class PlayTogether(Star):
             yield event.plain_result("提示、暂停、继续与收尾都在游戏页面操作，点开即可回到原来的进度：\n" + await self.room_link(event))
         except ActionError as error:
             yield event.plain_result(str(error))
+
+    async def read_literary_work(self, event, reference, *, command=False):
+        peer = self.link.peer("literary_arts", event.unified_msg_origin) if self.config.get("link_literary_arts", True) else None
+        read = getattr(peer, "companion_read_in_room", None)
+        if not read:
+            return "文学艺术的作品直送暂未连通。也可以先打开小屋，再在小说朗读中粘贴原文。"
+        return await read(event, reference.strip() or "最近", command=command)
+
+    @filter.command("play_read", alias={"读作品"}, priority=1000)
+    async def read_literary_command(self, event: AstrMessageEvent, reference: str = ""):
+        """把私聊里最近的文字作品或指定作品送进小屋朗读。"""
+        event.should_call_llm(False)
+        hint = await self.read_literary_work(event, reference, command=True)
+        if hint:
+            yield event.plain_result(hint)
 
     @filter.command("play_stop", priority=1000)
     async def stop(self, event: AstrMessageEvent):

@@ -98,6 +98,12 @@
     "default": true,
     "hint": "自动发现 Codex Bridge、陪它玩、自娱自乐和短期共享情绪。共享心境、当前会话的相处与活动背景；未安装的能力自动略过，单独安装也能使用。"
   },
+  "link_literary_arts": {
+    "type": "bool",
+    "default": true,
+    "description": "在小屋里读文学艺术的作品",
+    "hint": "原私聊可用 /play_read [编号] 直接接入作品，沿用当前小屋的个人阅读进度。"
+  },
   "interop_gap_minutes": {
     "description": "联动时两次主动开口至少隔几分钟",
     "type": "int",
