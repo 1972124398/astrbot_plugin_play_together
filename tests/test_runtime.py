@@ -43,6 +43,14 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         scope = self.runtime.scope("test:GroupMessage:account|group|room%40chatroom|person")
         self.assertEqual(scope, "test:group:room@chatroom")
 
+    async def test_web_chat_uses_the_current_conversation_provider_with_a_game_override(self):
+        origin = "test:FriendMessage:person"
+        self.runtime.config["provider_id"] = "games-model"
+        game = await self.runtime.view(origin)
+        chat = await self.runtime.view(origin, use_chat_provider=True)
+        self.assertEqual(game.provider_id, "games-model")
+        self.assertEqual(chat.provider_id, "model")
+
     async def test_generic_delivery_uses_the_existing_platform_router(self):
         self.assertTrue(await self.runtime.send("test:FriendMessage:person", "来玩一局？"))
         self.context.send_message.assert_awaited_once()

@@ -1,1 +1,2 @@
 aiohttp>=3.10,<4
+dashscope>=2.0.1,<3

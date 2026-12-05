@@ -1,8 +1,11 @@
 import { el, button } from "./ui.js";
 import { gamePicker } from "./game-picker.js";
 import { createReader } from "./text-reader.js";
+import { voiceChat } from "./voice-chat.js";
+import { novelReader } from "./novel.js";
 
 const $ = (id) => document.getElementById(id);
+const standalone = new URLSearchParams(location.search).get("mode") === "voice";
 let current = null;
 let sending = false;
 let connected = false;
@@ -30,31 +33,58 @@ const pendingKey = `play-together-pending:${location.pathname}`;
 const renderGames = gamePicker($, selectGame, canChooseGame);
 const chatReader = createReader($("messages"), "还没有聊天消息。", clearUnread);
 const feedbackReader = createReader($("feedback-reader"), "还没有对局消息。");
+const voicePath = "games/chat/voice";
+const voice = voiceChat($("voice-toggle"), voiceStatus, {
+  capabilities: signal => request(voicePath, undefined, { signal }),
+  submit: sendVoice,
+  fetchReply: (id, signal) => request(voicePath, { id }, { signal, audio: true }),
+  notice,
+});
+const novel = novelReader($, (body, options) => request("games/chat/novel", body, options), () => voice.stop());
+if (standalone) {
+  document.body.classList.add("voice-page");
+  document.title = "陪它玩 · 语音对话";
+  $("play-pane").hidden = true;
+  $("voice-back").hidden = false;
+  $("chat-title").textContent = "语音对话";
+  $("entry-text").textContent = "在原聊天发送 /play_voice，打开伙伴发来的链接。";
+}
 
 class RequestError extends Error {
   constructor(message, status = 0) { super(message); this.status = status; }
 }
 
-async function request(path, body) {
-  let response;
+async function request(path, body, { signal, chunk = false, audio = false, query, timeoutMs, keepalive = false } = {}) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(abort, timeoutMs ?? (body === undefined || chunk ? 15000 : 180000));
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), body === undefined ? 15000 : 180000);
-    try { response = await fetch(new URL(`./api/${path}`, location.href), {
-      method: body === undefined ? "GET" : "POST", credentials: "same-origin", cache: "no-store",
-      headers: body === undefined ? {} : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+    const url = new URL(`./api/${path}`, location.href);
+    if (standalone) url.searchParams.set("mode", "voice");
+    for (const [key, value] of Object.entries(query || {})) url.searchParams.set(key, value);
+    const response = await fetch(url, {
+      method: body === undefined ? "GET" : chunk ? "PUT" : "POST", credentials: "same-origin", cache: "no-store",
+      headers: body === undefined ? {} : { "Content-Type": chunk ? "application/octet-stream" : "application/json" },
+      body: body === undefined || chunk ? body : JSON.stringify(body),
       signal: controller.signal,
-    }); } finally { clearTimeout(timer); }
-  } catch {
+      keepalive,
+    });
+    if (response.ok && chunk) return;
+    if (response.ok && audio) return await response.arrayBuffer();
+    const value = await response.json().catch(() => null);
+    if (!response.ok || !value) {
+      throw new RequestError(value?.error || "小屋暂时没有回应，过一会儿再试。", response.status);
+    }
+    return value;
+  } catch (error) {
+    if (error instanceof RequestError) throw error;
     throw new RequestError("连接暂时断开了，进度会保留。网络恢复后再接着玩。");
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
   }
-  let value;
-  try { value = await response.json(); } catch {
-    throw new RequestError("小屋暂时没有回应，过一会儿再试。", response.status);
-  }
-  if (!response.ok) throw new RequestError(value.error || "这一步暂时没接上，请再试一次。", response.status);
-  return value;
 }
 
 function storage(action, value, lane = "game") {
@@ -78,6 +108,11 @@ function notice(text, retry = false) {
 function status(text) {
   $("connection").textContent = text;
   $("presence").dataset.connected = String(connected);
+}
+
+function voiceStatus(text) {
+  $("voice-status").textContent = text;
+  $("connection").hidden = Boolean(text);
 }
 
 function draftKey(kind) { return `play-together-draft:${location.pathname}:${conversationId}:${kind}`; }
@@ -104,6 +139,8 @@ function setDisabled() {
   document.querySelectorAll(".quick-message").forEach(node => { node.disabled = chatSending || !current?.can_chat; });
   $("thinking").hidden = !sending && !current?.busy;
   $("chat-thinking").hidden = !chatSending;
+  voice.update(current?.can_voice, chatSending || Boolean(chatPending));
+  novel.update(current?.can_novel, current?.conversation_id);
 }
 
 function canChooseGame() {
@@ -257,7 +294,7 @@ function renderControls(room, finished) {
 function readerEntry(message) {
   const author = message.role === "human" ? "你" : message.role === "ai" ? "伙伴" : "对局";
   const time = message.time ? new Date(message.time * 1000).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) : "";
-  return { id: message.id, label: time ? `${author} · ${time}` : author, text: message.text };
+  return { id: message.id, label: [author, message.voice && "语音", time].filter(Boolean).join(" · "), text: message.text };
 }
 
 function renderMessages(messages = []) {
@@ -283,16 +320,30 @@ function apply(value) {
   appliedStamp = value.stamp || appliedStamp;
   current = value;
   if (conversationId !== value.conversation_id) {
+    voice.stop();
     conversationId = value.conversation_id || "";
     knownMessageIds = null; unreadCount = 0; renderedMessages = "";
     $("chat-text").value = getDraft("chat");
     $("unread").hidden = true;
   }
   connected = true;
-  status(value.busy ? "正在想下一句话" : "伙伴在这里");
-  $("entry").hidden = true;
-  $("space").hidden = false;
-  $("chat-toggle").hidden = false;
+  status(!standalone && value.busy ? "正在想下一句话" : "伙伴在这里");
+  const modeAvailable = !standalone || value.can_dialogue;
+  $("entry").hidden = modeAvailable;
+  $("space").hidden = !modeAvailable;
+  $("chat-toggle").hidden = standalone;
+  $("voice-entry").hidden = standalone || !value.can_dialogue;
+  if (standalone) {
+    $("chat-pane").hidden = !modeAvailable;
+    if (!modeAvailable) $("entry-text").textContent = "独立语音对话暂未开放，可以回到游戏小屋。";
+  } else renderPlay(value);
+  renderMessages(value.messages || []);
+  if (lastBusy && !value.busy && !sending && !pending && !chatPending) notice("");
+  lastBusy = value.busy;
+  setDisabled();
+}
+
+function renderPlay(value) {
   renderGames(value.games, value.room?.game, value.room ? "" : value.suggested_game);
   const room = value.room || value.previous;
   const game = value.games.find(item => item.key === (room?.game || value.suggested_game));
@@ -313,10 +364,6 @@ function apply(value) {
     renderGame(value.occupied ? null : room);
     renderControls(value.occupied ? null : room, finished);
   }
-  renderMessages(value.messages || []);
-  if (lastBusy && !value.busy && !sending && !pending && !chatPending) notice("");
-  lastBusy = value.busy;
-  setDisabled();
 }
 
 async function refresh() {
@@ -331,6 +378,7 @@ async function refresh() {
     status("等网络回来，再接着玩");
     if (error.status === 401 || error.status === 403) {
       current = null;
+      setDisabled();
       $("space").hidden = true; $("entry").hidden = false;
       selectPane(false);
       $("chat-toggle").hidden = true;
@@ -357,6 +405,7 @@ async function sendChat(value = "") {
   if (chatPending && value) { notice("刚才那句话还在等确认，先接上就好。", true); return false; }
   chatPending = chatPending || { id: globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`, action: "chat", value };
   if (!chatPending.value.trim()) { chatPending = null; return false; }
+  voice.stop();
   storage("set", chatPending, "chat");
   chatSending = true; setDisabled(); notice(""); renderMessages(current.messages || []);
   let ok = false;
@@ -370,6 +419,32 @@ async function sendChat(value = "") {
     chatSending = false; setDisabled(); renderMessages(current?.messages || []);
   }
   return ok;
+}
+
+async function sendVoice(wav, partSize, signal, onUploaded) {
+  if (!current?.can_voice || chatSending || chatPending) throw new RequestError("等这条消息接上后再说。");
+  const id = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  chatSending = true;
+  setDisabled();
+  notice("");
+  const upload = part => {
+    const query = new URLSearchParams({ id, part, size: wav.byteLength });
+    const start = part * partSize;
+    return request(`${voicePath}?${query}`, wav.slice(start, start + partSize), { signal, chunk: true });
+  };
+  try {
+    await upload(0);
+    const count = Math.ceil(wav.byteLength / partSize);
+    for (let start = 1; start < count; start += 4) {
+      await Promise.all(Array.from({ length: Math.min(4, count - start) }, (_, i) => upload(start + i)));
+    }
+    onUploaded();
+    apply(await request("action", { id, action: "chat", voice: true }, { signal }));
+    return id;
+  } finally {
+    chatSending = false;
+    setDisabled();
+  }
 }
 
 async function submitPending() {
@@ -390,6 +465,7 @@ async function submitPending() {
 }
 
 function selectPane(expanded, messageId) {
+  if (standalone) return;
   $("chat-pane").hidden = !expanded;
   $("chat-toggle").setAttribute("aria-expanded", String(expanded));
   $("chat-label").textContent = expanded ? "回到游戏" : "聊天";
@@ -471,16 +547,17 @@ async function boot() {
   if (token) {
     invitationToken = token;
     // Remove the invitation from visible history before starting network I/O.
-    history.replaceState(null, "", location.pathname);
+    history.replaceState(null, "", location.pathname + location.search);
     try {
       const state = await request("session", { token });
       invitationToken = "";
-      pending = null; storage("clear"); chatPending = null; storage("clear", null, "chat"); appliedStamp = 0; apply(state); notice("");
+      if (!standalone) { pending = null; storage("clear"); }
+      chatPending = null; storage("clear", null, "chat"); appliedStamp = 0; apply(state); notice("");
     } catch (error) {
       $("entry").hidden = false; $("entry-text").textContent = error.message; status("从聊天邀请回来吧");
     }
   } else {
-    pending = storage("get");
+    if (!standalone) pending = storage("get");
     chatPending = storage("get", null, "chat");
     await refresh();
     if ((pending || chatPending) && current) notice("刚才的操作还在等确认，可以接着完成。", true);

@@ -41,8 +41,12 @@ h1, h2, p { margin: 0; }
 .presence { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; min-width: 0; }
 .presence-dot { flex: 0 0 7px; height: 7px; border-radius: 50%; background: #839086; }
 .presence[data-connected="true"] .presence-dot { background: #38835c; }
-#connection { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#connection, #voice-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-toggle { margin-left: auto; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.voice-toggle { flex: 0 0 auto; margin-inline-start: -4px; white-space: nowrap; }
+.voice-link { display: inline-flex; align-items: center; white-space: nowrap; text-decoration: none; }
+.voice-page #voice-back { margin-inline-start: auto; }
+.voice-page .workspace { width: min(100%, 740px); justify-self: center; }
 .unread { min-width: 21px; border-radius: 10px; padding: 1px 4px; text-align: center; background: #c6dbcc; color: #1d4537; }
 
 .workspace { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
@@ -88,6 +92,7 @@ h1, h2, p { margin: 0; }
 .primary:hover { background: #326753; }
 .secondary, .room-actions > summary { background: #f2f5ef; border-color: var(--line); color: var(--green); }
 .secondary:hover, .room-actions > summary:hover { background: #e6ede4; }
+.voice-toggle[aria-pressed="true"] { color: #fffefa; background: var(--green); border-color: var(--green); }
 .room-actions { position: relative; z-index: 2; }
 .room-actions > summary { display: grid; place-items: center; list-style: none; cursor: pointer; }
 .room-actions > summary::-webkit-details-marker { display: none; }
@@ -142,6 +147,64 @@ dialog::backdrop { background: #172c25a0; }
 .library-game strong { font-size: 14px; }
 .library-game small { color: var(--muted); font-size: 12px; }
 .library-pages { flex: 0 0 auto; }
+.novel-dialog {
+  width: min(94vw, 650px);
+  background: #f7f0e3;
+  border-color: #ddcfb7;
+  box-shadow: 0 24px 90px #161e1760;
+  overflow: auto;
+}
+.novel-dialog::backdrop { background: #18241ee0; }
+.novel-body { display: grid; gap: 10px; padding: clamp(14px, 5vw, 34px); }
+.novel-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.novel-header h2 { font-size: 15px; }
+.novel-status { min-height: 1.4em; font-size: 13px; color: #625643; }
+.novel-player { display: grid; gap: clamp(12px, 4vw, 28px); }
+.novel-player h3 { margin: 0 0 4px; font-family: "Baskervville", "Songti SC", SimSun, serif; font-size: clamp(26px, 6vw, 42px); }
+#novel-chapter-title { font-size: 14px; color: #625643; }
+.novel-setting { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #625643; }
+#novel-directory { margin-top: 10px; }
+.novel-setting select {
+  min-height: 34px;
+  max-width: min(54vw, 275px);
+  color: var(--ink);
+  background: #fffcf2;
+  border: 1px solid #ddcfb7;
+  border-radius: 8px;
+  padding: 3px 6px;
+}
+.novel-excerpt {
+  color: #3a3026;
+  font-family: "Baskervville", "Songti SC", SimSun, serif;
+  font-size: clamp(17px, 3vw, 23px);
+  line-height: 1.85;
+  min-height: 5em;
+  max-height: 37dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: #fffcf2;
+  border: 1px solid #e8dbc2;
+  border-radius: 12px;
+  padding: clamp(12px, 4vw, 26px);
+}
+.novel-controls { display: grid; gap: 8px; }
+.novel-controls > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.novel-controls .novel-options { justify-content: space-between; align-items: center; color: #625643; font-size: 13px; }
+.novel-controls progress { width: 100%; height: .5rem; accent-color: var(--green); }
+.novel-form { display: grid; gap: 12px; }
+.novel-form label { display: grid; gap: 4px; font-size: 14px; }
+.novel-form :is(input, textarea, select) {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #ddcfb7;
+  border-radius: 8px;
+  background: #fffcf2;
+  color: var(--ink);
+  font-size: 16px;
+}
+.novel-form .novel-controls { display: flex; flex-wrap: wrap; }
+#novel-entry { white-space: nowrap; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 790px) and (orientation: portrait), (max-width: 580px) {

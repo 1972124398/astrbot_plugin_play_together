@@ -2,12 +2,15 @@
 
 import asyncio
 import importlib.util
+import io
 import json
 import sys
 import unittest
 import uuid
+import wave
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -18,6 +21,7 @@ if AVAILABLE:
     from aiohttp.test_utils import TestServer
     import test_plugin as fixtures
     from astrbot_plugin_play_together.state import Store
+    from astrbot_plugin_play_together.web_voice import VOICE_PATH
     spec = importlib.util.spec_from_file_location("play_together_cloud_test", CLOUD)
     cloud = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cloud)
@@ -102,6 +106,54 @@ class CloudRelayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(duplicate["room"]["view"]["chances_left"], 5)
         finished, _ = await self.action("move", "17")
         self.assertEqual(finished["previous"]["outcome"], "user_won")
+        self.assertFalse(self.fixture.messages)
+
+    @unittest.skipUnless(AVAILABLE and hasattr(cloud, "GAME_API_HEADER"), "Requires relay with game API support")
+    async def test_voice_upload_and_reply_traverse_the_relay_once(self):
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as wav:
+            wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+            wav.writeframes(bytes(64000))
+        audio = buffer.getvalue()
+        reply_path = Path(self.fixture.folder.name, "reply.wav")
+        reply_path.write_bytes(audio)
+
+        async def recognize(path):
+            self.assertEqual(Path(path).read_bytes(), audio)
+            return "十二"
+
+        stt = AsyncMock(side_effect=recognize)
+        tts = AsyncMock(return_value=str(reply_path))
+        self.fixture.context.get_using_stt_provider_async = AsyncMock(return_value=SimpleNamespace(get_text=stt))
+        self.fixture.context.get_using_tts_provider_async = AsyncMock(return_value=SimpleNamespace(get_audio=tts))
+        await self.action("start", "number")
+        async with self.client.get(self.url + VOICE_PATH) as response:
+            self.assertEqual(response.status, 200)
+            settings = await response.json()
+        self.assertTrue(settings["listen"] and settings["speak"])
+        identifier = uuid.uuid4().hex
+        for part, start in enumerate(range(0, len(audio), settings["part_size"])):
+            chunk = audio[start:start + settings["part_size"]]
+            async with self.client.put(self.url + VOICE_PATH, data=chunk,
+                                       params={"id": identifier, "part": str(part), "size": str(len(audio))},
+                                       headers={"Origin": self.url}) as response:
+                self.assertEqual(response.status, 204, await response.text())
+        body = {"action": "chat", "id": identifier, "voice": True}
+        state, _ = await self.action("chat", body=body)
+        await self.action("chat", body=body)
+        self.assertEqual(state["room"]["view"]["chances_left"], 6)
+        self.assertEqual([item["text"] for item in state["messages"] if item.get("request_id") == identifier], ["十二"])
+        self.assertEqual(sum(item.get("voice", False) for item in state["messages"]), 2)
+        stt.assert_awaited_once()
+        self.assertFalse(Path(stt.call_args.args[0]).exists())
+        self.fixture.context.get_using_stt_provider_async.assert_awaited_with(umo=self.fixture.origin)
+        self.plugin.runtime.view.assert_awaited_with(self.fixture.origin, "person", "person", use_chat_provider=True)
+        async with self.client.post(self.url + VOICE_PATH, json={"id": identifier}) as response:
+            self.assertEqual(response.status, 200, await response.text(errors="replace"))
+            self.assertTrue(response.content_type.startswith("audio/"))
+            self.assertEqual(await response.read(), audio)
+        self.fixture.context.get_using_tts_provider_async.assert_awaited_with(umo=self.fixture.origin)
+        tts.assert_awaited_once()
         self.assertFalse(self.fixture.messages)
 
     async def test_relay_disconnect_reconnect_keeps_room_cookie_and_saved_progress(self):

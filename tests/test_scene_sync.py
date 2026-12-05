@@ -83,3 +83,27 @@ class SceneSyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(scene["move_count"], 2)
         self.assertEqual([item["actor"] for item in scene["recent_moves"]], ["human", "ai"])
         self.assertEqual(scene["recent_moves"][-1]["to"], "H7")
+
+    async def test_main_conversation_gets_only_the_current_players_recent_web_dialogue(self):
+        self.plugin.config["interop_enabled"] = False
+        event = self.fixture.event("那就这么叫吧", group="group")
+        origin = event.unified_msg_origin
+        scope = self.plugin.runtime.event_scope(event)
+        await self.plugin.process_chat(scope, {"origin": origin, "sender": "person", "label": "朋友",
+            "text": "把这个故事叫护城河吧", "id": "voice-one", "kind": "chat", "voice": True})
+        history = self.plugin.dialogue(origin, "person")
+        history.insert(0, {"time": time.time() - 3600, "kind": "chat", "role": "human", "text": "上次的旧话"})
+        request = ProviderRequest(prompt=event.get_message_str(), system_prompt="原人格")
+        for _ in range(2):
+            await self.plugin.normal_request(event, request)
+        parts = [p for p in request.extra_user_content_parts if p.text.startswith("<play_together_recent_dialogue>")]
+        self.assertEqual(len(parts), 1)
+        self.assertIn("把这个故事叫护城河吧", parts[0].text)
+        self.assertIn("门自己变成了一只小鸭子", parts[0].text)
+        self.assertNotIn("上次的旧话", parts[0].text)
+        self.assertTrue(parts[0]._no_save)
+        self.assertEqual(request.prompt, "那就这么叫吧")
+        self.assertEqual(request.system_prompt, "原人格")
+        other = ProviderRequest(prompt="叫什么？")
+        await self.plugin.normal_request(self.fixture.event("叫什么？", user="another", group="group"), other)
+        self.assertFalse(any(p.text.startswith("<play_together_recent_dialogue>") for p in other.extra_user_content_parts))

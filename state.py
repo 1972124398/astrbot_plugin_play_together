@@ -68,6 +68,43 @@ class WebAccess:
 
 
 @dataclass
+class NovelChapter:
+    chapter_id: str
+    chapter_title: str
+    sections: list[str]
+    chapter: int = 1
+    position: int = 0
+    listened_at: float = 0
+    last_section: int = -1
+
+
+@dataclass
+class Novel(NovelChapter):
+    title: str = ""
+    premise: str = ""
+    continuity: str = ""
+    previous_listening: dict = field(default_factory=dict)
+    chapters: dict[str, NovelChapter] = field(default_factory=dict)
+    last_played: str = ""
+
+    def find_chapter(self, chapter_id):
+        return self if chapter_id == self.chapter_id else self.chapters.get(chapter_id)
+
+    def next_chapter(self, chapter_id, chapter_title, sections, *, continuity=""):
+        archived = NovelChapter(self.chapter_id, self.chapter_title, self.sections,
+                                self.chapter, self.position, self.listened_at, self.last_section)
+        return Novel(chapter_id, chapter_title, sections, chapter=self.chapter + 1,
+                     title=self.title, premise=self.premise, continuity=continuity,
+                     previous_listening=self.previous_listening,
+                     chapters={**self.chapters, self.chapter_id: archived})
+
+    @classmethod
+    def from_dict(cls, data):
+        chapters = {key: NovelChapter(**chapter) for key, chapter in data.get("chapters", {}).items()}
+        return cls(**{**data, "chapters": chapters})
+
+
+@dataclass
 class PlayState:
     rooms: dict[str, Room] = field(default_factory=dict)
     targets: dict[str, Target] = field(default_factory=dict)
@@ -78,6 +115,7 @@ class PlayState:
     invites_today: int = 0
     accesses: dict[str, WebAccess] = field(default_factory=dict)
     retired_rooms: dict[str, Room] = field(default_factory=dict)
+    novels: dict[str, dict[str, Novel]] = field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, data):
@@ -93,6 +131,8 @@ class PlayState:
             state.targets[origin] = Target(**target)
         for digest, access in data.get("accesses", {}).items():
             state.accesses[digest] = WebAccess(**access)
+        for scope, books in data.get("novels", {}).items():
+            state.novels[scope] = {player: Novel.from_dict(book) for player, book in books.items()}
         return state
 
     def touch(self, now, delay, origin="", human=True):

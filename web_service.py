@@ -12,7 +12,9 @@ from urllib.parse import urlsplit
 
 from .framework import ActionError, catalog, public_room
 from .games import game_key, choose_game
+from .novel import NOVEL_PATH, WebNovel
 from .state import WebAccess
+from .web_voice import VOICE_PATH, WebVoice, standalone_mode
 
 
 PAGE_HEADERS = {
@@ -36,6 +38,8 @@ class WebService:
         self.pending = {}
         self.assets = Path(__file__).with_name("web")
         self.relay = None
+        self.voice = WebVoice(self)
+        self.novel = WebNovel(self)
 
     @property
     def available(self):
@@ -134,12 +138,18 @@ class WebService:
         router.add_post("/api/session", self.session)
         router.add_get("/api/state", self.state)
         router.add_post("/api/action", self.action)
+        router.add_get(VOICE_PATH, self.voice.capabilities, allow_head=False)
+        router.add_put(VOICE_PATH, self.voice.upload)
+        router.add_post(VOICE_PATH, self.voice.reply)
+        router.add_get(NOVEL_PATH, self.novel.state, allow_head=False)
+        router.add_post(NOVEL_PATH, self.novel.action)
         router.add_get("/assets/{asset:.*}", self.asset)
 
     async def stop(self):
         if self.relay:
             await self.relay.stop()
             self.relay = None
+        await self.novel.stop()
         tasks = list(self.pending.values())
         for task in tasks:
             task.cancel()
@@ -147,6 +157,7 @@ class WebService:
         self.pending.clear()
         if self.runner:
             await self.runner.cleanup()
+        self.voice.recordings.clear()
         self.runner = None
         self.site = None
 
@@ -166,7 +177,7 @@ class WebService:
             raise self.http.HTTPNotFound()
         return self.http.FileResponse(path)
 
-    def issue(self, scope, origin, player_id="", player_name="", invitation="", game=""):
+    def issue(self, scope, origin, player_id="", player_name="", invitation="", game="", *, standalone=False):
         if not self.available:
             raise ActionError(self.availability()["reason"], 503)
         token = secrets.token_urlsafe(32)
@@ -175,7 +186,7 @@ class WebService:
                                                       time.time() + self.plugin.setting("save_days", 7, 1, 30) * 86400,
                                                       invitation=invitation, game=game)
         self.plugin.changed()
-        return self.base_url + "/#" + token
+        return self.base_url + ("/?mode=voice#" if standalone else "/#") + token
 
     async def invite(self, room):
         url = self.issue(room.scope, room.origin, room.player_id, room.player_name,
@@ -209,13 +220,13 @@ class WebService:
                 access.player_id = "web:" + secrets.token_hex(12)
                 access.player_name = "你"
                 await self.plugin.persist()
-        response = self.http.json_response(self.snapshot(access))
+        response = self.http.json_response(self.snapshot(access, standalone_mode(request)))
         response.set_cookie("play_room", body["token"], httponly=True,
                             secure=urlsplit(self.base_url).scheme == "https", samesite="Strict",
                             path=self.path, max_age=max(1, int(access.expires - time.time())))
         return response
 
-    def snapshot(self, access):
+    def snapshot(self, access, standalone=False):
         plugin = self.plugin
         room = plugin.state.rooms.get(access.scope)
         owns = bool(room and access.player_id and room.player_id == access.player_id)
@@ -224,6 +235,8 @@ class WebService:
         games = plugin.games()
         previous = target.last_room if target and target.last_room.get("game") in games and access.player_id and target.last_player == access.player_id else None
         busy = bool(plugin.queues.get(access.scope) or (access.scope in plugin.workers and not plugin.workers[access.scope].done()))
+        can_dialogue = bool(access.player_id) and self.voice.enabled(True)
+        can_chat = can_dialogue if standalone else bool(access.player_id) and (not room or owns or invited)
         return {"stamp": time.time(), "games": catalog(games), "player": access.player_name or "你",
                 "conversation_id": hashlib.sha256(f"{access.scope}\0{access.player_id}".encode()).hexdigest()[:16],
                 "suggested_game": access.game if access.game in games else "",
@@ -232,8 +245,10 @@ class WebService:
                 "busy": busy if not room or owns or invited else False,
                 "speaking": bool(plugin.speeches.get(access.scope) and not plugin.speeches[access.scope].done()) if owns else False,
                 "can_start": bool(access.player_id or invited) and not (room and not owns and not invited),
-                "can_chat": bool(access.player_id) and not (room and not owns and not invited),
-                "messages": plugin.dialogue(access.origin, access.player_id) if access.player_id and (not room or owns or invited) else [],
+                "can_chat": can_chat, "can_voice": can_chat and self.voice.enabled(standalone),
+                "can_dialogue": can_dialogue,
+                "can_novel": bool(access.player_id) and self.novel.enabled,
+                "messages": plugin.dialogue(access.origin, access.player_id) if can_chat else [],
                 "expires": access.expires}
 
     def last_target(self, access):
@@ -241,7 +256,7 @@ class WebService:
 
     async def state(self, request):
         _, access = self.authenticate(request)
-        return self.http.json_response(self.snapshot(access))
+        return self.http.json_response(self.snapshot(access, standalone_mode(request)))
 
     async def action(self, request):
         digest, access = self.authenticate(request)
@@ -251,8 +266,9 @@ class WebService:
         identifier = body.get("id")
         if not isinstance(identifier, str) or not identifier or len(identifier) > 128:
             raise ActionError("请刷新页面后再试。", 400)
+        standalone = standalone_mode(request)
         if any(item["id"] == identifier for item in access.receipts):
-            return self.http.json_response(self.snapshot(access))
+            return self.http.json_response(self.snapshot(access, standalone))
         lane = "chat" if body.get("action") == "chat" else "game"
         key = (digest, lane, identifier)
         task = self.pending.get(key)
@@ -267,7 +283,13 @@ class WebService:
                 raise ActionError("我还在接上一步，稍等一下就好。")
 
             async def execute():
-                await self.perform(access, body)
+                if lane == "chat" and body.get("voice") is True:
+                    text = await self.voice.transcribe(digest, access, identifier, standalone)
+                    if self.plugin.state.accesses.get(digest) is not access:
+                        raise ActionError("邀请已失效，请从原聊天重新进入。", 401)
+                    self.voice.check_player(access, standalone)
+                    body["value"] = text
+                await self.perform(access, body, standalone)
                 # Access may have been revoked by companion cleanup while an
                 # AI was thinking. Never recreate it or write a stale receipt.
                 if self.plugin.state.accesses.get(digest) is access:
@@ -278,14 +300,14 @@ class WebService:
             self.pending[key] = task
             task.add_done_callback(lambda done: self._done(key, done))
         await asyncio.shield(task)
-        return self.http.json_response(self.snapshot(access))
+        return self.http.json_response(self.snapshot(access, standalone))
 
     def _done(self, key, task):
         self.pending.pop(key, None)
         if not task.cancelled():
             task.exception()  # retrieve even when the HTTP client disconnected
 
-    async def perform(self, access, body):
+    async def perform(self, access, body, standalone=False):
         plugin = self.plugin
         if plugin.closing:
             raise ActionError("游戏正在重新整理，稍后刷新就好。", 503)
@@ -296,14 +318,17 @@ class WebService:
             raise ActionError("这次输入没有读懂，请再试一次。", 400)
         if action not in {"start", "switch", "again", "move", "hint", "pause", "resume", "concede", "stop", "chat"}:
             raise ActionError("没有找到这一步操作。", 400)
-        if room and room.player_id and room.player_id != access.player_id:
+        if standalone and (action != "chat" or not self.voice.enabled(True)):
+            raise ActionError("当前入口用于语音对话。", 403)
+        if not standalone and room and room.player_id and room.player_id != access.player_id:
             raise ActionError("这里有另一位朋友正在玩，等他们收尾后再来。", 403)
         if action == "chat":
             if not access.player_id or not value.strip():
                 raise ActionError("写点想说的话，我们就能接着聊。", 400)
             plugin.touch(access.origin)
             await plugin.process_chat(access.scope, {"kind": "chat", "text": value, "sender": access.player_id,
-                "label": access.player_name, "origin": access.origin, "id": body["id"], "result": None, "channel": "web"})
+                "label": access.player_name, "origin": access.origin, "id": body["id"], "result": None, "channel": "web",
+                "voice": body.get("voice") is True, "standalone": standalone})
             return
         if room:
             if body.get("room_id") != room.uid:

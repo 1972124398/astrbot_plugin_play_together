@@ -9,16 +9,23 @@ import time
 import unittest
 import uuid
 from pathlib import Path
+from unittest.mock import AsyncMock, Mock
 from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 AVAILABLE = all(importlib.util.find_spec(name) is not None for name in ("astrbot", "aiohttp"))
 if AVAILABLE:
     import aiohttp
+    from aiohttp import web
+    from aiohttp.test_utils import TestServer
+    from astrbot.api.provider import ProviderRequest
     import test_plugin as fixtures
+    from astrbot.core.provider.provider import STTProvider, TTSProvider
     from astrbot_plugin_play_together.game_api import Game, GameCategory, Turn
     from astrbot_plugin_play_together.games import GAMES, register_game
+    from astrbot_plugin_play_together.novel import NOVEL_PATH
     from astrbot_plugin_play_together.state import Store, Room
+    from astrbot_plugin_play_together.web_voice import VOICE_PATH
 
 
 @unittest.skipUnless(AVAILABLE, "Requires AstrBot SDK and aiohttp")
@@ -84,6 +91,165 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         await self.action("move", body=body)  # retry the old winning HTTP request
         self.assertEqual((await self.state())["room"]["id"], replay["room"]["id"])
         self.assertEqual((await self.state())["room"]["view"]["chances_left"], 6)
+
+    async def test_standalone_voice_and_model_selection_are_independent_of_the_game(self):
+        room = await self.fixture.start("number", group="shared")
+        event = self.fixture.event("/play_voice", user="another", group="shared")
+        url = await self.plugin.room_link(event, standalone=True)
+        self.assertEqual(urlsplit(url).query, "mode=voice")
+        self.plugin.config.update(web_game_voice_enabled=False, web_asr_provider_id="recognizer", web_tts_provider_id="speaker")
+        self.assertFalse((await self.state())["can_voice"])
+        context = self.fixture.context
+        context.get_using_stt_provider_async = AsyncMock(return_value=None)
+        context.get_using_tts_provider_async = AsyncMock(return_value=None)
+        models = {"recognizer": Mock(spec=STTProvider), "speaker": Mock(spec=TTSProvider)}
+        context.get_provider_by_id = Mock(side_effect=models.get)
+        async with aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as client:
+            async with client.post(self.base + "/api/session?mode=voice", json={"token": urlsplit(url).fragment}) as response:
+                self.assertEqual(response.status, 200, await response.text())
+                state = await response.json()
+                self.assertTrue(state["can_voice"])
+                self.assertIsNone(state["room"])
+                self.assertFalse(state["messages"])
+            async with client.get(self.base + VOICE_PATH + "?mode=voice") as response:
+                self.assertEqual(response.status, 200, await response.text())
+                available = await response.json()
+                self.assertTrue(available["listen"] and available["speak"])
+            self.assertEqual({call.args[0] for call in context.get_provider_by_id.call_args_list}, set(models))
+            context.get_using_stt_provider_async.assert_not_called()
+            context.get_using_tts_provider_async.assert_not_called()
+            async with client.get(self.base + VOICE_PATH) as response:
+                self.assertEqual(response.status, 503)
+            self.plugin.config["web_game_voice_enabled"] = True
+            async with client.get(self.base + VOICE_PATH) as response:
+                self.assertEqual(response.status, 403)
+            body = {"action": "chat", "id": uuid.uuid4().hex, "value": "给我讲讲窗外的雨"}
+            async with client.post(self.base + "/api/action?mode=voice", json=body) as response:
+                self.assertEqual(response.status, 200, await response.text())
+                state = await response.json()
+                self.assertIsNone(state["room"])
+                self.assertEqual(state["messages"][0]["text"], body["value"])
+            self.assertEqual(self.plugin.runtime.generate.call_args.args[2]["game"], {"phase": "not_started"})
+            self.assertEqual(self.plugin.state.rooms[room.scope].uid, room.uid)
+            self.assertFalse(any(item.get("kind") == "chat" for item in room.messages))
+            self.plugin.config["web_voice_enabled"] = False
+            async with client.get(self.base + "/api/state?mode=voice") as response:
+                self.assertFalse((await response.json())["can_voice"])
+
+    async def test_novel_reads_only_the_saved_text_and_hands_off_listened_sections(self):
+        event = self.fixture.event("/play_voice", group="novel-room")
+        link = await self.plugin.room_link(event, standalone=True)
+        await self.login(self.client, link)
+        self.plugin.web.voice.synthesize = AsyncMock(return_value=(b"voice", "audio/mpeg"))
+        api = self.base + NOVEL_PATH
+
+        async def post(body, status=200):
+            async with self.client.post(api, json=body) as response:
+                self.assertEqual(response.status, status)
+                return await response.json() if response.content_type == "application/json" else await response.read()
+
+        body = {"id": "rain-book", "action": "paste", "title": "雨夜", "text": "雨敲着屋檐。\n\n钥匙其实在井底。"}
+        book = (await post(body))["book"]
+        self.assertEqual(book["sections"], ["雨敲着屋檐。", "钥匙其实在井底。"])
+        await post({"action": "progress", "book": book["id"], "section": 1}, status=409)
+        self.assertEqual(await post({"action": "audio", "book": book["id"], "section": 0,
+                                     "text": "客户端提供的其他文本"}), b"voice")
+        self.plugin.web.voice.synthesize.assert_awaited_once_with(event.unified_msg_origin, "雨敲着屋檐。")
+        progress = {"action": "progress", "book": book["id"], "section": 0}
+        self.assertEqual(await post(progress), {"position": 1})
+        self.assertEqual(await post(progress), {"position": 1})
+        self.plugin.state = Store(Path(self.fixture.folder.name)).load()
+        async with self.client.get(api) as response:
+            self.assertEqual((await response.json())["book"]["position"], 1)
+        request = ProviderRequest(prompt="刚才开头有什么声音？")
+        await self.plugin.normal_request(self.fixture.event(request.prompt, group="novel-room"), request)
+        context = [p.text for p in request.extra_user_content_parts if p.text.startswith("<play_together_novel_listening>")]
+        self.assertEqual(len(context), 1)
+        self.assertIn("雨敲着屋檐", context[0])
+        self.assertNotIn("钥匙", context[0])
+        other = ProviderRequest(prompt="小说叫什么？")
+        await self.plugin.normal_request(self.fixture.event(other.prompt, user="different", group="novel-room"), other)
+        self.assertFalse(any("novel_listening" in p.text for p in other.extra_user_content_parts))
+
+    async def test_novel_custom_api_writes_and_continues_without_using_main_chat_model(self):
+        requests = []
+
+        async def completions(request):
+            self.assertEqual(request.headers["Authorization"], "Bearer novel-key")
+            payload = await request.json()
+            self.assertEqual(payload["model"], "writer-model")
+            data = json.loads(payload["messages"][1]["content"])
+            requests.append(data)
+            await asyncio.sleep(0.02)
+            content = {"title": "潮声", "chapter_title": "拾音",
+                       "text": "她坐在窗前。", "continuity": "女孩在海边等信。"}
+            return web.json_response({"choices": [{"message": {"content": json.dumps(content)}}]})
+
+        app = web.Application()
+        app.router.add_post("/v1/chat/completions", completions)
+        async with TestServer(app) as server:
+            self.plugin.config.update(web_novel_api_base=str(server.make_url("/v1")), web_novel_model="writer-model",
+                                      web_novel_api_key="novel-key", web_novel_provider_id="other-writer")
+            self.fixture.context.llm_generate = AsyncMock()
+            api = self.base + NOVEL_PATH
+
+            async def post(body):
+                async with self.client.post(api, json=body) as response:
+                    self.assertEqual(response.status, 200, await response.text())
+                    return await response.json()
+
+            first = {"id": "first", "action": "write", "text": "海边女孩的故事"}
+            await asyncio.gather(post(first), post(first))
+            await post({"action": "progress", "book": "first", "section": 0})
+            next_book = await post({"id": "next", "action": "continue", "book": "first"})
+            self.assertEqual(next_book["book"]["chapter"], 2)
+            self.assertEqual(len(requests), 2)
+            self.assertEqual(requests[-1]["premise"], first["text"])
+            self.assertEqual(requests[-1]["previous_ending"], "她坐在窗前。")
+            self.assertEqual(requests[-1]["continuity"], "女孩在海边等信。")
+            listening = self.plugin.web.novel.context(self.fixture.origin, "person")
+            self.assertEqual(listening["chapter"], 1)
+            self.assertEqual(listening["last_heard"], "她坐在窗前。")
+            chapters = next_book["book"]["chapters"]
+            self.assertEqual([chapter["id"] for chapter in chapters], ["first", "next"])
+            self.plugin.state = Store(self.fixture.folder.name).load()
+            async with self.client.get(api, params={"chapter": "first"}) as response:
+                old = (await response.json())["book"]
+                self.assertEqual(old["position"], 1)
+                self.assertEqual(old["latest_id"], "next")
+            await post({"action": "progress", "book": "next", "section": 0})
+            await post({"action": "progress", "book": "first", "section": 0})
+            async with self.client.get(api) as response:
+                self.assertEqual((await response.json())["book"]["id"], "first")
+            self.assertEqual(self.plugin.web.novel.context(self.fixture.origin, "person")["chapter"], 1)
+            self.fixture.context.llm_generate.assert_not_awaited()
+
+    async def test_novel_can_append_pasted_chapters_and_resume_the_most_recent_listening(self):
+        api = self.base + NOVEL_PATH
+
+        async def post(**body):
+            async with self.client.post(api, json=body) as response:
+                self.assertEqual(response.status, 200, await response.text())
+                return await response.json()
+
+        await post(action="paste", id="first", title="海风", text="灯亮了。\n\n钟响了。")
+        await post(action="append", id="second", book="first", title="旧船", text="一艘船驶过。")
+        await post(action="progress", book="first", section=0)
+        self.plugin.state = Store(self.fixture.folder.name).load()
+        async with self.client.get(api) as response:
+            book = (await response.json())["book"]
+            self.assertEqual(book["id"], "first")
+            self.assertEqual(book["title"], "海风")
+            self.assertEqual(book["position"], 1)
+            self.assertEqual(book["latest_id"], "second")
+            self.assertEqual(book["chapters"][-1]["title"], "旧船")
+        self.plugin.web.voice.synthesize = AsyncMock(return_value=(b"old-audio", "audio/mpeg"))
+        async with self.client.post(api, json={"action": "audio", "book": "first", "section": 1}) as response:
+            self.assertEqual(await response.read(), b"old-audio")
+        self.plugin.web.voice.synthesize.assert_awaited_once_with(self.fixture.origin, "钟响了。")
+        listening = self.plugin.web.novel.context(self.fixture.origin, "person")
+        self.assertEqual(listening["last_heard"], "灯亮了。")
+        self.assertEqual(listening["chapter"], 1)
 
     async def test_duplicate_and_conflicting_tabs_do_not_spend_two_attempts(self):
         started, _ = await self.action("start", "number")

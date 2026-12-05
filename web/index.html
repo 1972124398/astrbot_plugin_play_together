@@ -15,10 +15,12 @@
   <div class="shell">
     <header class="topbar">
       <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">✦</span><span>陪它玩</span></a>
-      <div class="presence" id="presence"><span class="presence-dot"></span><span id="connection" role="status">正在连接</span></div>
+      <div class="presence" id="presence"><span class="presence-dot"></span><span id="connection" role="status">正在连接</span><span id="voice-status" role="status"></span></div>
       <button id="chat-toggle" class="secondary chat-toggle" type="button" aria-expanded="false" aria-controls="chat-pane" hidden>
         <span id="chat-label">聊天</span><span id="unread" class="unread" hidden></span>
       </button>
+      <a id="voice-back" class="secondary voice-link" href="./" hidden>回游戏</a>
+      <button id="voice-toggle" class="secondary voice-toggle" type="button" aria-pressed="false" hidden>语音</button>
     </header>
     <div id="notice" class="notice" role="status" hidden></div>
     <main id="entry" class="entry" hidden>
@@ -54,6 +56,8 @@
         <header class="chat-heading">
           <h2 id="chat-title">与伙伴聊天</h2>
           <span id="chat-thinking" class="thinking" role="status" hidden>正在回复</span>
+          <button id="novel-entry" class="secondary" type="button" aria-haspopup="dialog" hidden>听小说</button>
+          <a id="voice-entry" class="secondary voice-link" href="./?mode=voice" hidden>语音对话</a>
         </header>
         <div id="messages" class="chat-reader"></div>
         <div id="quick-messages" class="quick-messages" aria-label="快捷消息" hidden></div>
@@ -95,6 +99,65 @@
     <div class="dialog-body feedback-body">
       <header class="chat-heading"><h2 id="feedback-title">对局消息</h2><form method="dialog"><button class="secondary">关闭</button></form></header>
       <div id="feedback-reader"></div>
+    </div>
+  </dialog>
+  <dialog id="novel-dialog" class="novel-dialog" aria-labelledby="novel-title">
+    <div class="novel-body">
+      <header class="novel-header">
+        <h2 id="novel-title">小说朗读</h2>
+        <form method="dialog"><button class="secondary">返回聊天</button></form>
+      </header>
+      <p id="novel-status" class="novel-status" role="status"></p>
+      <section id="novel-player" class="novel-player" hidden>
+        <header>
+          <h3 id="novel-book-title"></h3>
+          <p id="novel-chapter-title"></p>
+          <div id="novel-directory" class="novel-setting" hidden>
+            <label for="novel-chapters">章节</label>
+            <select id="novel-chapters"></select>
+          </div>
+        </header>
+        <div id="novel-excerpt" class="novel-excerpt"></div>
+        <footer class="novel-controls">
+          <progress id="novel-progress" aria-label="章节朗读进度"></progress>
+          <div class="novel-options">
+            <span id="novel-progress-text"></span>
+            <label class="novel-setting">语速
+              <select id="novel-speed">
+                <option value="0.8">0.8×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.2">1.2×</option>
+                <option value="1.5">1.5×</option>
+              </select>
+            </label>
+          </div>
+          <div>
+            <button id="novel-play" class="primary" type="button">开始朗读</button>
+            <button id="novel-previous-section" class="secondary" type="button">上一段</button>
+            <button id="novel-next-section" class="secondary" type="button">下一段</button>
+            <button id="novel-next" class="secondary" type="button" hidden>续写下一章</button>
+            <button id="novel-new" class="secondary" type="button">换一本</button>
+          </div>
+        </footer>
+      </section>
+      <form id="novel-form" class="novel-form" hidden>
+        <label id="novel-source-label">内容来源
+          <select id="novel-source">
+            <option value="paste">朗读原文</option>
+            <option value="write">现写小说</option>
+          </select>
+        </label>
+        <label id="novel-name-label"><span id="novel-name-text">书名（可选）</span>
+          <input id="novel-name" type="text" maxlength="80">
+        </label>
+        <label class="novel-input"><span id="novel-input-label">粘贴要朗读的正文</span>
+          <textarea id="novel-text" rows="5" maxlength="6000" required></textarea>
+        </label>
+        <div class="novel-controls">
+          <button id="novel-submit" class="primary" type="submit">准备朗读</button>
+          <button id="novel-cancel" class="secondary" type="button" hidden>返回当前章节</button>
+        </div>
+      </form>
     </div>
   </dialog>
 </body>

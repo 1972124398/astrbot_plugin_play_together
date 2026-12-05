@@ -106,7 +106,7 @@ class Runtime:
     def mood(self):
         return self.link.snapshot("short_term_mood")
 
-    async def view(self, origin, player="", label=""):
+    async def view(self, origin, player="", label="", *, use_chat_provider=False):
         session, platform = self.platform(origin)
         manager = self.context.conversation_manager
         cid = await manager.get_curr_conversation_id(origin)
@@ -122,7 +122,7 @@ class Runtime:
             prompt = CHATUI_SPECIAL_DEFAULT_PERSONA_PROMPT
         event = GameEvent(session, platform, player, label)
         event.set_extra("_trace_persona_id", persona_id)
-        provider = str(self.config.get("provider_id", "") or "").strip()
+        provider = "" if use_chat_provider else str(self.config.get("provider_id", "") or "").strip()
         provider = provider or await self.context.get_current_chat_provider_id(origin)
         return SimpleNamespace(origin=origin, event=event, persona=prompt, provider_id=provider)
 
