@@ -24,6 +24,7 @@ if AVAILABLE:
     from astrbot_plugin_play_together.game_api import Game, GameCategory, Turn
     from astrbot_plugin_play_together.games import GAMES, register_game
     from astrbot_plugin_play_together.novel import NOVEL_PATH
+    from astrbot_plugin_play_together.prompts import NOVEL_NARRATOR_SYSTEM
     from astrbot_plugin_play_together.state import Store, Room
     from astrbot_plugin_play_together.web_voice import VOICE_PATH
 
@@ -170,6 +171,73 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         other = ProviderRequest(prompt="小说叫什么？")
         await self.plugin.normal_request(self.fixture.event(other.prompt, user="different", group="novel-room"), other)
         self.assertFalse(any("novel_listening" in p.text for p in other.extra_user_content_parts))
+
+    async def test_personal_narration_uses_current_chat_and_records_only_the_take_that_played(self):
+        self.plugin.config.update(web_novel_provider_id="separate-writer",
+                                  web_novel_narration_preferences="像讲给熟人，别每段都开玩笑")
+        self.plugin.dialogue(self.fixture.origin, "person").append(
+            {"id": "old-chat", "role": "human", "kind": "chat", "text": "紧张时慢点讲", "time": time.time()})
+        narrator = self.plugin.runtime.generate
+        narrator.side_effect = [
+            json.dumps({"story": "你听，雨在屋檐上敲个不停。", "aside": "这种天气还一个人出门，胆子真大。"}),
+            json.dumps({"story": "钥匙居然落在井底。", "aside": "我就知道。"}),
+        ]
+        self.plugin.web.voice.synthesize = AsyncMock(return_value=(b"voice", "audio/mpeg"))
+        api = self.base + NOVEL_PATH
+
+        async def post(body, expected=200):
+            async with self.client.post(api, json=body) as response:
+                self.assertEqual(response.status, expected)
+                return await response.json() if response.content_type == "application/json" else await response.read()
+
+        await post({"id": "book", "action": "paste", "title": "雨夜", "text": "雨敲着屋檐。\n\n钥匙在井底。"})
+        first = {"book": "book", "action": "prepare", "section": 0, "style": "retell"}
+        prepared, duplicate = await asyncio.gather(post(first), post(first))
+        self.assertEqual(prepared, duplicate)
+        narrator.assert_awaited_once()
+        self.plugin.runtime.view.assert_awaited_once_with(self.fixture.origin, "person", "朋友", use_chat_provider=True)
+        _, system, data = narrator.call_args.args
+        self.assertEqual(system, NOVEL_NARRATOR_SYSTEM)
+        self.assertEqual(data["style"], "retell")
+        self.assertEqual(data["passage"], "雨敲着屋檐。")
+        self.assertEqual(data["recent_chat"][-1]["text"], "紧张时慢点讲")
+        self.assertIn("像讲给熟人", data["narration_preferences"])
+        self.assertNotIn("钥匙", json.dumps(data, ensure_ascii=False))
+        audio = {**first, "action": "audio", "take": prepared["take"]}
+        await post({**audio, "take": "different"}, expected=409)
+        await post(audio)
+        self.plugin.web.voice.synthesize.assert_awaited_once_with(
+            self.fixture.origin, prepared["story"] + "\n\n" + prepared["aside"])
+        await post({**first, "section": 1})
+        self.assertIn(prepared["aside"], str(narrator.call_args.args[2]["previous_narration"]))
+        self.assertIsNone(self.plugin.web.novel.context(self.fixture.origin, "person"))
+        await post({**audio, "action": "progress"})
+        self.plugin.state = Store(self.fixture.folder.name).load()
+        self.assertEqual((await post(first))["take"], prepared["take"])
+        self.assertEqual(narrator.await_count, 2)
+        context = self.plugin.web.novel.context(self.fixture.origin, "person")
+        self.assertEqual(context["last_heard"], prepared["story"])
+        self.assertEqual(context["narrator_asides"], [prepared["aside"]])
+        self.assertNotIn("钥匙", str(context))
+        async with self.client.get(api) as response:
+            self.assertEqual((await response.json())["book"]["sections"], ["雨敲着屋檐。", "钥匙在井底。"])
+
+    async def test_narration_falls_back_to_original_when_the_chat_model_response_is_invalid(self):
+        self.plugin.runtime.generate.return_value = "invalid JSON"
+        api = self.base + NOVEL_PATH
+        async with self.client.post(api, json={"id": "raw", "action": "paste", "text": "潮水退下去了。"}) as response:
+            self.assertEqual(response.status, 200)
+        action = {"book": "raw", "section": 0, "action": "prepare", "style": "companion"}
+        async with self.client.post(api, json=action) as response:
+            self.assertEqual(response.status, 200)
+            prepared = await response.json()
+            self.assertEqual(prepared["style"], "original")
+            self.assertEqual(prepared["story"], "潮水退下去了。")
+            self.assertTrue(prepared["fallback"])
+        self.plugin.config["web_novel_personal_narration"] = False
+        async with self.client.post(api, json=action) as response:
+            self.assertEqual((await response.json())["style"], "original")
+        self.plugin.runtime.generate.assert_awaited_once()
 
     async def test_novel_custom_api_writes_and_continues_without_using_main_chat_model(self):
         requests = []

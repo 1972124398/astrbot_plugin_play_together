@@ -127,8 +127,8 @@ class Runtime:
         return SimpleNamespace(origin=origin, event=event, persona=prompt, provider_id=provider)
 
     async def generate(self, view, system, data):
-        from .prompts import WEB_CHAT_SYSTEM
-        chatting = system == WEB_CHAT_SYSTEM
+        from .prompts import NOVEL_NARRATOR_SYSTEM, WEB_CHAT_SYSTEM
+        chatting = system in {WEB_CHAT_SYSTEM, NOVEL_NARRATOR_SYSTEM}
         data = dict(data)
         dialogue = data.pop("recent_chat", None)
         if dialogue is None:

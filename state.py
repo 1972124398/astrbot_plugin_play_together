@@ -5,7 +5,7 @@ import os
 import shutil
 import tempfile
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
 
@@ -76,6 +76,8 @@ class NovelChapter:
     position: int = 0
     listened_at: float = 0
     last_section: int = -1
+    narrations: dict[str, dict] = field(default_factory=dict)
+    heard: dict[str, dict] = field(default_factory=dict)
 
 
 @dataclass
@@ -91,8 +93,7 @@ class Novel(NovelChapter):
         return self if chapter_id == self.chapter_id else self.chapters.get(chapter_id)
 
     def next_chapter(self, chapter_id, chapter_title, sections, *, continuity=""):
-        archived = NovelChapter(self.chapter_id, self.chapter_title, self.sections,
-                                self.chapter, self.position, self.listened_at, self.last_section)
+        archived = NovelChapter(**{item.name: getattr(self, item.name) for item in fields(NovelChapter)})
         return Novel(chapter_id, chapter_title, sections, chapter=self.chapter + 1,
                      title=self.title, premise=self.premise, continuity=continuity,
                      previous_listening=self.previous_listening,

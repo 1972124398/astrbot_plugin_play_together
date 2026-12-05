@@ -117,7 +117,11 @@
             <select id="novel-chapters"></select>
           </div>
         </header>
-        <div id="novel-excerpt" class="novel-excerpt"></div>
+        <div class="novel-passage">
+          <div id="novel-excerpt" class="novel-excerpt"></div>
+          <p id="novel-aside" class="novel-aside" aria-label="伙伴插话" hidden></p>
+          <button id="novel-original" class="secondary novel-original" type="button" aria-pressed="false" hidden>看原文</button>
+        </div>
         <footer class="novel-controls">
           <progress id="novel-progress" aria-label="章节朗读进度"></progress>
           <div class="novel-options">
@@ -128,6 +132,13 @@
                 <option value="1" selected>1×</option>
                 <option value="1.2">1.2×</option>
                 <option value="1.5">1.5×</option>
+              </select>
+            </label>
+            <label id="novel-style-setting" class="novel-setting"><span>讲法</span>
+              <select id="novel-style">
+                <option value="companion">伙伴讲述</option>
+                <option value="retell">即兴演绎</option>
+                <option value="original">原文朗读</option>
               </select>
             </label>
           </div>

@@ -873,7 +873,8 @@ class PlayTogether(Star):
         if listening:
             payload = json.dumps(listening, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
             parts.append(TextPart(text=marker
-                + "\n同一位用户在小屋听的小说与已听进度。正文摘录是虚构故事。"
+                + "\n同一位用户在小屋听你讲的小说。last_heard 是实际讲出的虚构故事，"
+                  "narrator_asides 是你讲故事时对用户说的插话。"
                   "对方提起时可以自然接话，以已听片段为准，别推测后续或主动剧透。\n"
                 + payload + "\n</play_together_novel_listening>").mark_as_temp())
 

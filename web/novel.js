@@ -25,16 +25,19 @@ export function novelReader($, request, stopMicrophone) {
   const status = $("novel-status");
   const chapters = $("novel-chapters");
   const speed = $("novel-speed");
+  const styleControl = $("novel-style");
   const speedKey = "play-together-narration-speed";
   speed.value = String(readLocal(speedKey) ?? 1);
   if (!speed.value) speed.value = "1";
   let book;
   let canWrite = false;
+  let personalNarration = true;
   let editing = false;
   let appending = false;
   let busy = false;
   let section = 0;
   let offset = 0;
+  let offsetTake = "";
   let paused = false;
   let audio;
   let playback;
@@ -42,7 +45,13 @@ export function novelReader($, request, stopMicrophone) {
   let view;
   let pendingChange;
   let pendingProgress;
+  let currentScript;
+  let showOriginal = false;
   const buffers = new Map();
+
+  function style() {
+    return personalNarration ? styleControl.value : "original";
+  }
 
   function render() {
     const player = Boolean(book && !editing);
@@ -69,11 +78,21 @@ export function novelReader($, request, stopMicrophone) {
     $("novel-directory").hidden = !hasDirectory;
     chapters.disabled = busy;
     const excerpt = $("novel-excerpt");
-    const text = book.sections[section] || book.sections.at(-1);
+    const script = currentScript?.index === Math.min(section, book.sections.length - 1) ? currentScript : null;
+    const original = book.sections[section] || book.sections.at(-1);
+    const compare = script && script.style !== "original";
+    const text = compare && !showOriginal ? script.story : original;
     if (excerpt.textContent !== text) {
       excerpt.textContent = text;
       excerpt.scrollTop = 0;
     }
+    $("novel-aside").hidden = !(compare && !showOriginal && script.aside);
+    $("novel-aside").textContent = script?.aside || "";
+    $("novel-original").hidden = !compare;
+    $("novel-original").textContent = showOriginal ? "回到讲述" : "看原文";
+    $("novel-original").setAttribute("aria-pressed", String(showOriginal));
+    $("novel-style-setting").hidden = !personalNarration;
+    styleControl.disabled = busy;
     $("novel-progress").max = book.sections.length;
     $("novel-progress").value = Math.min(section, book.sections.length);
     $("novel-progress-text").textContent = finished ? `已读完 · 共 ${book.sections.length} 段`
@@ -92,11 +111,16 @@ export function novelReader($, request, stopMicrophone) {
     buffers.clear();
     book = state.book;
     canWrite = state.can_write;
+    personalNarration = state.personal_narration !== false;
+    styleControl.value = readLocal(styleKey()) || "companion";
+    if (!styleControl.value) styleControl.value = "companion";
+    currentScript = null;
+    showOriginal = false;
     editing = !book;
     appending = false;
     section = book?.position || 0;
     if (book && pendingProgress?.book === book.id && book.position > pendingProgress.section) pendingProgress = null;
-    offset = book && section < book.sections.length ? restoredOffset() : 0;
+    restoreOffset();
     paused = offset > 0;
     chapters.replaceChildren(...(book?.chapters || []).map(chapter => {
       const option = document.createElement("option");
@@ -112,13 +136,22 @@ export function novelReader($, request, stopMicrophone) {
     render();
   }
 
-  function bookmarkKey() {
-    return `play-together-bookmark:${location.pathname}:${conversation}:${book.id}`;
+  function bookmarkKey(mode = style()) {
+    return `play-together-bookmark:${location.pathname}:${conversation}:${book.id}:${mode}`;
   }
 
-  function restoredOffset() {
-    const saved = readLocal(bookmarkKey());
-    return saved?.section === section && Number.isFinite(saved.offset) && saved.offset > 0 ? saved.offset : 0;
+  function styleKey() {
+    return `play-together-narration-style:${location.pathname}:${conversation}`;
+  }
+
+  function restoreOffset() {
+    let saved = book && section < book.sections.length ? readLocal(bookmarkKey()) : null;
+    if (!saved && book && section < book.sections.length && style() === "original") {
+      const legacy = readLocal(`play-together-bookmark:${location.pathname}:${conversation}:${book.id}`);
+      if (legacy) saved = { ...legacy, take: "legacy-original" };
+    }
+    offset = saved?.section === section && Number.isFinite(saved.offset) && saved.offset > 0 ? saved.offset : 0;
+    offsetTake = offset ? saved.take : "";
   }
 
   function audioOffset(session) {
@@ -126,8 +159,8 @@ export function novelReader($, request, stopMicrophone) {
   }
 
   function saveBookmark(session) {
-    if (book && session.node && section === book.position) {
-      saveLocal(bookmarkKey(), { section, offset: audioOffset(session) });
+    if (book && session.node && section === book.position && currentScript) {
+      saveLocal(bookmarkKey(session.style), { section, offset: audioOffset(session), take: currentScript.take });
     }
   }
 
@@ -137,6 +170,7 @@ export function novelReader($, request, stopMicrophone) {
     playback = null;
     if (session.node) {
       offset = audioOffset(session);
+      offsetTake = currentScript?.take;
       saveBookmark(session);
       session.node.stop();
     }
@@ -151,29 +185,33 @@ export function novelReader($, request, stopMicrophone) {
     if (playback) { pause(); return; }
     if (!book || busy) return;
     if (!globalThis.AudioContext) { status.textContent = "当前浏览器无法播放音频。"; return; }
-    if (section >= book.sections.length) { section = 0; offset = 0; }
+    if (section >= book.sections.length) { section = 0; offset = 0; offsetTake = ""; }
     const currentBook = book;
+    const requestedStyle = style();
     paused = false;
-    const session = { cancel: new AbortController(), node: null, started: 0, from: 0 };
+    const session = { cancel: new AbortController(), node: null, started: 0, from: 0, style: requestedStyle };
     playback = session;
     render();
     const load = async (index, retry = true) => {
-      if (buffers.has(index)) return buffers.get(index);
+      const cacheKey = `${requestedStyle}:${index}`;
+      if (buffers.has(cacheKey)) return buffers.get(cacheKey);
       const engine = audio;
-      let bytes;
+      const options = { signal: session.cancel.signal };
       try {
-        bytes = await request({ action: "audio", book: currentBook.id, section: index },
-                              { signal: session.cancel.signal, audio: true, timeoutMs: 25000 });
+        const target = { book: currentBook.id, section: index, style: requestedStyle };
+        const script = await request({ action: "prepare", ...target }, { ...options, timeoutMs: 16000 });
+        const bytes = await request({ action: "audio", ...target, style: script.style, take: script.take },
+                                    { ...options, audio: true, timeoutMs: 24000 });
+        const segment = { script: { ...script, index }, buffer: await engine.decodeAudioData(bytes) };
+        if (playback === session && currentBook === book && dialog.open) {
+          buffers.set(cacheKey, segment);
+          if (buffers.size > 3) buffers.delete(buffers.keys().next().value);
+        }
+        return segment;
       } catch (error) {
         if (retry && transient(error) && !session.cancel.signal.aborted) return load(index, false);
         throw error;
       }
-      const buffer = await engine.decodeAudioData(bytes);
-      if (currentBook === book && dialog.open) {
-        buffers.set(index, buffer);
-        if (buffers.size > 3) buffers.delete(buffers.keys().next().value);
-      }
-      return buffer;
     };
     try {
       audio ??= new AudioContext();
@@ -188,19 +226,24 @@ export function novelReader($, request, stopMicrophone) {
       session.timer = setInterval(() => saveBookmark(session), 2000);
       let next = load(section);
       while (playback === session && section < currentBook.sections.length) {
-        status.textContent = "正在准备朗读";
-        const buffer = await next || await load(section);
+        status.textContent = requestedStyle === "original" ? "正在准备朗读" : "伙伴在准备下一段";
+        const { buffer, script } = await next || await load(section);
         if (playback !== session) return;
+        currentScript = script;
+        showOriginal = false;
+        render();
         if (section + 1 < currentBook.sections.length) next = load(section + 1, false).catch(() => null);
         const node = audio.createBufferSource();
         node.buffer = buffer;
         node.playbackRate.value = Number(speed.value);
         node.connect(audio.destination);
         session.node = node;
-        const resumeAt = Math.min(offset, Math.max(0, buffer.duration - 0.05));
+        const sameTake = offsetTake === script.take || offsetTake === "legacy-original" && script.style === "original";
+        const resumeAt = sameTake ? Math.min(offset, Math.max(0, buffer.duration - 0.05)) : 0;
         session.started = audio.currentTime;
         session.from = resumeAt;
-        status.textContent = "正在朗读";
+        status.textContent = script.fallback ? "伙伴暂时没接上，正在朗读原文"
+          : script.style === "original" ? "正在朗读" : "伙伴正在讲";
         await new Promise(resolve => {
           node.onended = resolve;
           node.start(0, resumeAt);
@@ -208,8 +251,13 @@ export function novelReader($, request, stopMicrophone) {
         node.disconnect();
         session.node = null;
         if (playback !== session) return;
-        pendingProgress = { action: "progress", book: currentBook.id, section };
+        pendingProgress = { action: "progress", book: currentBook.id, section, style: script.style, take: script.take };
         offset = 0;
+        offsetTake = "";
+        saveLocal(bookmarkKey(session.style), null);
+        if (session.style === "original") {
+          saveLocal(`play-together-bookmark:${location.pathname}:${conversation}:${book.id}`, null);
+        }
         await saveProgress(currentBook);
         if (playback !== session) return;
         render();
@@ -238,7 +286,7 @@ export function novelReader($, request, stopMicrophone) {
     if (currentBook === book && section === progress.section) {
       section++;
       offset = 0;
-      saveLocal(bookmarkKey(), null);
+      offsetTake = "";
     }
   }
 
@@ -273,7 +321,10 @@ export function novelReader($, request, stopMicrophone) {
     section += delta;
     offset = 0;
     paused = false;
-    if (section === book.position) offset = restoredOffset();
+    offsetTake = "";
+    currentScript = null;
+    showOriginal = false;
+    if (section === book.position) restoreOffset();
     status.textContent = "";
     render();
   }
@@ -334,6 +385,17 @@ export function novelReader($, request, stopMicrophone) {
       playback.node.playbackRate.value = rate;
     }
   });
+  styleControl.addEventListener("change", () => {
+    pause();
+    saveLocal(styleKey(), styleControl.value);
+    currentScript = null;
+    showOriginal = false;
+    restoreOffset();
+    paused = offset > 0;
+    status.textContent = "";
+    render();
+  });
+  $("novel-original").addEventListener("click", () => { showOriginal = !showOriginal; render(); });
   $("novel-form").addEventListener("submit", event => {
     event.preventDefault();
     changeBook(appending ? "append" : source.value);

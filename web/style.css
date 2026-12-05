@@ -188,6 +188,17 @@ dialog::backdrop { background: #172c25a0; }
   border-radius: 12px;
   padding: clamp(12px, 4vw, 26px);
 }
+.novel-passage { display: grid; gap: 8px; }
+.novel-aside {
+  font-size: 15px;
+  line-height: 1.65;
+  color: #2d5140;
+  padding: 7px 12px;
+  border-inline-start: 3px solid #70957e;
+  background: #eef0e4;
+  overflow-wrap: anywhere;
+}
+.novel-original { justify-self: end; min-height: 28px; font-size: 12px; }
 .novel-controls { display: grid; gap: 8px; }
 .novel-controls > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .novel-controls .novel-options { justify-content: space-between; align-items: center; color: #625643; font-size: 13px; }
