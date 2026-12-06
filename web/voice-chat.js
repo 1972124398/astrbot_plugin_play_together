@@ -171,7 +171,7 @@ export function voiceChat(button, status, { capabilities, submit, fetchReply, no
       const settings = await capabilities(session.cancel.signal);
       if (active !== session) return;
       if (!settings.listen) {
-        notice(settings.listen_error || "没有可用的语音识别模型，可以在插件设置选择 ASR，或继续打字。");
+        notice(settings.listen_error || "语音识别暂不可用，可以继续打字。");
         stop();
         return;
       }

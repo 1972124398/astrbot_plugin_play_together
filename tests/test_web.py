@@ -9,7 +9,8 @@ import time
 import unittest
 import uuid
 from pathlib import Path
-from unittest.mock import AsyncMock, Mock
+from types import MethodType, SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
 from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -20,6 +21,8 @@ if AVAILABLE:
     from aiohttp.test_utils import TestServer
     from astrbot.api.provider import ProviderRequest
     import test_plugin as fixtures
+    from astrbot.api.star import Context
+    from astrbot.core.provider.manager import ProviderManager
     from astrbot.core.provider.provider import STTProvider, TTSProvider
     from astrbot_plugin_play_together.game_api import Game, GameCategory, Turn
     from astrbot_plugin_play_together.games import GAMES, register_game
@@ -93,18 +96,24 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.state())["room"]["id"], replay["room"]["id"])
         self.assertEqual((await self.state())["room"]["view"]["chances_left"], 6)
 
-    async def test_standalone_voice_and_model_selection_are_independent_of_the_game(self):
+    async def test_standalone_voice_uses_astrbot_models_for_the_inviting_session(self):
         room = await self.fixture.start("number", group="shared")
         event = self.fixture.event("/play_voice", user="another", group="shared")
         url = await self.plugin.room_link(event, standalone=True)
         self.assertEqual(urlsplit(url).query, "mode=voice")
-        self.plugin.config.update(web_game_voice_enabled=False, web_asr_provider_id="recognizer", web_tts_provider_id="speaker")
+        self.plugin.config.update(web_game_voice_enabled=False, web_asr_provider_id="legacy-asr",
+                                  web_tts_provider_id="legacy-tts", web_dashscope_asr_model="legacy-direct")
         self.assertFalse((await self.state())["can_voice"])
         context = self.fixture.context
-        context.get_using_stt_provider_async = AsyncMock(return_value=None)
-        context.get_using_tts_provider_async = AsyncMock(return_value=None)
-        models = {"recognizer": Mock(spec=STTProvider), "speaker": Mock(spec=TTSProvider)}
-        context.get_provider_by_id = Mock(side_effect=models.get)
+        profile = {"provider": [], "provider_settings": {},
+                   "provider_stt_settings": {"enable": True, "provider_id": "recognizer"},
+                   "provider_tts_settings": {"enable": True, "provider_id": "speaker"}}
+        config_manager = SimpleNamespace(confs={"default": profile}, get_conf=Mock(return_value=profile))
+        context.provider_manager = ProviderManager(config_manager, None, SimpleNamespace(default_persona=None))
+        context.provider_manager.inst_map.update(recognizer=Mock(spec=STTProvider), speaker=Mock(spec=TTSProvider))
+        context.get_using_stt_provider_async = MethodType(Context.get_using_stt_provider_async, context)
+        context.get_using_tts_provider_async = MethodType(Context.get_using_tts_provider_async, context)
+        self.enterContext(patch("astrbot.core.provider.manager.sp.get_async", new=AsyncMock(return_value=None)))
         async with aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as client:
             async with client.post(self.base + "/api/session?mode=voice", json={"token": urlsplit(url).fragment}) as response:
                 self.assertEqual(response.status, 200, await response.text())
@@ -116,9 +125,15 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(response.status, 200, await response.text())
                 available = await response.json()
                 self.assertTrue(available["listen"] and available["speak"])
-            self.assertEqual({call.args[0] for call in context.get_provider_by_id.call_args_list}, set(models))
-            context.get_using_stt_provider_async.assert_not_called()
-            context.get_using_tts_provider_async.assert_not_called()
+            self.assertEqual(config_manager.get_conf.call_count, 2)
+            config_manager.get_conf.assert_called_with(event.unified_msg_origin)
+            profile["provider_tts_settings"]["enable"] = False
+            async with client.get(self.base + VOICE_PATH + "?mode=voice") as response:
+                self.assertEqual(response.status, 200, await response.text())
+                available = await response.json()
+                self.assertTrue(available["listen"])
+                self.assertFalse(available["speak"])
+                self.assertIn("配置文件 → AI → 模型", available["speak_error"])
             async with client.get(self.base + VOICE_PATH) as response:
                 self.assertEqual(response.status, 503)
             self.plugin.config["web_game_voice_enabled"] = True
@@ -141,7 +156,11 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         event = self.fixture.event("/play_voice", group="novel-room")
         link = await self.plugin.room_link(event, standalone=True)
         await self.login(self.client, link)
-        self.plugin.web.voice.synthesize = AsyncMock(return_value=(b"voice", "audio/mpeg"))
+        reply_path = Path(self.fixture.folder.name) / "novel.mp3"
+        reply_path.write_bytes(b"voice")
+        provider = SimpleNamespace(get_audio=AsyncMock(return_value=str(reply_path)))
+        context = self.fixture.context
+        context.get_using_tts_provider_async = AsyncMock(return_value=provider)
         api = self.base + NOVEL_PATH
 
         async def post(body, status=200):
@@ -155,7 +174,8 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         await post({"action": "progress", "book": book["id"], "section": 1}, status=409)
         self.assertEqual(await post({"action": "audio", "book": book["id"], "section": 0,
                                      "text": "客户端提供的其他文本"}), b"voice")
-        self.plugin.web.voice.synthesize.assert_awaited_once_with(event.unified_msg_origin, "雨敲着屋檐。")
+        context.get_using_tts_provider_async.assert_awaited_once_with(umo=event.unified_msg_origin)
+        provider.get_audio.assert_awaited_once_with("雨敲着屋檐。")
         progress = {"action": "progress", "book": book["id"], "section": 0}
         self.assertEqual(await post(progress), {"position": 1})
         self.assertEqual(await post(progress), {"position": 1})

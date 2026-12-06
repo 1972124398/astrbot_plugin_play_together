@@ -2,25 +2,17 @@
 
 [首页](../README.md) · [网页部署](WEB.md) · [公网中继](RELAY.md)
 
-## 阿里云百炼语音
+## 语音模型
 
-以下设置位于 AstrBot 的「插件 → 陪它玩 → 配置」，同时用于游戏内语音和独立语音页。
+1. 在 AstrBot「模型提供商」里添加并启用语音转文字和文字转语音提供商。模型名、密钥和音色填在对应提供商中。
+2. 打开发出邀请的机器人使用的「配置文件 → AI → 模型」，开启语音识别和文本转语音，分别选择两个提供商 ID 后保存。游戏语音和独立语音页随原会话设置取用模型，小说朗读共用 TTS。只配置语音识别时，聊天回复会显示为文字。
+3. 百炼 ASR 可在安装「阿里云百炼 ASR」插件后选择 `aliyun_bailian_asr`，使用 `fun-asr-realtime` 或 `paraformer-realtime-v2`。百炼 TTS 可使用 AstrBot 的 DashScope TTS 提供商，填入可用的 CosyVoice 或千问 TTS 模型以及对应音色。[阿里云百炼 ASR 插件](https://github.com/1972124398/astrbot_plugin_bailian_asr)
 
-| 配置 | 填写方式 |
-| --- | --- |
-| 阿里云百炼 ASR 模型 ID | 填 `fun-asr-realtime` 或 `paraformer-realtime-v2`。留空跟随上面选择的 AstrBot ASR。小屋上传的是 16 kHz 单声道录音。 |
-| 阿里云百炼 TTS 模型 ID | 例如 `cosyvoice-v3-flash` 或 `qwen3-tts-flash`。已选 AstrBot 的 DashScope TTS 时可以留空，沿用该提供商的模型。 |
-| 阿里云百炼 TTS 音色 ID | 填阿里云对应模型的 `voice` 参数。可用系统音色，也可粘贴已创建且适配该模型的自定义音色 ID。留空时可沿用同一模型已有的 AstrBot 音色配置。 |
-| 阿里云百炼 API Key | 留空时先使用选中的 DashScope TTS 的密钥，再读取 AstrBot 进程的 `DASHSCOPE_API_KEY`。单独填写时，小屋的直连请求优先用这里的密钥。 |
-| 地域与业务空间 ID | 地域选北京或新加坡，与密钥、模型及音色一致。使用工作空间专属域名时填写其 Workspace ID。 |
-
-一组示例是 ASR `fun-asr-realtime`、TTS `cosyvoice-v3-flash`、音色 `longanyang`。另一组可将 TTS 改成 `qwen3-tts-flash`，音色填 `Cherry`。保存后重载插件，在小屋点「语音」试说一句。这里设置的音色覆盖只用于小屋网页语音。
-
-[Fun-ASR SDK](https://help.aliyun.com/zh/model-studio/fun-asr-realtime-websocket-sdk-python) · [CosyVoice 音色列表](https://help.aliyun.com/zh/model-studio/cosyvoice-voice-list) · [Qwen3-TTS-Flash](https://help.aliyun.com/zh/model-studio/qwen3-tts-flash)
+从旧版升级时，如果曾在「陪它玩」里单独选择语音模型或配置百炼直连，请先把对应的模型、密钥和音色配置到 AstrBot 的提供商，并在要使用的配置文件里选中其 ID。AstrBot 加载新版配置时会清理旧的插件语音模型字段。
 
 ## 小说朗读
 
-「开放小说朗读」控制普通聊天栏和独立语音页的「听小说」入口。朗读使用同会话的网页 TTS 设置，包括阿里云音色。原文可按章粘贴，每章最多 6000 字。
+「开放小说朗读」控制普通聊天栏和独立语音页的「听小说」入口。朗读使用原会话在 AstrBot 中选定的 TTS 和音色。原文可按章粘贴，每章最多 6000 字。
 
 要现写小说，可以在「小说写作专用 AstrBot 模型」里选一个已配置的模型。也可以填专用的 OpenAI 兼容 API Base URL、模型 ID，以及服务要求的 API Key。Base URL 可填 `https://api.example.com/v1` 或完整的 `/chat/completions` 地址。填写专用 API 地址时优先使用它。API 只接收用户填写的题材及续写所需要的剧情上下文，小说剧情与普通主聊天使用各自的模型设置。
 
@@ -49,8 +41,6 @@
 | model_voice | true | 规则结果由人格化模型接话，关闭则本地事实话术；故事和聊天仍使用模型 |
 | web_game_voice_enabled | true | 在游戏页提供可随时开关的麦克风按钮 |
 | web_voice_enabled | true | 开放独立语音对话页及 `/play_voice` 入口 |
-| web_asr_provider_id | 空 | 两个语音入口使用的 ASR 模型，留空跟随原会话的 STT |
-| web_tts_provider_id | 空 | 两个语音入口使用的 TTS 模型，留空跟随原会话的 TTS |
 | comment_gap_seconds | 30 | 额外棋局感想的最短间隔；选着法已有接话就不再请求，直接聊天不受限制 |
 | natural_play | true | 允许原聊天模型获取网页邀请，需要工具调用；不允许原聊天出招 |
 | play_preferences | 空 | 游戏语气、故事和互动偏好 |
