@@ -43,3 +43,42 @@ export function boardButton(label, enabled, onClick) {
   node.addEventListener("click", onClick);
   return node;
 }
+
+export function boardStage(root, columns, rows, players) {
+  const stage = el("div", "board-layout");
+  stage.style.setProperty("--board-ratio", columns / rows);
+  const table = el("div", "board-table");
+  const info = el("div", "board-info");
+  const turn = el("p", "board-turn");
+  turn.setAttribute("role", "status");
+  const sides = el("ul", "board-sides");
+  const last = el("p", "board-latest");
+  const stats = el("p", "board-stats");
+  const playerNodes = players.map(({ role, name, piece, color }) => {
+    const item = el("li", "board-player");
+    const pieceMark = el("span", "board-player-mark");
+    pieceMark.dataset.color = color;
+    pieceMark.setAttribute("aria-hidden", "true");
+    item.append(pieceMark, el("strong", "", name), el("span", "board-player-piece", piece));
+    sides.append(item);
+    return { role, item };
+  });
+  info.append(turn, sides, last, stats);
+  table.append(info);
+  const board = boardShell(table, columns, rows);
+  stage.append(table);
+  root.append(stage);
+
+  return {
+    ...board,
+    updateStatus({ phase, next, status, moveCount, lastMove, captured }) {
+      if (turn.textContent !== status) turn.textContent = status;
+      for (const { role, item } of playerNodes) {
+        item.classList.toggle("is-turn", phase === "playing" && role === next);
+      }
+      last.textContent = lastMove || "";
+      last.hidden = !lastMove;
+      stats.textContent = `${moveCount} 手${captured ? ` · 离盘 ${captured} 子` : ""}`;
+    },
+  };
+}

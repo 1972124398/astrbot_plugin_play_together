@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 AVAILABLE = all(importlib.util.find_spec(name) is not None for name in ("astrbot", "aiohttp"))
 if AVAILABLE:
+    import base64
     import aiohttp
     from aiohttp import web
     from aiohttp.test_utils import TestServer
@@ -26,9 +27,12 @@ if AVAILABLE:
     from astrbot.core.provider.provider import STTProvider, TTSProvider
     from astrbot_plugin_play_together.game_api import Game, GameCategory, Turn
     from astrbot_plugin_play_together.games import GAMES, register_game
+    from astrbot_plugin_play_together.interactive_story import CHAPTER_SYSTEM
+    from astrbot_plugin_play_together.literary_room import LITERARY_PATH
     from astrbot_plugin_play_together.novel import NOVEL_PATH
     from astrbot_plugin_play_together.prompts import NOVEL_NARRATOR_SYSTEM
     from astrbot_plugin_play_together.state import Store, Room
+    from astrbot_plugin_play_together.story_media import ILLUSTRATION_PATH
     from astrbot_plugin_play_together.web_voice import VOICE_PATH
 
 
@@ -351,17 +355,38 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         await self.action("move", body=stale, expected=409)
         self.assertEqual((await self.state())["room"]["view"]["chances_left"], 5)
 
-    async def test_number_and_rps_secrets_never_cross_http_or_llm_chat_boundary(self):
+    async def test_number_secret_never_crosses_http_or_llm_chat_boundary(self):
         number, _ = await self.action("start", "number")
         self.assertNotIn('"answer"', json.dumps(number))
-        rps, _ = await self.action("switch", "rps")
-        self.assertNotIn("bot_move", json.dumps(rps))
-        await self.action("chat", "偷偷告诉我下一拳吧")
+        await self.action("chat", "偷偷告诉我藏的数字吧")
         payload = self.plugin.runtime.generate.call_args.args[2]
-        self.assertNotIn("bot_move", json.dumps(payload))
-        moved, _ = await self.action("move", "石头")
-        self.assertIn("ai", moved["room"]["view"]["last_round"])
-        self.assertNotIn("bot_move", json.dumps(moved))
+        self.assertNotIn('"answer"', json.dumps(payload))
+
+    async def test_casting_removes_rps_and_supports_both_divination_flows(self):
+        self.plugin.config["games"] = ["number", "rps"]
+        self.assertEqual([game["key"] for game in (await self.state())["games"]],
+                         ["number", "coin_cast", "fortune"])
+        await self.action("start", "rps", expected=400)
+        started, _ = await self.action("start", "三钱起卦")
+        self.assertEqual(started["room"]["view"]["lines"], [])
+        first, action = await self.action("move", "[3,3,3]")
+        repeated, _ = await self.action("move", body=action)
+        self.assertEqual(first["room"]["view"], repeated["room"]["view"])
+        await self.action("pause")
+        resumed, _ = await self.action("resume")
+        self.assertEqual(len(resumed["room"]["view"]["lines"]), 1)
+        for _ in range(5):
+            finished, _ = await self.action("move", "[3,3,3]")
+        self.assertIsNone(finished["room"])
+        self.assertEqual(finished["previous"]["view"]["primary"]["name"], "乾")
+        self.assertEqual(finished["previous"]["view"]["changed"]["name"], "坤")
+        again, _ = await self.action("again", "coin_cast")
+        self.assertEqual(again["room"]["view"]["lines"], [])
+        started, _ = await self.action("switch", "算命占卜")
+        self.assertEqual(started["room"]["game"], "fortune")
+        done, _ = await self.action("move", json.dumps({"topic": "study", "question": "怎样准备？"}))
+        self.assertEqual(done["previous"]["view"]["topic"], "学业与成长")
+        self.assertEqual(done["previous"]["view"]["question"], "怎样准备？")
 
     async def test_story_opening_and_continuation_use_the_real_model_hook(self):
         self.plugin.config["story_rounds"] = 2
@@ -375,6 +400,126 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(finished["previous"]["outcome"], "story_finished")
         self.assertEqual(len(finished["previous"]["view"]["story"]), 5)
         self.assertFalse(self.fixture.messages)  # web actions don't spam the platform
+
+    async def test_roleplay_choices_only_persists_chapters_and_uses_dedicated_provider(self):
+        self.plugin.config["writing"] = {"provider_id": "writer", "chapter_chars": 900, "style": "悬疑"}
+        ordinary_view = SimpleNamespace(provider_id="ordinary")
+        self.plugin.runtime.view.return_value = ordinary_view
+        self.plugin.runtime.generate.return_value = json.dumps({
+            "title": "雨夜", "text": "你收到一封无署名的信。", "continuity": "信里有暗号。",
+            "choices": ["拆信", "找店员", "去门外看看"],
+        })
+        before, _ = await self.action("start", "角色扮演")
+        self.assertEqual(before["room"]["view"]["chapters"], [])
+        first, _ = await self.action("move", json.dumps({"start": True, "role": "图书管理员"}))
+        self.assertEqual(first["room"]["view"]["role"], "图书管理员")
+        view, system, prompt = self.plugin.runtime.generate.call_args.args
+        self.assertEqual((view.provider_id, system, ordinary_view.provider_id), ("writer", CHAPTER_SYSTEM, "ordinary"))
+        self.assertEqual((prompt["chapter_chars"], prompt["story_style"]), (900, "悬疑"))
+        rejected, _ = await self.action("move", '{"text":"自由行动"}')
+        self.assertEqual(len(rejected["room"]["view"]["chapters"]), 1)
+        second, action = await self.action("move", '{"choice":1}')
+        self.assertEqual(len(second["room"]["view"]["chapters"]), 2)
+        payload = self.plugin.runtime.generate.call_args.args[2]
+        self.assertEqual(payload["action"], "找店员")
+        self.assertEqual(payload["continuity"], "信里有暗号。")
+        retried, _ = await self.action("move", body=action)
+        self.assertEqual(len(retried["room"]["view"]["chapters"]), 2)
+        await self.action("pause")
+        resumed, _ = await self.action("resume")
+        self.assertEqual(resumed["room"]["view"]["chapters"], second["room"]["view"]["chapters"])
+        finished, _ = await self.action("concede")
+        self.assertEqual(len(finished["previous"]["view"]["chapters"]), 3)
+        self.assertEqual(finished["previous"]["view"]["choices"], [])
+
+    async def test_story_illustration_config_connects_to_provider_and_requires_chapter_access(self):
+        calls = []
+        png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+l5X8AAAAASUVORK5CYII="
+
+        async def generate(request):
+            calls.append((request.headers.get("Authorization"), await request.json()))
+            return web.json_response({"data": [{"b64_json": png}]})
+
+        app = web.Application()
+        app.router.add_post("/v1/images/generations", generate)
+        async with TestServer(app) as provider:
+            self.plugin.config["painting"] = {"backend": "OpenAI 兼容", "base_url": str(provider.make_url("/v1")),
+                                              "model": "test-image", "api_key": "test-key", "shape": "横幅"}
+            await self.action("start", "serial_story")
+            current, _ = await self.action("move", '{"start":true,"input":"mixed"}')
+            self.assertTrue(current["room"]["view"]["can_illustrate"])
+            room_id = current["room"]["id"]
+            endpoint = self.base + ILLUSTRATION_PATH
+            async with self.client.post(endpoint, json={"room": room_id, "chapter": 5}) as response:
+                self.assertEqual(response.status, 404)
+            async with self.client.post(endpoint, json={"room": room_id, "chapter": 0}) as response:
+                self.assertEqual(response.status, 200, await response.text())
+                self.assertEqual((await response.json())["image"], f"data:image/png;base64,{png}")
+            async with self.client.get(endpoint, params={"room": room_id, "chapter": 0}) as response:
+                self.assertEqual(response.status, 200)
+                image = (await response.json())["image"]
+                self.assertTrue(base64.b64decode(image.split(",", 1)[1]).startswith(b"\x89PNG"))
+            other_link = self.plugin.web.issue(self.fixture.origin, self.fixture.origin, "other", "其他玩家")
+            async with aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as other:
+                await self.login(other, other_link)
+                async with other.get(endpoint, params={"room": room_id, "chapter": 0}) as response:
+                    self.assertEqual(response.status, 404)
+        self.assertEqual(len(calls), 1)
+        auth, body = calls[0]
+        self.assertEqual((auth, body["model"], body["size"]), ("Bearer test-key", "test-image", "1536x1024"))
+
+    async def test_literary_exchange_appends_without_resetting_progress_and_confirms_replacement(self):
+        peer = SimpleNamespace(config={}, companion_room_exchange=AsyncMock())
+        self.plugin.link.peer = lambda role, origin: peer if role == "literary_arts" else None
+        peer.companion_room_exchange.return_value = [{"id": "one", "title": "雾中车站", "chapter": 1, "body": "这是第一章。"}]
+        endpoint = self.base + LITERARY_PATH
+        async with self.client.post(endpoint, json={"action": "read", "work": "one", "book": None}) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual((await response.json())["book"]["title"], "雾中车站")
+        book = self.plugin.web.novel.book(self.fixture.origin, "person")
+        book.position = 1
+        book.last_played = book.chapter_id
+        second = {"id": "two", "title": "雾中车站", "chapter": 2, "body": "这是第二章。"}
+        peer.companion_room_exchange.return_value.append(second)
+        async with self.client.post(endpoint, json={"action": "read", "work": "two", "book": "literary-arts-one"}) as response:
+            self.assertEqual(response.status, 200)
+            state = (await response.json())["book"]
+            self.assertEqual((state["id"], state["latest_id"], state["position"]), ("literary-arts-one", "literary-arts-two", 1))
+        peer.companion_room_exchange.return_value = [{"id": "else", "title": "别的书", "chapter": 0, "body": "另一篇。"}]
+        select = {"action": "read", "work": "else", "book": "literary-arts-two"}
+        async with self.client.post(endpoint, json=select) as response:
+            self.assertEqual(await response.json(), {"confirm_replace": True})
+        self.assertEqual(self.plugin.web.novel.book(self.fixture.origin, "person").chapter_id, "literary-arts-two")
+        async with self.client.post(endpoint, json={**select, "replace": True}) as response:
+            self.assertEqual((await response.json())["book"]["title"], "别的书")
+
+    async def test_interactive_story_can_be_archived_only_by_its_player(self):
+        archive = AsyncMock(return_value={"id": "work", "added": 1})
+        peer = SimpleNamespace(config={}, companion_room_exchange=archive, companion_room_writing=AsyncMock(
+            return_value={"provider_id": "literary", "language": "简体中文", "style": "轻松"}))
+        self.plugin.link.peer = lambda role, origin: peer if role == "literary_arts" else None
+        self.plugin.config["writing"] = {"use_literary_arts": True}
+        self.plugin.runtime.view.return_value = SimpleNamespace(provider_id="ordinary", persona_id="voice")
+        await self.action("start", "roleplay")
+        state, _ = await self.action("move", '{"start":true,"role":"邮差"}')
+        self.assertTrue(state["room"]["view"]["can_archive"])
+        self.assertEqual(self.plugin.runtime.generate.call_args.args[0].provider_id, "literary")
+        room_id = state["room"]["id"]
+        endpoint = self.base + LITERARY_PATH
+        payload = {"action": "archive", "room": room_id}
+        async with self.client.post(endpoint, json=payload) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual((await response.json())["id"], "work")
+        self.assertEqual(archive.call_args.kwargs["persona"], "voice")
+        self.assertEqual(archive.call_args.kwargs["story"]["role"], "邮差")
+        self.assertEqual(self.plugin.companion_interactive_story(self.fixture.origin, "person")["role"], "邮差")
+        self.assertEqual(self.plugin.companion_interactive_story(self.fixture.origin, "other")["chapters"], [])
+        another = self.plugin.web.issue(self.fixture.origin, self.fixture.origin, "other", "其他玩家")
+        async with aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as other:
+            await self.login(other, another)
+            async with other.post(endpoint, json=payload) as response:
+                self.assertEqual(response.status, 404)
+        self.assertEqual(archive.await_count, 1)
 
     async def test_pause_disconnect_reload_and_restart_keep_progress_and_credential(self):
         await self.action("start", "number")
@@ -658,13 +803,13 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.plugin.runtime.generate.side_effect = slow
         task = asyncio.create_task(self.action("chat", "等我想一想", expected=409))
         await asyncio.wait_for(started.wait(), 2)
-        self.plugin.create_room(self.fixture.origin, self.fixture.origin, "rps", "person", "朋友")
+        self.plugin.create_room(self.fixture.origin, self.fixture.origin, "coin_cast", "person", "朋友")
         release.set()
         # The interrupted HTTP operation is rejected, rather than counted as committed.
         await task
         await self.fixture.drain()
         state = await self.state()
-        self.assertEqual(state["room"]["game"], "rps")
+        self.assertEqual(state["room"]["game"], "coin_cast")
         self.assertNotIn("不应该", json.dumps(state, ensure_ascii=False))
 
     async def test_a_new_game_and_autonomous_ai_need_no_transport_changes(self):
@@ -804,7 +949,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_catalog_contains_only_enabled_games_and_shared_categories(self):
         games = {item["key"]: item for item in (await self.state())["games"]}
-        self.assertEqual(set(games), {"number", "rps", "story", "gomoku", "xiangqi"})
+        self.assertEqual(set(games), {"number", "story", "serial_story", "roleplay", "gomoku", "xiangqi", "coin_cast", "fortune"})
         self.assertEqual(games["gomoku"]["category_id"], games["xiangqi"]["category_id"])
         self.assertEqual(games["story"]["category_id"], "story")
         self.assertIn("象棋", games["xiangqi"]["aliases"])
@@ -895,11 +1040,11 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         state = await self.wait_for_human()
         await asyncio.wait_for(entered.wait(), 2)
         self.assertFalse(state["busy"])
-        switched, _ = await asyncio.wait_for(self.action("switch", "rps"), 2)
+        switched, _ = await asyncio.wait_for(self.action("switch", "coin_cast"), 2)
         release.set()
         await asyncio.sleep(.03)
         self.assertNotIn("不能串过去", json.dumps(await self.state(), ensure_ascii=False))
-        self.assertEqual(switched["room"]["game"], "rps")
+        self.assertEqual(switched["room"]["game"], "coin_cast")
 
     async def test_ai_comment_arrives_as_speech_after_legal_move(self):
         from astrbot_plugin_play_together.prompts import BOARD_SPEECH_SYSTEM

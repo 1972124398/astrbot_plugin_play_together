@@ -1,144 +1,125 @@
 import { button, el } from "./ui.js";
 
 export function gamePicker(get, onSelect, canChoose) {
-  const list = get("games");
-  const previous = get("game-prev");
-  const next = get("game-next");
-  const library = libraryPicker(get, onSelect, canChoose);
-  let signature;
-
-  function refreshArrows() {
-    const limit = list.scrollWidth - list.clientWidth;
-    const available = list.clientWidth + (next.hidden ? 0 : previous.offsetWidth + next.offsetWidth + 8);
-    const overflowing = list.scrollWidth > available + 2;
-    previous.hidden = next.hidden = !overflowing;
-    previous.disabled = list.scrollLeft < 2;
-    next.disabled = list.scrollLeft >= limit - 2;
-  }
-
-  function layout() {
-    refreshArrows();
-    const selected = list.querySelector(".active, .suggested");
-    if (!selected) return;
-    const visible = list.getBoundingClientRect();
-    const item = selected.getBoundingClientRect();
-    if (item.left < visible.left) list.scrollLeft += item.left - visible.left;
-    else if (item.right > visible.right) list.scrollLeft += item.right - visible.right;
-    refreshArrows();
-  }
-
-  for (const [arrow, direction] of [[previous, -1], [next, 1]]) {
-    arrow.addEventListener("click", () => list.scrollBy({ left: direction * list.clientWidth * .75 }));
-  }
-  list.addEventListener("scroll", refreshArrows);
-  new ResizeObserver(layout).observe(list);
-
-  return (games, active, suggested) => {
-    const keys = JSON.stringify([games, active, suggested]);
-    if (signature === keys) return;
-    signature = keys;
-    library.update(games, active);
-    list.replaceChildren();
-    const shortcuts = games.slice(0, 5);
-    const preferred = games.find(game => game.key === (active || suggested));
-    if (preferred && !shortcuts.includes(preferred)) shortcuts[shortcuts.length - 1] = preferred;
-    for (const game of shortcuts) {
-      const node = button("", `game-choice${game.key === active ? " active" : game.key === suggested ? " suggested" : ""}`,
-        () => onSelect(game.key));
-      node.setAttribute("aria-label", game.name);
-      if (game.key === active) node.setAttribute("aria-current", "true");
-      const symbol = el("span", "game-symbol", game.icon);
-      symbol.setAttribute("aria-hidden", "true");
-      node.append(symbol, el("span", "game-choice-name", game.short_name || game.name));
-      list.append(node);
-    }
-    layout();
-  };
-}
-
-function libraryPicker(get, onSelect, canChoose) {
   const dialog = get("library-dialog");
+  const content = get("library-content");
   const results = get("library-results");
+  const count = get("library-count");
   const category = get("library-category");
   const search = get("library-search");
   const empty = get("library-empty");
-  const previous = get("library-prev");
-  const next = get("library-next");
+  const launchers = [get("open-library"), get("welcome-library")];
   let games = [];
-  let active = "";
-  let first = 0;
-  let pageSize = 1;
+  let categories = [];
+  let room = null;
+  let catalogSignature;
 
   function updateCategories() {
     const current = category.value;
-    const categories = new Map(games.map(game => [game.category_id, game]));
-    const options = [...categories.values()].sort((a, b) => a.category_order - b.category_order || a.category.localeCompare(b.category, "zh-CN"));
-    category.replaceChildren(new Option("全部分类", ""), ...options.map(game => new Option(game.category, game.category_id)));
-    if (categories.has(current)) category.value = current;
+    const byId = new Map(games.map(game => [game.category_id, game]));
+    categories = [...byId.values()].sort((a, b) =>
+      a.category_order - b.category_order || a.category.localeCompare(b.category, "zh-CN"));
+    category.replaceChildren(new Option("全部分类", ""), ...categories.map(game => new Option(game.category, game.category_id)));
+    if (byId.has(current)) category.value = current;
+    category.hidden = categories.length < 2;
   }
 
   function card(game) {
-    const item = button("", `library-game${active === game.key ? " active" : ""}`, () => {
+    const active = room?.game === game.key;
+    const item = button("", "library-game", () => {
       if (!canChoose()) return;
       dialog.close();
-      get("open-library").focus({ preventScroll: true });
       onSelect(game.key);
     });
-    item.disabled = !canChoose();
-    item.setAttribute("aria-label", game.name);
-    if (active === game.key) item.setAttribute("aria-current", "true");
-    const symbol = el("span", "library-icon", game.icon);
+    item.dataset.key = game.key;
+    if (active) item.setAttribute("aria-current", "true");
+
+    const symbol = el("span", "library-icon", game.icon || "✦");
     symbol.setAttribute("aria-hidden", "true");
+    const title = el("strong", "library-game-title", game.name);
+    if (active) {
+      const label = { invite: "已邀请", paused: "继续对局" }[room.phase] || "当前对局";
+      title.append(el("span", "library-current", label));
+    }
     const copy = el("span", "library-game-copy");
-    copy.append(el("strong", "", game.name), el("small", "", game.category));
-    item.append(symbol, copy);
+    copy.append(title);
+    if (game.description) copy.append(el("span", "library-description", game.description));
+    if (game.duration) copy.append(el("small", "library-meta", game.duration));
+    item.append(symbol, copy, el("span", "chevron"));
     return item;
   }
 
-  function render() {
+  function syncAvailability() {
+    if (!dialog.open) return;
+    const enabled = canChoose();
+    for (const item of results.querySelectorAll(".library-game")) item.disabled = !enabled;
+  }
+
+  function render(resetScroll = false) {
     if (!dialog.open) return;
     const query = search.value.trim().toLocaleLowerCase();
     const filtered = games.filter(game => (!category.value || game.category_id === category.value) &&
-      (!query || [game.name, game.short_name, game.category, ...game.aliases].some(value => value.toLocaleLowerCase().includes(query))));
-    const style = getComputedStyle(results);
-    const columns = style.gridTemplateColumns.split(" ").length;
-    const gap = parseFloat(style.rowGap);
-    const rows = Math.floor((results.clientHeight + gap) / (parseFloat(style.gridAutoRows) + gap));
-    pageSize = Math.max(1, rows) * columns;
-    const pages = Math.ceil(filtered.length / pageSize);
-    const page = Math.min(Math.floor(first / pageSize), Math.max(0, pages - 1));
-    first = page * pageSize;
-    results.replaceChildren(...filtered.slice(first, first + pageSize).map(card));
-    empty.textContent = games.length ? "没有符合条件的游戏。" : "暂无开放的游戏。";
+      (!query || [game.name, game.short_name, game.category, ...game.aliases]
+        .some(value => value.toLocaleLowerCase().includes(query))));
+    const focused = results.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+    const scroll = resetScroll ? 0 : content.scrollTop;
+    const grouped = new Map();
+    for (const game of filtered) {
+      if (!grouped.has(game.category_id)) grouped.set(game.category_id, []);
+      grouped.get(game.category_id).push(game);
+    }
+    const sections = [];
+    for (const definition of categories) {
+      const entries = grouped.get(definition.category_id);
+      if (!entries) continue;
+      const section = el("div", "library-group");
+      if (!category.value && categories.length > 1) section.append(el("h3", "", definition.category));
+      const grid = el("div", "library-grid");
+      grid.append(...entries.map(card));
+      section.append(grid);
+      sections.push(section);
+    }
+    results.replaceChildren(...sections);
+    const summary = filtered.length ? `${query ? "找到 " : "共 "}${filtered.length} 款游戏` : "";
+    if (count.textContent !== summary) count.textContent = summary;
+    count.hidden = !summary;
+    empty.textContent = games.length ? "没有找到符合条件的游戏。" : "暂无开放的游戏。";
     empty.hidden = Boolean(filtered.length);
-    get("library-pages").style.visibility = pages > 1 ? "visible" : "hidden";
-    get("library-page").textContent = `${page + 1} / ${pages}`;
-    previous.disabled = page === 0;
-    next.disabled = page + 1 >= pages;
+    syncAvailability();
+    if (focused) {
+      const item = [...results.querySelectorAll(".library-game")].find(node => node.dataset.key === focused && !node.disabled);
+      (item || search).focus({ preventScroll: true });
+    }
+    content.scrollTop = scroll;
   }
 
-  get("open-library").addEventListener("click", () => {
-    dialog.showModal();
-    render();
-  });
-  for (const [control, event] of [[category, "change"], [search, "input"]]) {
-    control.addEventListener(event, () => { first = 0; render(); });
+  for (const launcher of launchers) {
+    launcher.addEventListener("click", () => { dialog.showModal(); render(); });
   }
+  category.addEventListener("change", () => render(true));
+  search.addEventListener("input", () => render(true));
   search.addEventListener("keydown", event => {
-    if (event.key === "Enter" && !event.isComposing) search.blur();
+    if (event.isComposing) return;
+    if (event.key === "Enter") search.blur();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      dialog.close();
+    }
   });
-  previous.addEventListener("click", () => { first -= pageSize; render(); });
-  next.addEventListener("click", () => { first += pageSize; render(); });
-  new ResizeObserver(render).observe(results);
 
   return {
-    update(nextGames, nextActive) {
-      if (JSON.stringify(games) !== JSON.stringify(nextGames)) {
+    update(nextGames, nextRoom) {
+      const signature = JSON.stringify(nextGames);
+      const catalogChanged = signature !== catalogSignature;
+      const selectionChanged = room?.game !== nextRoom?.game || room?.phase !== nextRoom?.phase;
+      if (catalogChanged) {
+        catalogSignature = signature;
         games = nextGames;
         updateCategories();
       }
-      active = nextActive;
-      render();
+      room = nextRoom;
+      if (catalogChanged || selectionChanged) render();
     },
+    syncAvailability,
   };
 }

@@ -12,8 +12,11 @@ from urllib.parse import urlsplit
 
 from .framework import ActionError, catalog, public_room
 from .games import game_key, choose_game
+from .interactive_story import INTERACTIVE_STORIES
+from .literary_room import LITERARY_PATH, WebLiteraryRoom
 from .novel import NOVEL_PATH, WebNovel
 from .state import WebAccess
+from .story_media import ILLUSTRATION_PATH, WebStoryMedia
 from .web_voice import VOICE_PATH, WebVoice, standalone_mode
 
 
@@ -40,6 +43,8 @@ class WebService:
         self.relay = None
         self.voice = WebVoice(self)
         self.novel = WebNovel(self)
+        self.story_media = WebStoryMedia(self)
+        self.literary = WebLiteraryRoom(self)
 
     @property
     def available(self):
@@ -143,6 +148,10 @@ class WebService:
         router.add_post(VOICE_PATH, self.voice.reply)
         router.add_get(NOVEL_PATH, self.novel.state, allow_head=False)
         router.add_post(NOVEL_PATH, self.novel.action)
+        router.add_get(ILLUSTRATION_PATH, self.story_media.state, allow_head=False)
+        router.add_post(ILLUSTRATION_PATH, self.story_media.action)
+        router.add_get(LITERARY_PATH, self.literary.state, allow_head=False)
+        router.add_post(LITERARY_PATH, self.literary.action)
         router.add_get("/assets/{asset:.*}", self.asset)
 
     async def stop(self):
@@ -150,6 +159,7 @@ class WebService:
             await self.relay.stop()
             self.relay = None
         await self.novel.stop()
+        await self.story_media.stop()
         tasks = list(self.pending.values())
         for task in tasks:
             task.cancel()
@@ -237,17 +247,25 @@ class WebService:
         busy = bool(plugin.queues.get(access.scope) or (access.scope in plugin.workers and not plugin.workers[access.scope].done()))
         can_dialogue = bool(access.player_id) and self.voice.enabled(True)
         can_chat = can_dialogue if standalone else bool(access.player_id) and (not room or owns or invited)
+        can_archive = bool(not standalone and self.literary.peer(access, "room_archive"))
+        def with_media(snapshot):
+            if snapshot and snapshot["game"] in INTERACTIVE_STORIES:
+                return {**snapshot, "view": {**snapshot["view"], "can_illustrate": self.story_media.available(access),
+                                              "can_archive": can_archive}}
+            return snapshot
+
         return {"stamp": time.time(), "games": catalog(games), "player": access.player_name or "你",
                 "conversation_id": hashlib.sha256(f"{access.scope}\0{access.player_id}".encode()).hexdigest()[:16],
                 "suggested_game": access.game if access.game in games else "",
-                "room": public_room(room) if owns or invited else None,
-                "previous": previous, "occupied": bool(room and not owns and not invited),
+                "room": with_media(public_room(room)) if owns or invited else None,
+                "previous": with_media(previous), "occupied": bool(room and not owns and not invited),
                 "busy": busy if not room or owns or invited else False,
                 "speaking": bool(plugin.speeches.get(access.scope) and not plugin.speeches[access.scope].done()) if owns else False,
                 "can_start": bool(access.player_id or invited) and not (room and not owns and not invited),
                 "can_chat": can_chat, "can_voice": can_chat and self.voice.enabled(standalone),
                 "can_dialogue": can_dialogue,
                 "can_novel": bool(access.player_id) and self.novel.enabled,
+                "can_browse_works": bool(self.novel.enabled and self.literary.peer(access, "room_transfer")),
                 "messages": plugin.dialogue(access.origin, access.player_id) if can_chat else [],
                 "expires": access.expires}
 

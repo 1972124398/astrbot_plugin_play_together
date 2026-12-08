@@ -11,6 +11,9 @@ source = Path(sys.argv[2]).resolve()
 destination = root / "data/plugins/astrbot_plugin_play_together"
 destination.parent.mkdir(parents=True)
 shutil.copytree(source, destination, ignore=shutil.ignore_patterns(".git", "__pycache__", "data", ".venv"))
+config_file = root / "data/config/astrbot_plugin_play_together_config.json"
+config_file.parent.mkdir(parents=True, exist_ok=True)
+config_file.write_text(json.dumps({"games": ["number", "rps", "story"], "rps_best_of": 3}), encoding="utf-8")
 os.environ["ASTRBOT_ROOT"] = str(root)
 sys.path.insert(0, str(root))
 
@@ -53,6 +56,9 @@ async def main():
     instance = metadata.star_cls
     assert instance is not None and metadata.activated
     assert metadata.config["targets"] == [] and metadata.config.schema["targets"]["_special"] == "umo"
+    assert metadata.config["games"] == ["number", "story", "serial_story", "roleplay", "coin_cast", "fortune"]
+    assert "rps_best_of" not in metadata.config
+    assert "rps" not in json.loads(config_file.read_text(encoding="utf-8-sig"))["games"]
     tool = core.star_context.get_llm_tool_manager().get_func("play_together_turn")
     assert tool is not None and "action" in tool.parameters["properties"]
     handlers = star_handlers_registry.get_handlers_by_module_name(metadata.module_path)
@@ -82,12 +88,15 @@ async def main():
             assert response.status == 200
             assert (await response.json())["room"]["id"] == room.uid
     previous = instance
+    instance.config["games"] = ["number", "story"]
+    instance.config.save_config()
     success, error = await core.plugin_manager.reload(metadata.name)
     assert success, error
     assert previous.scheduler.done() and previous.saver.done()
     assert previous.web.runner is None
     current = next(star for star in core.star_context.get_all_stars() if star.name == metadata.name).star_cls
     assert current.web.available
+    assert current.games() == ["number", "story"]
     port = current.web.site._server.sockets[0].getsockname()[1]
     async with aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as client:
         async with client.post(f"http://127.0.0.1:{port}/api/session", json={"token": link.split("#")[1]}) as response:

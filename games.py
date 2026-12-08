@@ -4,7 +4,9 @@ import random
 import re
 
 from .board_games import GomokuGame
+from .divination import FortuneGame, ThreeCoinGame
 from .game_api import BOARD_GAMES, CASUAL_GAMES, STORY_GAMES, Game, GameCategory, Turn
+from .interactive_story import RoleplayGame, SerialStoryGame
 from .prompts import STORY_OPEN_SYSTEM, STORY_SYSTEM
 from .xiangqi import XiangqiGame
 
@@ -71,70 +73,6 @@ class NumberGame(Game):
         data["hinted"] = True
         parity = "偶数" if data["answer"] % 2 == 0 else "奇数"
         return Turn(f"给你一点小线索：它是{parity}。这条提示不占次数。")
-
-
-MOVES = ("石头", "剪刀", "布")
-
-
-class RpsGame(Game):
-    short_name = "猜拳"
-    quick_messages = (("心理战开始", "你觉得我下一拳会怎么想？先别揭晓你的出拳。"),
-                      ("不服，再来", "这手我不服，我们认真再较量一下。"))
-    name = "石头剪刀布"
-    aliases = {"rps", "猜拳", "石头剪刀布", "剪刀石头布"}
-    description = "我已经藏好这一拳了。三、二、一！"
-    icon = "✌"
-    web_script = "games/rps.js"
-
-    def public(self, data, viewer="human"):
-        return {"user_wins": data["user_wins"], "your_wins": data["bot_wins"],
-                "best_of": data["best_of"], "last_round": data.get("last_round")}
-
-    def controls(self, data):
-        return {"type": "choices", "concede_label": "这局算你赢", "choices": [{"value": move, "label": move, "icon": icon}
-                for move, icon in zip(MOVES, ("✊", "✌️", "✋"))]}
-
-    def concede(self, data):
-        return Turn(f"这局你先认输啦，当前比分是你 {data['user_wins']} : 我 {data['bot_wins']}。", "smug", True, "bot_won")
-
-    def start(self, config, rng):
-        best = int(config.get("rps_best_of", 3))
-        return {"bot_move": rng.choice(MOVES), "user_wins": 0, "bot_wins": 0, "best_of": best}
-
-    def opening(self, data):
-        return Turn(f"{data['best_of']} 局先赢 {data['best_of'] // 2 + 1} 局。我已经出好藏着了，点“石头”“剪刀”或“布”出拳吧，平局重来。")
-
-    def move(self, text):
-        text = re.sub(r"[\s!！。?？\ufe0f]", "", text).removeprefix("我出").removeprefix("出")
-        return {"✊": "石头", "拳头": "石头", "✌": "剪刀", "✋": "布", "手掌": "布"}.get(text, text) if text else ""
-
-    def accepts(self, text):
-        return self.move(text) in MOVES
-
-    def advance(self, data, text, rng):
-        user, bot = self.move(text), data["bot_move"]
-        if user not in MOVES:
-            return Turn("点“石头”“剪刀”或“布”就能出拳。")
-        if user == bot:
-            result, feeling = "这轮平局，重来", "playful"
-        elif (MOVES.index(user) - MOVES.index(bot)) % 3 == 2:
-            data["user_wins"] += 1
-            result, feeling = "这轮你赢", "sulky"
-        else:
-            data["bot_wins"] += 1
-            result, feeling = "这轮我赢", "smug"
-        facts = f"你出{user}，我出{bot}。{result}！你 {data['user_wins']} : 我 {data['bot_wins']}。"
-        data["last_round"] = {"human": user, "ai": bot, "result": result}
-        needed = data["best_of"] // 2 + 1
-        if max(data["user_wins"], data["bot_wins"]) >= needed:
-            outcome = "user_won" if data["user_wins"] >= needed else "bot_won"
-            facts += "这局结束，想再玩可以点“再来一局”。"
-            return Turn(facts, feeling, True, outcome)
-        data["bot_move"] = rng.choice(MOVES)
-        return Turn(facts + "下一轮也藏好了，继续出拳？", feeling)
-
-    def hint(self, data):
-        return Turn("这回谁也不偷看。点“石头”“剪刀”或“布”吧。")
 
 
 STARTERS = (
@@ -259,7 +197,10 @@ def choose_game(enabled, previous="", rng=random):
 
 
 register_game("number", NumberGame())
-register_game("rps", RpsGame())
 register_game("story", StoryGame())
+register_game("serial_story", SerialStoryGame())
+register_game("roleplay", RoleplayGame())
 register_game("gomoku", GomokuGame())
 register_game("xiangqi", XiangqiGame())
+register_game("coin_cast", ThreeCoinGame())
+register_game("fortune", FortuneGame())

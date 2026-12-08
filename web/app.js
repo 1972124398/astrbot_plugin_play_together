@@ -1,6 +1,8 @@
-import { el, button } from "./ui.js";
+import { button } from "./ui.js";
 import { gamePicker } from "./game-picker.js";
+import { gameRoom } from "./game-room.js";
 import { createReader } from "./text-reader.js";
+import { createChatFeed } from "./chat-feed.js";
 import { voiceChat } from "./voice-chat.js";
 import { novelReader } from "./novel.js";
 
@@ -10,11 +12,8 @@ let current = null;
 let sending = false;
 let connected = false;
 let appliedStamp = 0;
-let renderedRoom = "";
 let renderedMessages = "";
-let renderedControls = "";
 let lastBusy = false;
-let renderToken = 0;
 let pending = null;
 let refreshInFlight = false;
 let conversationId = "";
@@ -24,14 +23,13 @@ let chatSending = false;
 let chatPending = null;
 let previewMessage = null;
 let gameEvents = [];
-let activeRenderer = null;
 let switchRequest = null;
 let quickGame = "";
 let invitationToken = "";
-const modules = new Map();
 const pendingKey = `play-together-pending:${location.pathname}`;
-const renderGames = gamePicker($, selectGame, canChooseGame);
-const chatReader = createReader($("messages"), "还没有聊天消息。", clearUnread);
+const library = gamePicker($, selectGame, canChooseGame);
+const gameTable = gameRoom($, { send, request, getDraft, saveDraft, afterRender: setDisabled });
+const chatFeed = createChatFeed($("messages"), $("chat-messages"), $("chat-empty"), $("chat-latest"), clearUnread);
 const feedbackReader = createReader($("feedback-reader"), "还没有对局消息。");
 const voicePath = "games/chat/voice";
 const voice = voiceChat($("voice-toggle"), voiceStatus, {
@@ -40,7 +38,8 @@ const voice = voiceChat($("voice-toggle"), voiceStatus, {
   fetchReply: (id, signal) => request(voicePath, { id }, { signal, audio: true }),
   notice,
 });
-const novel = novelReader($, (body, options) => request("games/chat/novel", body, options), () => voice.stop());
+const novel = novelReader($, (body, options) => request("games/chat/novel", body, options),
+  body => request("games/literary/workshop", body), () => voice.stop());
 if (standalone) {
   document.body.classList.add("voice-page");
   document.title = "陪它玩 · 语音对话";
@@ -129,18 +128,17 @@ function clearUnread() {
 }
 
 function setDisabled() {
-  const unavailable = Boolean(current?.occupied) || !current?.can_start;
-  document.querySelectorAll("#game-input button, #game-input input, #game-input textarea, #game-view button, #game-view input, #room-actions button, #games button, #library-results button").forEach((node) => {
-    if (node.closest(".reader-controls")) return;
-    node.disabled = unavailable || sending || (current?.busy && node.dataset.interrupt !== "true") || node.dataset.gameDisabled === "true";
-  });
+  gameTable.syncAvailability(current, sending);
+  library.syncAvailability();
   $("chat-text").disabled = !current?.can_chat;
   $("chat-form").querySelector("button").disabled = chatSending || !current?.can_chat;
   document.querySelectorAll(".quick-message").forEach(node => { node.disabled = chatSending || !current?.can_chat; });
-  $("thinking").hidden = !sending && !current?.busy;
   $("chat-thinking").hidden = !chatSending;
   voice.update(current?.can_voice, chatSending || Boolean(chatPending));
-  novel.update(current?.can_novel, current?.conversation_id);
+  novel.update(current?.can_novel, current?.conversation_id, current?.can_browse_works);
+  const chatTools = $("chat-tools");
+  chatTools.hidden = $("novel-entry").hidden && $("voice-entry").hidden;
+  if (chatTools.hidden) chatTools.open = false;
 }
 
 function canChooseGame() {
@@ -150,8 +148,12 @@ function canChooseGame() {
 async function selectGame(key) {
   if (!canChooseGame()) return;
   const room = current.room;
-  if (!room || room.phase === "invite") return send("start", key);
+  if (!room || room.phase === "invite") {
+    revealGame();
+    return send("start", key);
+  }
   if (key === room.game) {
+    revealGame();
     if (room.phase === "paused") return send("resume");
     return;
   }
@@ -162,133 +164,6 @@ async function selectGame(key) {
     $("switch-dialog").returnValue = "cancel";
     $("switch-dialog").showModal();
   }
-}
-
-function renderGameText(root, room) {
-  const reader = createReader(root, "");
-  function update(next) {
-    reader.update([{ id: String(next.revision), text: next.view?.text || next.last_reply || next.name || "这局已保存。" }]);
-  }
-  update(room);
-  activeRenderer = { roomId: room.id, script: room.script, update, destroy: reader.destroy };
-}
-
-async function renderGame(room) {
-  const token = ++renderToken;
-  const root = $("game-view");
-  if (activeRenderer && activeRenderer.roomId === room?.id && activeRenderer.script === room?.script && room?.phase !== "invite") {
-    activeRenderer.update(room);
-    return;
-  }
-  activeRenderer?.destroy?.();
-  activeRenderer = null;
-  root.replaceChildren();
-  if (!room || room.phase === "invite") {
-    const hero = el("div", "empty-hero");
-    const suggested = current.games.find((game) => game.key === current.suggested_game);
-    hero.append(el("div", "empty-orbit", suggested?.icon || "✦"),
-      el("h2", "", current.occupied ? "这一桌正在游戏" : room ? "收到游戏邀请" : suggested ? `一起玩${suggested.name}？` : current.games.length ? "今天玩什么？" : "暂无可用游戏"),
-      el("p", "", current.occupied ? "等当前对局结束后即可入座。" : room ? "准备好了就开始。" : suggested?.description || (current.games.length ? "从上方选择一种玩法。" : "可以先和伙伴聊聊。")));
-    if (!room && !current.occupied && suggested) hero.append(button("开始游戏", "primary", () => send("start", suggested.key)));
-    root.append(hero);
-    return;
-  }
-  try {
-    if (room.script && /^[a-zA-Z0-9_/-]+\.js$/.test(room.script) && !room.script.includes("..")) {
-      let module = modules.get(room.script);
-      if (!module) {
-        module = await import(new URL(`./${room.script}`, import.meta.url).href);
-        modules.set(room.script, module);
-      }
-      if (token === renderToken) {
-        const renderer = module.render(root, room, { move: (value) => send("move", typeof value === "string" ? value : JSON.stringify(value)), action: send });
-        if (renderer?.update) activeRenderer = { ...renderer, roomId: room.id, script: room.script };
-        setDisabled();
-      }
-    } else {
-      renderGameText(root.appendChild(el("div", "game-text")), room);
-    }
-  } catch {
-    if (token === renderToken) renderGameText(root.appendChild(el("div", "game-text")), room);
-  }
-}
-
-function renderControls(room, finished) {
-  const signature = JSON.stringify([room?.id, room?.phase, room?.controls, finished, current.occupied]);
-  if (signature === renderedControls) return;
-  renderedControls = signature;
-  $("game-input").replaceChildren();
-  $("room-actions").replaceChildren();
-  $("room-actions").hidden = true;
-  $("game-controls").hidden = !room;
-  $("result").hidden = !finished;
-  if (finished) {
-    const titles = { user_won: "这局你赢啦，真有你的。", bot_won: "这回让我小小得意一下。", draw: "这一局握手言和，再来一盘？", story_finished: "一个只属于我们的故事，收好啦。", stopped: "这局先放好，下次再一起玩。" };
-    $("result").textContent = titles[room.outcome] || "这局已经收好，要再玩一次吗？";
-    $("game-input").append(button("再来一局", "primary", () => send("again", room.game)));
-    return;
-  }
-  if (!room) return;
-  if (room.phase === "invite") {
-    $("game-input").append(button("开始游戏", "primary", () => send("start", room.game)));
-    return;
-  }
-  if (room.phase === "paused") {
-    $("game-input").append(button("继续游戏", "primary", () => send("resume")));
-  } else if (room.phase === "playing") {
-    const controls = room.controls || { type: "text" };
-    if (controls.type === "choices") {
-      const row = el("div", "choice-row");
-      for (const choice of controls.choices || []) {
-        const value = typeof choice === "string" ? choice : choice.value;
-        const label = typeof choice === "string" ? choice : choice.label;
-        const node = button("", "move-choice", () => send("move", value));
-        node.append(el("span", "", typeof choice === "object" ? choice.icon || "✦" : "✦"), document.createTextNode(label));
-        row.append(node);
-      }
-      $("game-input").append(row);
-    } else if (controls.type !== "custom") {
-      const form = el("form", "game-form");
-      const input = el(controls.type === "number" ? "input" : "textarea");
-      input.setAttribute("aria-label", controls.placeholder || "这一步的操作");
-      input.placeholder = controls.placeholder || "这一步想怎么出招？";
-      input.required = true;
-      input.maxLength = 4000;
-      const kind = `game:${room.id}`;
-      input.value = getDraft(kind);
-      input.addEventListener("input", () => saveDraft(kind, input.value));
-      if (controls.type === "number") {
-        input.type = "number"; input.inputMode = "numeric"; input.step = "1";
-        if (controls.min !== undefined) input.min = controls.min;
-        if (controls.max !== undefined) input.max = controls.max;
-      } else input.rows = 1;
-      const submit = el("button", "primary", controls.submit || "出招");
-      submit.type = "submit";
-      form.append(input, submit);
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const text = input.value.trim();
-        if (text && await send("move", text) && input.value.trim() === text) { input.value = ""; saveDraft(kind, ""); }
-      });
-      $("game-input").append(form);
-    }
-  }
-  const actions = el("details", "room-actions");
-  actions.append(el("summary", "", "更多"));
-  const menu = el("div", "actions-menu");
-  function addAction(label, action, className, interrupts = false) {
-    const control = button(label, className, () => { actions.open = false; send(action); });
-    if (interrupts) control.dataset.interrupt = "true";
-    menu.append(control);
-  }
-  addAction("提示", "hint", "");
-  if (room.phase === "playing") addAction("暂停", "pause", "", true);
-  addAction(room.controls?.concede_label || "结束这局", "concede", "");
-  addAction("收起这局", "stop", "danger", true);
-  actions.append(menu);
-  $("room-actions").append(actions);
-  $("room-actions").hidden = false;
-  $("game-controls").hidden = !$("game-input").childElementCount;
 }
 
 function readerEntry(message) {
@@ -312,7 +187,7 @@ function renderMessages(messages = []) {
   $("preview-text").textContent = previewMessage?.text || "";
   $("unread").textContent = String(unreadCount);
   $("unread").hidden = !unreadCount;
-  chatReader.update(chat.map(readerEntry));
+  chatFeed.update(chat.map(message => ({ ...readerEntry(message), own: message.role === "human" })));
 }
 
 function apply(value) {
@@ -323,15 +198,17 @@ function apply(value) {
     voice.stop();
     conversationId = value.conversation_id || "";
     knownMessageIds = null; unreadCount = 0; renderedMessages = "";
+    chatFeed.reset();
     $("chat-text").value = getDraft("chat");
     $("unread").hidden = true;
   }
   connected = true;
-  status(!standalone && value.busy ? "正在想下一句话" : "伙伴在这里");
+  status("伙伴在这里");
   const modeAvailable = !standalone || value.can_dialogue;
   $("entry").hidden = modeAvailable;
   $("space").hidden = !modeAvailable;
   $("chat-toggle").hidden = standalone;
+  $("open-library").hidden = standalone;
   $("voice-entry").hidden = standalone || !value.can_dialogue;
   if (standalone) {
     $("chat-pane").hidden = !modeAvailable;
@@ -344,26 +221,17 @@ function apply(value) {
 }
 
 function renderPlay(value) {
-  renderGames(value.games, value.room?.game, value.room ? "" : value.suggested_game);
+  library.update(value.games, value.room);
   const room = value.room || value.previous;
-  const game = value.games.find(item => item.key === (room?.game || value.suggested_game));
+  const definition = value.games.find(item => item.key === (room?.game || value.suggested_game));
   const finished = !value.room && Boolean(value.previous) && !value.occupied;
   gameEvents = (value.occupied ? [] : room?.messages || []).filter(item => item.kind === "game" || item.role === "system");
   const event = [...gameEvents].reverse().find(item => item.role !== "human");
   $("game-moment").hidden = !event;
   $("moment-text").textContent = event?.text || "";
   if ($("feedback-dialog").open) feedbackReader.update(gameEvents.map(readerEntry));
-  renderQuickMessages(game);
-  const signature = JSON.stringify([room?.id, room?.revision, room?.phase, room?.last_reply, finished, value.occupied, value.suggested_game]);
-  if (signature !== renderedRoom) {
-    renderedRoom = signature;
-    $("room-name").textContent = room && !value.occupied ? room.name || game?.name || "上一局" : "游戏小屋";
-    const phase = finished ? "已结束" : ({ invite: "邀请", playing: "进行中", paused: "已暂停" }[room?.phase] || "");
-    $("phase").textContent = phase;
-    $("phase").hidden = value.occupied || !phase;
-    renderGame(value.occupied ? null : room);
-    renderControls(value.occupied ? null : room, finished);
-  }
+  renderQuickMessages(definition);
+  gameTable.update(room, definition, { finished, occupied: value.occupied, hasGames: Boolean(value.games.length) });
 }
 
 async function refresh() {
@@ -382,7 +250,9 @@ async function refresh() {
       $("space").hidden = true; $("entry").hidden = false;
       selectPane(false);
       $("chat-toggle").hidden = true;
+      $("open-library").hidden = true;
       if ($("library-dialog").open) $("library-dialog").close();
+      if ($("switch-dialog").open) $("switch-dialog").close("cancel");
       $("entry-text").textContent = error.message;
       status("从聊天邀请回来吧");
     } else notice(error.message, Boolean(pending || chatPending));
@@ -408,6 +278,7 @@ async function sendChat(value = "") {
   voice.stop();
   storage("set", chatPending, "chat");
   chatSending = true; setDisabled(); notice(""); renderMessages(current.messages || []);
+  chatFeed.show();
   let ok = false;
   try {
     const response = await request("action", chatPending);
@@ -460,17 +331,23 @@ async function submitPending() {
     if (error.status === 409) {
       try { apply(await request("state")); } catch { /* retry on the next poll */ }
     }
-  } finally { sending = false; renderMessages(current?.messages || []); setDisabled(); if (connected) status(current?.busy ? "正在想下一句话" : "伙伴在这里"); }
+  } finally { sending = false; renderMessages(current?.messages || []); setDisabled(); if (connected) status("伙伴在这里"); }
   return success;
 }
 
 function selectPane(expanded, messageId) {
   if (standalone) return;
   $("chat-pane").hidden = !expanded;
+  if (!expanded) $("chat-tools").open = false;
   $("chat-toggle").setAttribute("aria-expanded", String(expanded));
   $("chat-label").textContent = expanded ? "回到游戏" : "聊天";
   document.body.classList.toggle("chat-open", expanded);
-  if (expanded && messageId) chatReader.show(messageId);
+  if (expanded && messageId) chatFeed.show(messageId);
+  else if (expanded) chatFeed.reveal();
+}
+
+function revealGame() {
+  if (chatVisible() && !$("play-pane").getClientRects().length) selectPane(false);
 }
 
 $("chat-form").addEventListener("submit", async (event) => {
@@ -487,7 +364,10 @@ $("chat-text").addEventListener("keydown", (event) => {
 });
 $("chat-text").addEventListener("input", () => saveDraft("chat", $("chat-text").value));
 $("chat-toggle").addEventListener("click", () => selectPane(!chatVisible()));
-$("chat-preview").addEventListener("click", () => selectPane(true, previewMessage?.id));
+$("chat-preview").addEventListener("click", () => {
+  selectPane(true, previewMessage?.id);
+  $("chat-title").focus();
+});
 $("game-moment").addEventListener("click", () => {
   $("feedback-dialog").showModal();
   feedbackReader.update(gameEvents.map(readerEntry));
@@ -496,15 +376,27 @@ $("game-moment").addEventListener("click", () => {
 $("switch-dialog").addEventListener("close", () => {
   const request = switchRequest;
   switchRequest = null;
-  if (request && $("switch-dialog").returnValue === "switch" && current?.room?.id === request.roomId) send("switch", request.key);
+  if (request && $("switch-dialog").returnValue === "switch" && current?.room?.id === request.roomId) {
+    revealGame();
+    send("switch", request.key);
+  }
 });
 document.addEventListener("click", event => {
-  const actions = $("room-actions").querySelector("details[open]");
-  if (actions && !actions.contains(event.target)) actions.open = false;
+  if (event.target.closest("dialog")) return;
+  for (const menu of document.querySelectorAll(".disclosure[open]")) {
+    if (!menu.contains(event.target)) menu.open = false;
+  }
+});
+$("novel-dialog").addEventListener("close", () => {
+  const tools = $("chat-tools");
+  if (tools.open) {
+    tools.open = false;
+    tools.querySelector("summary").focus();
+  }
 });
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
-  const actions = $("room-actions").querySelector("details[open]");
+  const actions = document.querySelector(".disclosure[open]");
   if (actions) {
     actions.open = false;
     actions.querySelector("summary").focus();

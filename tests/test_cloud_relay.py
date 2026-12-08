@@ -95,7 +95,7 @@ class CloudRelayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.initial["suggested_game"], "gomoku")
         async with self.client.get(self.url + "/assets/games/gomoku.js") as response:
             self.assertEqual(response.status, 200)
-            self.assertIn("boardShell", await response.text())
+            self.assertIn("export function render", await response.text())
         await self.action("start", "number")
         self.plugin.state.rooms[self.fixture.origin].data["answer"] = 17
         chatted, _ = await self.action("chat", "云端也能边玩边聊吧？")

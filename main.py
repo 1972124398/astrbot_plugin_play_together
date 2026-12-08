@@ -17,10 +17,13 @@ from astrbot.api.star import Context, Star, StarTools
 from astrbot.core.agent.message import TextPart
 from astrbot.core.agent.tool import ToolSet
 
+from .divination import DIVINATION_KEYS
 from .games import GAMES, Turn, choose_game, game_key, game_terms
 from .framework import ActionError, public_room, committed_scene
+from .interactive_story import CHAPTER_SYSTEM, INTERACTIVE_STORIES, bounded_int, writing_options, writing_text
 from .interop import CompanionLink, conversation_key, event_kind, human_dialogue, message_text
-from .prompts import INVITE_SYSTEM, MODEL_PLAY_HINT, VOICE_SYSTEM, parse_invite
+from .literary_room import story_for_player
+from .prompts import INVITE_SYSTEM, MODEL_PLAY_HINT, STORY_OPEN_SYSTEM, STORY_SYSTEM, VOICE_SYSTEM, parse_invite
 from .runtime import Runtime, short_dialogue
 from .state import PlayState, Room, Store, Target
 from .web_service import WebService
@@ -68,7 +71,11 @@ class PlayTogether(Star):
         return min(upper, max(lower, value))
 
     def games(self):
-        return [key for key in self.config.get("games", list(GAMES)) if key in GAMES]
+        configured = self.config.get("games", list(GAMES))
+        # Replace the removed choice for existing installs that still enable it.
+        if "rps" in configured and not any(key in configured for key in DIVINATION_KEYS):
+            configured = [*configured, *DIVINATION_KEYS]
+        return [key for key in configured if key in GAMES]
 
     def active_rooms(self):
         return [room for room in self.state.rooms.values() if room.phase != "paused" and room.expires > time.time()]
@@ -83,6 +90,19 @@ class PlayTogether(Star):
 
     async def initialize(self):
         now = time.time()
+        if not self.state.story_config_migrated or "rps" in self.config.get("games", []) or "rps_best_of" in self.config:
+            original = self.config.get("games", list(GAMES))
+            enabled = self.games()
+            if not self.state.story_config_migrated and "story" in enabled and not INTERACTIVE_STORIES.intersection(enabled):
+                index = enabled.index("story") + 1
+                enabled[index:index] = ["serial_story", "roleplay"]
+            removed_setting = "rps_best_of" in self.config
+            self.config.pop("rps_best_of", None)
+            if original != enabled or removed_setting:
+                self.config["games"] = enabled
+                if hasattr(self.config, "save_config_async"):
+                    await self.config.save_config_async()
+            self.state.story_config_migrated = True
         self.state.retire_unavailable_games(GAMES, now)
         self.state.expire(now)
         self.state.restore_available_rooms(self.games(), now)
@@ -167,6 +187,31 @@ class PlayTogether(Star):
             self.changed()
             self.wake.set()
 
+    def companion_interactive_story(self, origin, player):
+        if not self.link.enabled or not self.config.get("link_literary_arts", True) or not player:
+            return {}
+        story = story_for_player(self, origin, player)
+        return {"premise": story.get("premise", "")[:500], "role": story.get("role", "")[:100],
+                "chapters": [{"title": chapter["title"], "text": chapter["text"][-1100:]}
+                             for chapter in story.get("chapters", [])[-4:]]}
+
+    def literary_peer(self, origin, capability):
+        if ":FriendMessage:" not in origin or not self.config.get("link_literary_arts", True):
+            return None
+        peer = self.link.peer("literary_arts", origin)
+        options = getattr(peer, "config", {}).get("companions", {})
+        return peer if options.get("enabled", True) and options.get("play", True) and options.get(capability, True) else None
+
+    async def literary_writing(self, origin, player):
+        if writing_options(self.config).get("use_literary_arts", False):
+            read = getattr(self.literary_peer(origin, "room_models"), "companion_room_writing", None)
+            if read:
+                try:
+                    return await read(origin, player)
+                except Exception as error:
+                    logger.info("Play Together shared writing options unavailable (%s)", type(error).__name__)
+        return {}
+
     async def companion_clear(self, origin, *, persona):
         scope = conversation_key(origin)
         rooms = [room for room in self.state.rooms.values() if conversation_key(room.origin) == scope]
@@ -218,7 +263,6 @@ class PlayTogether(Star):
     def options(self):
         return {**dict(self.config), "number_upper": int(self.setting("number_upper", 30, 10, 100)),
                 "number_attempts": int(self.setting("number_attempts", 6, 3, 12)),
-                "rps_best_of": self.config.get("rps_best_of", 3) if self.config.get("rps_best_of", 3) in {1, 3, 5} else 3,
                 "story_rounds": int(self.setting("story_rounds", 4, 2, 10))}
 
     def room_for(self, event):
@@ -408,8 +452,10 @@ class PlayTogether(Star):
         if not self.config.get("model_voice", True) and (system in {VOICE_SYSTEM, BOARD_SPEECH_SYSTEM} or "choices" in data):
             return fallback, ""
         persona = ""
+        writing = system in {STORY_OPEN_SYSTEM, STORY_SYSTEM, CHAPTER_SYSTEM}
+        timeout = bounded_int(writing_options(self.config).get("timeout_seconds"), 60, 10, 120) if writing else self.setting("voice_timeout_seconds", 8, 1, 60)
         try:
-            async with asyncio.timeout(self.setting("voice_timeout_seconds", 8, 1, 60)):
+            async with asyncio.timeout(timeout):
                 roles = GAMES[room.game].player_roles if room.game in GAMES else {"human": "用户", "ai": "你，AI伙伴"}
                 target = self.result_for(room.origin, room.player_id)
                 data = {**data, "player_roles": roles,
@@ -427,6 +473,14 @@ class PlayTogether(Star):
                 elif view is None:
                     view = await self.runtime.view(room.origin, room.player_id, room.player_name)
                     self.views[room.scope] = view
+                if writing:
+                    shared = await self.literary_writing(room.origin, room.player_id)
+                    provider = writing_text(self.config, "provider_id") or shared.get("provider_id")
+                    if provider:
+                        view = copy.copy(view)
+                        view.provider_id = provider
+                    data["story_language"] = writing_text(self.config, "language", 80) or shared.get("language", "")[:80]
+                    data["story_style"] = writing_text(self.config, "style") or shared.get("style", "")[:1500]
                 persona = getattr(view, "persona", "")
                 task = asyncio.create_task(self.runtime.generate(view, system, data), name="play-together-voice")
                 voice_key = (room.scope, lane, room.player_id) if lane == "chat" else (room.scope, lane)
@@ -916,7 +970,7 @@ class PlayTogether(Star):
         if action == "read":
             return await self.read_literary_work(event, value)
         if action not in {"web", "start", "switch", "invite"}:
-            return "游戏操作都在网页进行。可以用 web 获取小屋链接，原聊天中的数字、出拳和接龙不会改变进度。"
+            return "游戏操作都在网页进行。可以用 web 获取小屋链接，原聊天中的数字、掷钱和接龙不会改变进度。"
         try:
             return "邀请链接如下，请完整发送给用户。游戏在网页中开始和操作，页面也能和你聊天：\n" + await self.room_link(event, value)
         except ActionError as error:

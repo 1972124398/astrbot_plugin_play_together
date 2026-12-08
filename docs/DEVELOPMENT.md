@@ -6,7 +6,7 @@
 
 所有游戏都在 Web 小屋执行。原平台只有邀请命令、可选的模型获取链接工具与自动邀约；不注册消息匹配或出招过滤器。普通聊天不因进行中的游戏被暂停、替换或取消。
 
-`main.py` 管理房间、逐局队列、AI、存档和邀请，`web_service.py` 将页面操作送入队列，`framework.py` 投影公开状态。`game_api.py` 定义游戏和分类合约，`games.py` 注册内置玩法。`web/app.js` 同步状态并协调界面，游戏库、翻页阅读和专用玩法各有独立模块。
+`main.py` 管理房间、逐局队列、AI、存档和邀请，`web_service.py` 将页面操作送入队列，`framework.py` 投影公开状态。`game_api.py` 定义游戏和分类合约，`games.py` 注册内置玩法。`web/app.js` 同步状态并协调界面，`web/game-picker.js` 负责游戏库，`web/game-room.js` 负责游戏桌、通用出招和专用模块的加载。
 
 一个会话范围对应一张游戏桌、一位人类玩家和 AI。每步复制私有状态，在副本上处理规则与 AI，再确认当前局号、版本仍有效才提交。页面使用操作 ID 去重，防止断网重试重复出招；换局和清理会话使迟到的旧回合失效。
 
@@ -14,7 +14,7 @@
 
 ## 接入规则
 
-先读 `NumberGame`、`RpsGame` 和 `StoryGame`：分别展示隐藏答案、本地规则与预先隐藏动作、模型参与合作创作。新增游戏不需要修改公共房间和网络流程。
+可以参考 `NumberGame` 的隐藏答案、`ThreeCoinGame` 的确定性结算和 `StoryGame` 的模型合作创作。新增游戏可以沿用公共房间和网络流程。
 
 1. 新建模块，继承 `.game_api.Game`。
 2. 在 `games.py` 末尾导入新类，`register_game("my_game", MyGame())`。类模块不要反向导入注册表。
@@ -24,7 +24,8 @@
 | 方法或属性 | 用途 |
 | --- | --- |
 | `name` / `aliases` / `description` / `icon` | 名称、聊天邀请中的别名、目录介绍与图标 |
-| `short_name` / `quick_messages` | 可选。顶部游戏名称与快捷聊天按钮，快捷消息用 `(按钮名, 发送内容)` 表示 |
+| `short_name` / `quick_messages` | 可选。游戏库的搜索别名与快捷聊天按钮。快捷消息用 `(按钮名, 发送内容)` 表示 |
+| `duration` | 可选。显示在游戏库条目中的预计时长 |
 | `category` | 游戏库的分组。可使用 `CASUAL_GAMES`、`BOARD_GAMES`、`STORY_GAMES`，或定义并共享 `GameCategory(key, label, order)`。`key` 保持稳定，同一组的定义应一致 |
 | `start(config,rng)` | 返回可 JSON 序列化的私有规则状态 |
 | `opening(data)` | 返回开场 Turn |
@@ -58,7 +59,7 @@
 {"type":"custom"}  # 专用棋盘、卡牌等
 ```
 
-可选 `concede_label` 指定收尾按钮文案。页面模块导出 `render(root,room,api)`：
+通用控件支持 `concede_label` 指定收尾按钮文案，以及 `again_label` 指定结束后重开按钮文案。页面模块导出 `render(root,room,api)`：
 
 ```javascript
 import {el,button} from "../ui.js";
@@ -71,9 +72,9 @@ export function render(root,room,api){
 
 `room.view` 是公开规则状态，其他字段包含 phase、revision、participants 等。`api.move` 接受字符串或对象，对象序列化成 JSON 交给 advance。公共页面负责网络、权限、版本、重试、存档和移动布局，不必重复开发。渲染时不自动出招，主动行为在服务端 AI 钩子实现。
 
-资源放在 `web/` 下，以模块相对路径加载。状态在可见页面每 1.8 秒同步一次，适合棋类、隐藏信息、故事与低频合作。游戏库从已启用玩法的分类字段构建选项，并自动以名称和别名索引搜索。
+资源放在 `web/` 下，以模块相对路径加载。状态在可见页面每 1.8 秒同步一次，适合棋类、隐藏信息、故事与低频合作。游戏库从已启用玩法的元数据生成卡片和分类选项，自动搜索名称、简称、分类和别名。完成注册和启用后，刷新页面即可在游戏库选择新玩法。
 
-棋盘参考 `web/games/gomoku.js` 与 `web/games/board.js`。受规则约束的按钮使用 `data-game-disabled="true"`，公共页面刷新忙碌状态时会继续尊重这个限制。游戏视图占用 `.game-view` 内的可用尺寸。长文本可复用 `web/text-reader.js` 翻页，故事接龙提供了示例。
+棋类参考 `web/games/gomoku.js` 和 `web/games/board.js`。`boardStage` 布置棋盘和回合信息，游戏模块可通过 `updateStatus` 更新双方状态、步数和上一手。受规则约束的控件使用 `data-game-disabled="true"`，公共页面刷新忙碌状态时会继续尊重这个限制。专用视图占用 `.game-view` 内的可用尺寸，样式可以放在 `web/games.css` 并以玩法容器为作用域。长文本可复用 `web/text-reader.js` 翻页，独立的聊天消息列表由 `web/chat-feed.js` 管理。
 
 渲染模块可返回 `{ update(room), destroy() }` 在同局刷新时复用视图与阅读位置，并在切换游戏时释放观察器。暂停可作用于同一局的最新版本，后台先取消当前任务再落盘。普通出招要求匹配局号和版本。网页草稿以会话和房间 ID 隔离，保存在 sessionStorage。
 
@@ -95,7 +96,7 @@ export function render(root,room,api){
 
 独立对话使用同一个 H5 页面和房间凭证，带有 `?mode=voice` 的入口只显示聊天。群聊里其他人正在下棋时，每位玩家仍可用自己的独立对话链接继续聊天。语音服务用邀请来源的会话 ID 查询 AstrBot 当前的 STT 和 TTS 提供商，小说朗读共用这条 TTS 路径。
 
-Game.companion_speech 可启用棋类落子后的自然发言。发言独立异步生成，只在同局同版本仍有效时写入 speech 消息，不增加规则版本。Game 控制算法/模型决策，宿主处理评论、暂停与换局取消。前端 table.css 统一所有游戏的单页桌面与底部可展开聊天框，快捷消息走普通 chat 请求。
+Game.companion_speech 可启用棋类落子后的自然发言。发言独立异步生成，只在同局同版本仍有效时写入 speech 消息，不增加规则版本。Game 控制算法或模型决策，宿主处理评论、暂停与换局取消。前端 `style.css` 管理公共布局与菜单，`games.css` 管理玩法样式，快捷消息走普通 chat 请求。
 
 ```shell
 python -m pip install "astrbot==4.29.4" -r requirements.txt

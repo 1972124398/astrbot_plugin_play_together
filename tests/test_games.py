@@ -7,7 +7,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from astrbot_plugin_play_together.games import GAMES, MOVES, choose_game, game_key
+from astrbot_plugin_play_together.divination import cast_result, hexagram
+from astrbot_plugin_play_together.games import GAMES, choose_game, game_key
 from astrbot_plugin_play_together.state import PlayState, Room, Store
 
 
@@ -36,20 +37,48 @@ class GameTests(unittest.TestCase):
         self.assertTrue(end.finished)
         self.assertIn("30", end.facts)
 
-    def test_rps_all_nine_combinations_and_picked_next_round(self):
-        game = GAMES["rps"]
-        beats = {"石头": "剪刀", "剪刀": "布", "布": "石头"}
-        for user in MOVES:
-            for bot in MOVES:
-                data = {"bot_move": bot, "user_wins": 0, "bot_wins": 0, "best_of": 1}
-                turn = game.advance(data, "我出" + user, random.Random(2))
-                if user == bot:
-                    self.assertFalse(turn.finished)
-                else:
-                    expected = "user_won" if beats[user] == bot else "bot_won"
-                    self.assertEqual(turn.outcome, expected)
-                self.assertIn(bot, turn.facts)
-                self.assertIn(data["bot_move"], MOVES)
+    def test_six_manual_casts_build_from_bottom_to_top_and_flip_old_lines(self):
+        game = GAMES["coin_cast"]
+        data = game.start({}, random)
+        for invalid in ("[3, 3]", "[true, 2, 3]", "[3.0, 2, 3]", '"cast"', "blah"):
+            self.assertFalse(game.advance(data, invalid, random).finished)
+            self.assertEqual(data["casts"], [])
+        for coins in ("[3,2,2]", "[3,3,3]", "[3,3,2]", "[3,2,2]", "[2,2,2]", "[3,3,2]"):
+            turn = game.advance(data, coins, random)
+            self.assertEqual(turn.finished, len(data["casts"]) == 6)
+        self.assertEqual(turn.outcome, "divination_finished")
+        view = game.public(data)
+        self.assertEqual([line["value"] for line in view["lines"]], [7, 9, 8, 7, 6, 8])
+        self.assertEqual(view["primary"]["number"], 54)
+        self.assertEqual(view["changed"]["number"], 17)
+        self.assertEqual(view["moving"], [2, 5])
+        self.assertEqual(cast_result([[3, 2, 2]] * 6)["primary"]["name"], "乾")
+        self.assertIsNone(cast_result([[3, 3, 2]] * 6)["changed"])
+
+    def test_all_hexagrams_are_distinct(self):
+        indices = {hexagram([(pattern >> index) & 1 for index in range(6)])["number"]
+                   for pattern in range(64)}
+        self.assertEqual(indices, set(range(1, 65)))
+        self.assertEqual(hexagram([1, 0, 0, 0, 1, 0])["number"], 3)
+        self.assertEqual(hexagram([0, 1, 0, 0, 0, 1])["number"], 4)
+
+    def test_fortune_validates_topics_and_finishes_once(self):
+        game = GAMES["fortune"]
+        rng = random.Random(2)
+        data = game.start({}, rng)
+        self.assertFalse(game.advance(data, '{"topic":[]}', rng).finished)
+        self.assertFalse(game.advance(data, '{"topic":"unknown"}', rng).finished)
+        self.assertFalse(game.advance(data, '{"topic":"work","question":123}', rng).finished)
+        self.assertEqual(data["casts"], [])
+        turn = game.advance(data, '{"topic":"work","question":" 下周先做什么？ "}', rng)
+        view = game.public(data)
+        self.assertTrue(turn.finished)
+        self.assertEqual(view["topic"], "事业与合作")
+        self.assertEqual(view["question"], "下周先做什么？")
+        self.assertEqual(len(view["lines"]), 6)
+        self.assertTrue(view["primary"]["guidance"])
+        game.advance(data, '{"topic":"general"}', rng)
+        self.assertEqual(game.public(data), view)
 
     def test_story_leaves_room_for_the_next_sentence_and_finishes(self):
         game = GAMES["story"]
@@ -64,9 +93,11 @@ class GameTests(unittest.TestCase):
         self.assertEqual(data["lines"][-1], "钥匙忽然唱起歌")
 
     def test_registered_games_and_aliases_allow_rotation(self):
-        self.assertEqual(game_key("猜拳"), "rps")
+        self.assertIsNone(game_key("猜拳"))
+        self.assertEqual(game_key("三钱法"), "coin_cast")
+        self.assertEqual(game_key("问卦"), "fortune")
         self.assertEqual(game_key("故事接龙"), "story")
-        self.assertNotEqual(choose_game(["number", "rps"], "number"), "number")
+        self.assertEqual(choose_game(["number", "fortune"], "number"), "fortune")
 
     def test_ignored_invitation_is_silently_retired_until_return(self):
         state = PlayState()

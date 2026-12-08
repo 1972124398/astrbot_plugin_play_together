@@ -18,7 +18,7 @@ function transient(error) {
   return error.status === 0 || [408, 429, 502, 503, 504].includes(error.status);
 }
 
-export function novelReader($, request, stopMicrophone) {
+export function novelReader($, request, exchangeWorks, stopMicrophone) {
   const dialog = $("novel-dialog");
   const entry = $("novel-entry");
   const source = $("novel-source");
@@ -26,6 +26,10 @@ export function novelReader($, request, stopMicrophone) {
   const chapters = $("novel-chapters");
   const speed = $("novel-speed");
   const styleControl = $("novel-style");
+  const library = $("novel-library");
+  const libraryPanel = $("novel-library-panel");
+  const workSelect = $("novel-library-work");
+  const workButton = $("novel-library-read");
   const speedKey = "play-together-narration-speed";
   speed.value = String(readLocal(speedKey) ?? 1);
   if (!speed.value) speed.value = "1";
@@ -47,6 +51,9 @@ export function novelReader($, request, stopMicrophone) {
   let pendingProgress;
   let currentScript;
   let showOriginal = false;
+  let browsing = false;
+  let hasLibrary = false;
+  let confirmReplace = false;
   const buffers = new Map();
 
   function style() {
@@ -54,9 +61,17 @@ export function novelReader($, request, stopMicrophone) {
   }
 
   function render() {
-    const player = Boolean(book && !editing);
+    const player = Boolean(book && !editing && !browsing);
     $("novel-player").hidden = !player;
-    $("novel-form").hidden = !editing;
+    $("novel-form").hidden = !editing || browsing;
+    libraryPanel.hidden = !browsing;
+    library.hidden = !hasLibrary;
+    library.disabled = busy;
+    library.setAttribute("aria-expanded", String(browsing));
+    workSelect.disabled = busy || !workSelect.options.length;
+    workButton.disabled = busy || !workSelect.value;
+    workButton.textContent = confirmReplace ? "确认换书" : "打开朗读";
+    $("novel-library-back").disabled = busy;
     const writing = !appending && source.value === "write";
     $("novel-source-label").hidden = appending;
     $("novel-name-label").hidden = writing;
@@ -110,6 +125,7 @@ export function novelReader($, request, stopMicrophone) {
   function apply(state) {
     buffers.clear();
     book = state.book;
+    browsing = confirmReplace = false;
     canWrite = state.can_write;
     personalNarration = state.personal_narration !== false;
     styleControl.value = readLocal(styleKey()) || "companion";
@@ -334,7 +350,8 @@ export function novelReader($, request, stopMicrophone) {
     dialog.showModal();
     const currentView = view = Symbol();
     book = null;
-    editing = busy = false;
+    editing = browsing = confirmReplace = false;
+    busy = true;
     render();
     status.textContent = "正在查找上次的进度";
     try {
@@ -342,6 +359,60 @@ export function novelReader($, request, stopMicrophone) {
       if (view === currentView) apply(state);
     } catch (error) {
       if (view === currentView) status.textContent = error.message;
+    } finally {
+      if (view === currentView) { busy = false; render(); }
+    }
+  });
+  function closeLibrary() {
+    browsing = confirmReplace = false;
+    status.textContent = "";
+    render();
+  }
+
+  library.addEventListener("click", async () => {
+    if (browsing) { closeLibrary(); return; }
+    pause();
+    browsing = busy = true;
+    const currentView = view;
+    workSelect.replaceChildren();
+    status.textContent = "正在打开文学艺术作品簿…";
+    render();
+    try {
+      const { works } = await exchangeWorks();
+      if (view !== currentView) return;
+      workSelect.replaceChildren(...works.map(work => new Option(
+        work.chapter ? `${work.title} · 第 ${work.chapter} 章` : work.title, work.id)));
+      status.textContent = works.length ? "" : "这个私聊的人格下还没有可朗读的作品。";
+    } catch (error) {
+      if (view === currentView) status.textContent = error.message;
+    } finally {
+      if (view === currentView) { busy = false; render(); }
+    }
+  });
+  $("novel-library-back").addEventListener("click", () => { closeLibrary(); library.focus(); });
+  workSelect.addEventListener("change", () => {
+    confirmReplace = false;
+    status.textContent = "";
+    render();
+  });
+  workButton.addEventListener("click", async () => {
+    const currentView = view;
+    busy = true;
+    status.textContent = "正在打开作品…";
+    render();
+    try {
+      const state = await exchangeWorks({
+        action: "read", work: workSelect.value, book: book?.latest_id || null, replace: confirmReplace,
+      });
+      if (view !== currentView) return;
+      if (state.confirm_replace) {
+        confirmReplace = true;
+        status.textContent = "当前正在读另一本。确认后将换成这本，替换当前朗读进度。";
+      } else apply(state);
+    } catch (error) {
+      if (view === currentView) status.textContent = error.message;
+    } finally {
+      if (view === currentView) { busy = false; render(); }
     }
   });
   dialog.addEventListener("close", () => {
@@ -418,8 +489,13 @@ export function novelReader($, request, stopMicrophone) {
   });
   $("novel-cancel").addEventListener("click", () => { editing = false; status.textContent = ""; render(); });
   return {
-    update(available, id) {
+    update(available, id, libraryAvailable) {
       entry.hidden = !available;
+      if (Boolean(libraryAvailable) !== hasLibrary) {
+        hasLibrary = Boolean(libraryAvailable);
+        if (!hasLibrary && browsing && !busy) closeLibrary();
+        else render();
+      }
       if (dialog.open && (!available || id !== conversation)) {
         pause();
         dialog.close();

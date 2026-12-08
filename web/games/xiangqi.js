@@ -1,8 +1,13 @@
 import { el } from "../ui.js";
-import { boardButton, boardShell, line, svgNode } from "./board.js";
+import { boardButton, boardStage, line, svgNode } from "./board.js";
 
 const labels = { rK: "帅", rR: "车", rH: "马", rE: "相", rA: "仕", rC: "炮", rP: "兵", bK: "将", bR: "车", bH: "马", bE: "象", bA: "士", bC: "炮", bP: "卒" };
 const point = (x, y) => y * 9 + x;
+const coordinate = (x, y) => `${String.fromCharCode(65 + x)}${y + 1}`;
+const players = [
+  { role: "human", name: "你", piece: "红方", color: "red" },
+  { role: "ai", name: "伙伴", piece: "黑方", color: "black" },
+];
 
 function drawBoard(svg) {
   for (let y = 0; y < 10; y++) line(svg, .5, y + .5, 8.5, y + .5);
@@ -25,23 +30,16 @@ function drawBoard(svg) {
 }
 
 export function render(root, room, api) {
-  const view = room.view;
-  const { frame, shell, svg, grid } = boardShell(root, 9, 10);
+  const { shell, svg, grid, updateStatus } = boardStage(root, 9, 10, players);
   shell.classList.add("xiangqi-board");
   drawBoard(svg);
 
   const destinations = new Map();
-  if (room.phase === "playing" && view.next === "human") {
-    for (const [x, y, toX, toY] of view.legal_moves) {
-      const from = point(x, y);
-      if (!destinations.has(from)) destinations.set(from, new Set());
-      destinations.get(from).add(point(toX, toY));
-    }
-  }
   let selected = null;
+  let moveCount;
   const buttons = [];
 
-  function refreshSelection() {
+  function refreshSelection(applyDisabled = false) {
     const legalTargets = destinations.get(selected);
     for (const [index, node] of buttons.entries()) {
       const allowed = legalTargets?.has(index) ?? false;
@@ -49,34 +47,61 @@ export function render(root, room, api) {
       node.classList.toggle("selected-piece", selected === index);
       node.classList.toggle("legal-point", allowed);
       if (destinations.has(index)) node.setAttribute("aria-pressed", String(selected === index));
+      else node.removeAttribute("aria-pressed");
       node.dataset.gameDisabled = String(!enabled);
-      node.disabled = !enabled;
+      if (applyDisabled) node.disabled = !enabled;
     }
   }
 
-  view.board.forEach((row, y) => row.forEach((piece, x) => {
+  room.view.board.forEach((row, y) => row.forEach((_, x) => {
     const index = point(x, y);
-    const coordinate = `${String.fromCharCode(65 + x)}${y + 1}`;
-    const label = piece ? `${coordinate} ${piece[0] === "r" ? "红方" : "黑方"}${labels[piece]}` : `${coordinate} 空位`;
-    const node = boardButton(label, false, () => {
+    const node = boardButton(coordinate(x, y), false, () => {
       if (destinations.get(selected)?.has(index)) {
         api.move({ from: [selected % 9, Math.floor(selected / 9)], to: [x, y] });
       } else if (destinations.has(index)) {
         selected = selected === index ? null : index;
-        refreshSelection();
+        refreshSelection(true);
       }
     });
-    if (piece) node.append(el("span", `chess-piece${piece[0] === "r" ? " red-piece" : ""}`, labels[piece]));
-    if (view.last_move?.to[0] === x && view.last_move.to[1] === y) node.classList.add("last-piece");
-    if (view.last_move?.from[0] === x && view.last_move.from[1] === y) node.classList.add("last-origin");
     buttons.push(node);
     grid.append(node);
   }));
-  refreshSelection();
 
-  let status = "你执红，伙伴执黑";
-  if (room.phase === "playing") status = view.next === "ai" ? "黑方正在走棋" : view.checked ? "红方被将军，请应将" : "轮到你执红";
-  const summary = el("p", "board-caption", `${status} · ${view.move_count} 手`);
-  if (view.captured.length) summary.append(el("span", "captured-summary", ` · 离盘 ${view.captured.length} 子`));
-  frame.append(summary);
+  function update({ phase, view }) {
+    destinations.clear();
+    if (phase === "playing" && view.next === "human") {
+      for (const [x, y, toX, toY] of view.legal_moves) {
+        const from = point(x, y);
+        if (!destinations.has(from)) destinations.set(from, new Set());
+        destinations.get(from).add(point(toX, toY));
+      }
+    }
+    if (moveCount !== view.move_count || !destinations.has(selected)) selected = null;
+    moveCount = view.move_count;
+    const last = view.last_move;
+    view.board.forEach((row, y) => row.forEach((piece, x) => {
+      const node = buttons[point(x, y)];
+      const code = piece || "";
+      if (node.dataset.piece !== code) {
+        node.dataset.piece = code;
+        const red = piece?.[0] === "r";
+        const label = piece ? `${red ? "红方" : "黑方"}${labels[piece]}` : "空位";
+        node.setAttribute("aria-label", `${coordinate(x, y)} ${label}`);
+        node.replaceChildren(...(piece ? [el("span", `chess-piece${red ? " red-piece" : ""}`, labels[piece])] : []));
+      }
+      node.classList.toggle("last-piece", last?.to[0] === x && last.to[1] === y);
+      node.classList.toggle("last-origin", last?.from[0] === x && last.from[1] === y);
+    }));
+    refreshSelection();
+
+    let status = phase === "paused" ? "对局已暂停" : "对局已结束";
+    if (phase === "playing") status = view.next === "ai" ? "伙伴正在走棋" : view.checked ? "红方被将军，请应将" : "轮到你走棋";
+    updateStatus({
+      phase, next: view.next, status, moveCount, captured: view.captured.length,
+      lastMove: last ? `${labels[last.piece]} ${coordinate(...last.from)} → ${coordinate(...last.to)}` : "",
+    });
+  }
+
+  update(room);
+  return { update };
 }

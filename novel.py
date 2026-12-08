@@ -13,6 +13,7 @@ from astrbot.api import logger
 from .framework import ActionError
 from .interop import conversation_key
 from .prompts import NOVEL_NARRATOR_SYSTEM
+from .interactive_story import bounded_int, writing_options, writing_text
 from .state import Novel
 
 
@@ -23,6 +24,7 @@ WRITE_SYSTEM = """你是一位写连载小说的作者。只输出一个 JSON �
 text（小说正文）、continuity（为下次续写保留的简短情节和角色线索）。
 用用户给出的题材、语言和叙事视角写一章约 800 到 1200 字的小说。续章从 previous_ending 自然接续，
 人物、关系、世界观沿用 continuity 和用户原设定，不重复上一章。以场景、动作和对白推动故事。
+题目没有另作要求时，参考 story_language 和 story_style。
 正文是讲述时使用的原稿，只写小说段落。不要使用 Markdown、声音标签、旁白提示、开场白或章节标题。
 章末在完整的句子与场景上收住。continuity 保留角色、矛盾和未解线索，最多 800 字。"""
 
@@ -78,7 +80,8 @@ class WebNovel:
         return self.plugin.config.get("web_novel_enabled", True)
 
     def option(self, name):
-        return str(self.plugin.config.get(f"web_novel_{name}") or "").strip()
+        value = str(self.plugin.config.get(f"web_novel_{name}") or "").strip()
+        return value or (writing_text(self.plugin.config, name) if name == "provider_id" else "")
 
     def book(self, scope, player):
         return self.plugin.state.novels.get(scope, {}).get(player)
@@ -315,12 +318,14 @@ class WebNovel:
             return None
 
     async def write(self, identifier, premise, previous):
-        payload = {"premise": previous.premise if previous else premise, "chapter": previous.chapter + 1 if previous else 1}
+        config = self.plugin.config
+        payload = {"premise": previous.premise if previous else premise, "chapter": previous.chapter + 1 if previous else 1,
+                   "story_language": writing_text(config, "language", 80), "story_style": writing_text(config, "style")}
         if previous:
             payload.update(title=previous.title, continuity=previous.continuity, previous_ending="\n".join(previous.sections[-4:]))
         prompt = json.dumps(payload, ensure_ascii=False)
         try:
-            async with asyncio.timeout(75):
+            async with asyncio.timeout(bounded_int(writing_options(config).get("timeout_seconds"), 75, 10, 120)):
                 raw = await self.generate(prompt)
             result = json_object(raw)
             title, chapter_title, text, continuity = (result[key].strip() for key in ("title", "chapter_title", "text", "continuity"))

@@ -47,6 +47,8 @@ def model_game(value):
              if key not in {"messages", "controls", "participants", "script", "legal_moves"}}
     if "view" in value:
         value["view"] = model_game(value["view"])
+    if isinstance(value.get("chapters"), list):
+        value["chapters"] = value["chapters"][-2:]
     board = value.get("board")
     if isinstance(board, list) and all(isinstance(row, list) for row in board):
         value["board"] = [" ".join(str(cell) if cell else "." for cell in row) for row in board]

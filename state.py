@@ -117,11 +117,12 @@ class PlayState:
     accesses: dict[str, WebAccess] = field(default_factory=dict)
     retired_rooms: dict[str, Room] = field(default_factory=dict)
     novels: dict[str, dict[str, Novel]] = field(default_factory=dict)
+    story_config_migrated: bool = False
 
     @classmethod
     def from_dict(cls, data):
         state = cls()
-        for key in ("last_active", "next_invite", "revision", "invite_day", "invites_today"):
+        for key in ("last_active", "next_invite", "revision", "invite_day", "invites_today", "story_config_migrated"):
             if key in data:
                 setattr(state, key, data[key])
         for scope, room in data.get("rooms", {}).items():

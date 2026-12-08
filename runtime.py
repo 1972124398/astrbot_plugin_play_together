@@ -124,9 +124,11 @@ class Runtime:
         event.set_extra("_trace_persona_id", persona_id)
         provider = "" if use_chat_provider else str(self.config.get("provider_id", "") or "").strip()
         provider = provider or await self.context.get_current_chat_provider_id(origin)
-        return SimpleNamespace(origin=origin, event=event, persona=prompt, provider_id=provider)
+        return SimpleNamespace(origin=origin, event=event, persona=prompt, provider_id=provider,
+                               persona_id=str(persona_id or "default"))
 
     async def generate(self, view, system, data):
+        from .interactive_story import CHAPTER_SYSTEM
         from .prompts import NOVEL_NARRATOR_SYSTEM, WEB_CHAT_SYSTEM
         chatting = system in {WEB_CHAT_SYSTEM, NOVEL_NARRATOR_SYSTEM}
         data = dict(data)
@@ -159,7 +161,7 @@ class Runtime:
             data["recent_conversation"] = []
         roles = data.get("player_roles", {})
         identity = ("\n身份对照：human=" + roles["human"] + "；ai=" + roles["ai"]
-                    + "。你说的‘我’永远是AI伙伴，称呼‘你’时指用户。facts是规则播报，其中‘你’指用户、‘我’指AI，不能交换双方身份。") if roles else ""
+                    + "。你说的‘我’永远是AI伙伴，称呼‘你’时指用户。facts是规则播报，其中‘你’指用户、‘我’指AI，不能交换双方身份。") if roles and system != CHAPTER_SYSTEM else ""
         request = ProviderRequest(system_prompt=view.persona + "\n\n" + system + identity,
                                   prompt=json.dumps(data, ensure_ascii=False, separators=(",", ":")))
         mood = self.link.peer("short_term_mood", view.origin)
