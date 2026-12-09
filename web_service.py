@@ -16,7 +16,7 @@ from .interactive_story import INTERACTIVE_STORIES
 from .literary_room import LITERARY_PATH, WebLiteraryRoom
 from .novel import NOVEL_PATH, WebNovel
 from .state import WebAccess
-from .story_media import ILLUSTRATION_PATH, WebStoryMedia
+from .story_media import IDIOM_PICTURE_PATH, ILLUSTRATION_PATH, WebStoryMedia
 from .web_voice import VOICE_PATH, WebVoice, standalone_mode
 
 
@@ -101,7 +101,9 @@ class WebService:
                         if origin and origin != allowed:
                             raise ActionError("请从原来的游戏链接进入。", 403)
                     if game_api:
-                        _, request[self.game_access_key] = self.authenticate(request)
+                        _, access = self.authenticate(request)
+                        self.check_conversation(request, access)
+                        request[self.game_access_key] = access
                     response = await handler(request)
                 except ActionError as error:
                     response = web.json_response({"error": str(error)}, status=error.status)
@@ -150,6 +152,8 @@ class WebService:
         router.add_post(NOVEL_PATH, self.novel.action)
         router.add_get(ILLUSTRATION_PATH, self.story_media.state, allow_head=False)
         router.add_post(ILLUSTRATION_PATH, self.story_media.action)
+        router.add_get(IDIOM_PICTURE_PATH, self.story_media.picture_state, allow_head=False)
+        router.add_post(IDIOM_PICTURE_PATH, self.story_media.picture_action)
         router.add_get(LITERARY_PATH, self.literary.state, allow_head=False)
         router.add_post(LITERARY_PATH, self.literary.action)
         router.add_get("/assets/{asset:.*}", self.asset)
@@ -219,6 +223,15 @@ class WebService:
     def authenticate(self, request):
         return self.access(request.cookies.get("play_room", ""))
 
+    @staticmethod
+    def conversation_id(access):
+        return hashlib.sha256(f"{access.scope}\0{access.player_id}".encode()).hexdigest()[:16]
+
+    def check_conversation(self, request, access):
+        expected = request.query.get("conversation")
+        if expected is not None and expected != self.conversation_id(access):
+            raise ActionError("这个窗口的会话已变更，请按当前页面重新操作。", 409)
+
     async def session(self, request):
         body = await request.json()
         if not isinstance(body, dict):
@@ -226,10 +239,11 @@ class WebService:
         _, access = self.access(body.get("token"))
         if not access.player_id:
             room = self.plugin.state.rooms.get(access.scope)
-            if room and room.phase == "invite" and access.invitation == room.uid:
-                access.player_id = "web:" + secrets.token_hex(12)
-                access.player_name = "你"
-                await self.plugin.persist()
+            if (not room or room.phase != "invite" or room.expires <= time.time() or access.invitation != room.uid):
+                raise ActionError("这次邀约已结束，请在原聊天发 /play 获取个人入口。", 401)
+            access.player_id = "web:" + secrets.token_hex(12)
+            access.player_name = "你"
+            await self.plugin.persist()
         response = self.http.json_response(self.snapshot(access, standalone_mode(request)))
         response.set_cookie("play_room", body["token"], httponly=True,
                             secure=urlsplit(self.base_url).scheme == "https", samesite="Strict",
@@ -240,7 +254,8 @@ class WebService:
         plugin = self.plugin
         room = plugin.state.rooms.get(access.scope)
         owns = bool(room and access.player_id and room.player_id == access.player_id)
-        invited = bool(room and not room.player_id and room.phase == "invite" and access.invitation == room.uid)
+        invited = bool(room and not room.player_id and room.phase == "invite"
+                       and (access.player_id or access.invitation == room.uid))
         target = self.last_target(access)
         games = plugin.games()
         previous = target.last_room if target and target.last_room.get("game") in games and access.player_id and target.last_player == access.player_id else None
@@ -249,13 +264,18 @@ class WebService:
         can_chat = can_dialogue if standalone else bool(access.player_id) and (not room or owns or invited)
         can_archive = bool(not standalone and self.literary.peer(access, "room_archive"))
         def with_media(snapshot):
-            if snapshot and snapshot["game"] in INTERACTIVE_STORIES:
-                return {**snapshot, "view": {**snapshot["view"], "can_illustrate": self.story_media.available(access),
-                                              "can_archive": can_archive}}
+            if snapshot:
+                if snapshot["game"] in INTERACTIVE_STORIES:
+                    return {**snapshot, "view": {**snapshot["view"], "can_illustrate": self.story_media.available(access),
+                                                  "can_archive": can_archive}}
+                if snapshot["game"] == "idiom_picture":
+                    problem = self.story_media.picture_problem(access)
+                    return {**snapshot, "view": {**snapshot.get("view", {}), "can_illustrate": not problem,
+                                                  "picture_problem": problem, "picture_ready": self.story_media.picture_ready(snapshot["id"])}}
             return snapshot
 
         return {"stamp": time.time(), "games": catalog(games), "player": access.player_name or "你",
-                "conversation_id": hashlib.sha256(f"{access.scope}\0{access.player_id}".encode()).hexdigest()[:16],
+                "conversation_id": self.conversation_id(access),
                 "suggested_game": access.game if access.game in games else "",
                 "room": with_media(public_room(room)) if owns or invited else None,
                 "previous": with_media(previous), "occupied": bool(room and not owns and not invited),
@@ -274,10 +294,20 @@ class WebService:
 
     async def state(self, request):
         _, access = self.authenticate(request)
-        return self.http.json_response(self.snapshot(access, standalone_mode(request)))
+        state = self.snapshot(access, standalone_mode(request))
+        since = request.query.get("since")
+        if since is None:
+            return self.http.json_response(state)
+        stamp = state.pop("stamp")
+        serialized = json.dumps(state, ensure_ascii=False, separators=(",", ":"))
+        state_id = hashlib.sha256(serialized.encode()).hexdigest()
+        if since == state_id:
+            return self.http.json_response({"unchanged": True, "state_id": state_id, "stamp": stamp})
+        return self.http.json_response({**state, "state_id": state_id, "stamp": stamp})
 
     async def action(self, request):
         digest, access = self.authenticate(request)
+        self.check_conversation(request, access)
         body = await request.json()
         if not isinstance(body, dict):
             raise ActionError("操作格式不正确。", 400)
@@ -393,6 +423,7 @@ class WebService:
                 access.invitation = ""
             plugin.create_room(access.scope, access.origin, key, access.player_id, access.player_name,
                                result=future, channel="web", message_id=body["id"])
+            access.game = ""
         else:
             if not room or room.phase not in {"playing", "paused"} or not access.player_id:
                 raise ActionError("先开始一局，我们再接着玩。")
@@ -400,6 +431,8 @@ class WebService:
                 raise ActionError("先写一点内容吧。", 400)
             if action == "move" and room.phase == "paused":
                 raise ActionError("这局先放着呢，点“继续游戏”再出招。")
+            if action in {"move", "hint", "concede"} and room.game == "idiom_picture" and not self.story_media.picture_ready(room.uid):
+                raise ActionError("请先生成这道题的图片。")
             kind = {"move": "turn"}.get(action, action)
             if kind == "pause":
                 room.paused_public = room.paused_public or room.last_public

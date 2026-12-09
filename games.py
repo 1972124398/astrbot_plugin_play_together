@@ -4,10 +4,12 @@ import random
 import re
 
 from .board_games import GomokuGame
-from .divination import FortuneGame, ThreeCoinGame
+from .divination import ThreeCoinGame
 from .game_api import BOARD_GAMES, CASUAL_GAMES, STORY_GAMES, Game, GameCategory, Turn
 from .interactive_story import RoleplayGame, SerialStoryGame
 from .prompts import STORY_OPEN_SYSTEM, STORY_SYSTEM
+from .tarot import TarotGame
+from .word_games import IdiomChain, IdiomPicture
 from .xiangqi import XiangqiGame
 
 
@@ -197,10 +199,12 @@ def choose_game(enabled, previous="", rng=random):
 
 
 register_game("number", NumberGame())
+register_game("idiom_chain", IdiomChain())
+register_game("idiom_picture", IdiomPicture())
 register_game("story", StoryGame())
 register_game("serial_story", SerialStoryGame())
 register_game("roleplay", RoleplayGame())
 register_game("gomoku", GomokuGame())
 register_game("xiangqi", XiangqiGame())
 register_game("coin_cast", ThreeCoinGame())
-register_game("fortune", FortuneGame())
+register_game("fortune", TarotGame())

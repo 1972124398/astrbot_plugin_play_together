@@ -9,6 +9,8 @@ from dataclasses import dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
 
+from .framework import finished_room
+
 
 @dataclass
 class Room:
@@ -118,11 +120,13 @@ class PlayState:
     retired_rooms: dict[str, Room] = field(default_factory=dict)
     novels: dict[str, dict[str, Novel]] = field(default_factory=dict)
     story_config_migrated: bool = False
+    word_games_config_migrated: bool = False
 
     @classmethod
     def from_dict(cls, data):
         state = cls()
-        for key in ("last_active", "next_invite", "revision", "invite_day", "invites_today", "story_config_migrated"):
+        for key in ("last_active", "next_invite", "revision", "invite_day", "invites_today",
+                    "story_config_migrated", "word_games_config_migrated"):
             if key in data:
                 setattr(state, key, data[key])
         for scope, room in data.get("rooms", {}).items():
@@ -152,7 +156,8 @@ class PlayState:
             if room.phase == "invite" and not room.player_id:
                 invitations.add((scope, room.uid))
             else:
-                room.expires = now + room.retention
+                if room.phase == "playing":
+                    room.expires = now + room.retention
                 self.retired_rooms[room.uid] = room
                 if room.player_id and room.messages:
                     target = self.targets.setdefault(room.origin, Target())
@@ -199,15 +204,13 @@ class PlayState:
                     self.finish(room, "这局已收好，想玩时可以再来一局。", now)
         return expired
 
-    def finish(self, room, result, now, snapshot=None):
+    def finish(self, room, result, now):
         target = self.targets.setdefault(room.origin, Target())
         target.last_game = room.game
         target.last_player = room.player_id
         target.last_result = result
         target.last_room_id = room.uid
-        target.last_room = snapshot or {"id": room.uid, "game": room.game, "phase": "finished",
-                                        "revision": room.revision, "last_reply": result,
-                                        "messages": room.messages, "outcome": room.outcome}
+        target.last_room = finished_room(room, result)
         target.recent.append({"game": room.game, "result": result[:500], "time": now})
         target.recent = target.recent[-4:]
 

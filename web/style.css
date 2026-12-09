@@ -186,6 +186,10 @@ dialog::backdrop { background: #182c258c; }
 .library-content { min-height: 0; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; }
 .library-content > p { padding: 22px 4px; text-align: center; }
 .dialog-body .library-count { padding-inline: 2px; margin-block: -3px; flex: none; font-size: 12px; }
+.library-summary { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex: none; }
+.library-summary:has(.library-count[hidden]):has(button[hidden]) { display: none; }
+.library-summary button { min-height: 29px; padding: 3px 9px; margin-inline-start: auto; font-size: 12px; }
+.dialog-body .library-status { padding: 6px 9px; border-radius: 7px; background: var(--soft); font-size: 12px; flex: none; }
 .library-results { display: grid; gap: 15px; }
 .library-group h3 { margin: 0 0 6px; padding: 0 2px; color: var(--green); font-size: 14px; font-weight: 700; }
 .library-group + .library-group { border-top: 1px solid #e9ede3; padding-top: 10px; }
@@ -193,6 +197,10 @@ dialog::backdrop { background: #182c258c; }
 .library-game { text-align: left; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 13px; background: #f7f8f2; }
 .library-game:hover:not(:disabled), .library-game[aria-current="true"] { background: #eaf2e8; border-color: #b1cdb8; }
 .library-icon { display: grid; place-items: center; width: 38px; aspect-ratio: 1; border-radius: 10px; background: #e6ede2; color: var(--green); font-size: 21px; }
+.library-game[data-category="word"] .library-icon { background: #e4ebef; color: #315366; }
+.library-game[data-category="board"] .library-icon { background: #efe6d3; color: #735628; }
+.library-game[data-category="story"] .library-icon { background: #efe6df; color: #76513c; }
+.library-game[data-category="divination"] .library-icon { background: #ece5f2; color: #604679; }
 .library-game-copy { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
 .library-game-title { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; color: var(--ink); font-size: 15px; }
 .library-current { padding: 2px 4px; border-radius: 4px; background: #dcebdd; color: var(--green); font-size: 11px; white-space: nowrap; }

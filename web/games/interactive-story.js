@@ -71,7 +71,7 @@ function illustrationDialog(roomId, request) {
         image.hidden = false;
         status.textContent = "";
       } else {
-        status.textContent = payload.enabled ? "这一章还没有配图。" : "请在插件的「故事图片生成」里配置后端。";
+        status.textContent = payload.enabled ? "这一章还没有配图。" : "请在插件的「故事与成语图片生成」里配置后端。";
         generate.hidden = !payload.enabled;
       }
     } catch (error) {

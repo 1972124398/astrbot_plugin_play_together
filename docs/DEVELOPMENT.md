@@ -28,6 +28,7 @@
 | `duration` | 可选。显示在游戏库条目中的预计时长 |
 | `category` | 游戏库的分组。可使用 `CASUAL_GAMES`、`BOARD_GAMES`、`STORY_GAMES`，或定义并共享 `GameCategory(key, label, order)`。`key` 保持稳定，同一组的定义应一致 |
 | `start(config,rng)` | 返回可 JSON 序列化的私有规则状态 |
+| `restart(config,rng,previous_view)` | 可选。同一玩家再次选择同一玩法时，可用上一局公开视图避开刚出的题 |
 | `opening(data)` | 返回开场 Turn |
 | `advance(data,text,rng)` | 处理网页提交的人类操作，修改副本并返回 Turn |
 | `hint(data)` / `concede(data)` | 提示与结束，concede 有默认实现 |
@@ -72,7 +73,7 @@ export function render(root,room,api){
 
 `room.view` 是公开规则状态，其他字段包含 phase、revision、participants 等。`api.move` 接受字符串或对象，对象序列化成 JSON 交给 advance。公共页面负责网络、权限、版本、重试、存档和移动布局，不必重复开发。渲染时不自动出招，主动行为在服务端 AI 钩子实现。
 
-资源放在 `web/` 下，以模块相对路径加载。状态在可见页面每 1.8 秒同步一次，适合棋类、隐藏信息、故事与低频合作。游戏库从已启用玩法的元数据生成卡片和分类选项，自动搜索名称、简称、分类和别名。完成注册和启用后，刷新页面即可在游戏库选择新玩法。
+资源放在 `web/` 下，以模块相对路径加载。状态在可见页面每 1.8 秒同步一次。网页用 `/api/state?since=...` 提交上次的状态标识，服务端在鉴权后比较公开视图，状态相同时只返回简短的确认。普通 `/api/state` 仍可获取完整状态。游戏库从已启用玩法的元数据生成卡片和分类选项，自动搜索名称、简称、分类和别名。完成注册和启用后，刷新页面即可在游戏库选择新玩法。
 
 棋类参考 `web/games/gomoku.js` 和 `web/games/board.js`。`boardStage` 布置棋盘和回合信息，游戏模块可通过 `updateStatus` 更新双方状态、步数和上一手。受规则约束的控件使用 `data-game-disabled="true"`，公共页面刷新忙碌状态时会继续尊重这个限制。专用视图占用 `.game-view` 内的可用尺寸，样式可以放在 `web/games.css` 并以玩法容器为作用域。长文本可复用 `web/text-reader.js` 翻页，独立的聊天消息列表由 `web/chat-feed.js` 管理。
 

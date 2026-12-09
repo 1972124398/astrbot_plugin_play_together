@@ -105,7 +105,11 @@
         <label class="sr-only" for="library-category">游戏分类</label>
         <select id="library-category"></select>
       </div>
-      <p id="library-count" class="library-count" role="status"></p>
+      <div class="library-summary">
+        <p id="library-count" class="library-count" role="status"></p>
+        <button id="library-clear" class="secondary" type="button" hidden>清除筛选</button>
+      </div>
+      <p id="library-status" class="library-status" role="status" hidden></p>
       <div class="library-content" id="library-content">
         <p id="library-empty" role="status" hidden></p>
         <div id="library-results" class="library-results" aria-label="游戏列表"></div>

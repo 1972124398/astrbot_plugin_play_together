@@ -38,9 +38,9 @@
   "targets": {"description": "可以主动邀玩的群和朋友", "type": "list", "default": [], "_special": "umo",
     "hint": "群聊和私聊一起选择，共用一套设置。也可用管理员命令 /play_here 加入当前会话。"},
   "games": {"description": "网页开放的玩法", "type": "list", "render_type": "checkbox",
-    "default": ["number", "story", "serial_story", "roleplay", "gomoku", "xiangqi", "coin_cast", "fortune"],
-    "options": ["number", "story", "serial_story", "roleplay", "gomoku", "xiangqi", "coin_cast", "fortune"],
-    "labels": ["猜数字", "一句话故事接龙", "长篇故事", "角色扮演", "五子棋", "中国象棋", "三钱起卦", "算命占卜"],
+    "default": ["number", "idiom_chain", "idiom_picture", "story", "serial_story", "roleplay", "gomoku", "xiangqi", "coin_cast", "fortune"],
+    "options": ["number", "idiom_chain", "idiom_picture", "story", "serial_story", "roleplay", "gomoku", "xiangqi", "coin_cast", "fortune"],
+    "labels": ["猜数字", "成语接龙", "看图猜成语", "一句话故事接龙", "长篇故事", "角色扮演", "五子棋", "中国象棋", "三钱起卦", "塔罗占卜"],
     "hint": "全部在网页操作。发送 /play 五子棋 等命令可获取相应游戏的邀请链接。"},
   "writing": {"description": "文学创作", "type": "object",
     "hint": "为故事接龙、长篇故事和角色扮演选择专用写作模型，朗读页现写小说也可以沿用。",
@@ -59,8 +59,8 @@
       "timeout_seconds": {"description": "写作等待时间（秒）", "type": "int", "default": 60,
         "slider": {"min": 10, "max": 120, "step": 5}}
     }},
-  "painting": {"description": "故事图片生成", "type": "object",
-    "hint": "配置后，长篇故事和角色扮演可按章节手动生成插图。",
+  "painting": {"description": "故事与成语图片生成", "type": "object",
+    "hint": "长篇故事、角色扮演可生成章节插图，看图猜成语也可生成题图。",
     "items": {
       "backend": {"description": "生图后端", "type": "string", "default": "关闭",
         "options": ["关闭", "文学艺术", "OpenAI 兼容", "Stable Diffusion WebUI"],

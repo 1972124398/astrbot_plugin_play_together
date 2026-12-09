@@ -5,6 +5,8 @@ export function gamePicker(get, onSelect, canChoose) {
   const content = get("library-content");
   const results = get("library-results");
   const count = get("library-count");
+  const clear = get("library-clear");
+  const status = get("library-status");
   const category = get("library-category");
   const search = get("library-search");
   const empty = get("library-empty");
@@ -12,6 +14,8 @@ export function gamePicker(get, onSelect, canChoose) {
   let games = [];
   let categories = [];
   let room = null;
+  let recommended = "";
+  let availability = "";
   let catalogSignature;
 
   function updateCategories() {
@@ -32,6 +36,7 @@ export function gamePicker(get, onSelect, canChoose) {
       onSelect(game.key);
     });
     item.dataset.key = game.key;
+    item.dataset.category = game.category_id;
     if (active) item.setAttribute("aria-current", "true");
 
     const symbol = el("span", "library-icon", game.icon || "✦");
@@ -40,6 +45,8 @@ export function gamePicker(get, onSelect, canChoose) {
     if (active) {
       const label = { invite: "已邀请", paused: "继续对局" }[room.phase] || "当前对局";
       title.append(el("span", "library-current", label));
+    } else if (!room && recommended === game.key) {
+      title.append(el("span", "library-current", "邀请推荐"));
     }
     const copy = el("span", "library-game-copy");
     copy.append(title);
@@ -49,10 +56,14 @@ export function gamePicker(get, onSelect, canChoose) {
     return item;
   }
 
-  function syncAvailability() {
+  function syncAvailability(reason = availability) {
+    availability = reason;
     if (!dialog.open) return;
     const enabled = canChoose();
     for (const item of results.querySelectorAll(".library-game")) item.disabled = !enabled;
+    const message = enabled ? "" : availability;
+    if (status.textContent !== message) status.textContent = message;
+    status.hidden = !message;
   }
 
   function render(resetScroll = false) {
@@ -83,6 +94,7 @@ export function gamePicker(get, onSelect, canChoose) {
     const summary = filtered.length ? `${query ? "找到 " : "共 "}${filtered.length} 款游戏` : "";
     if (count.textContent !== summary) count.textContent = summary;
     count.hidden = !summary;
+    clear.hidden = !category.value && !query;
     empty.textContent = games.length ? "没有找到符合条件的游戏。" : "暂无开放的游戏。";
     empty.hidden = Boolean(filtered.length);
     syncAvailability();
@@ -98,9 +110,20 @@ export function gamePicker(get, onSelect, canChoose) {
   }
   category.addEventListener("change", () => render(true));
   search.addEventListener("input", () => render(true));
+  clear.addEventListener("click", () => {
+    search.value = "";
+    category.value = "";
+    search.focus({ preventScroll: true });
+    render(true);
+  });
   search.addEventListener("keydown", event => {
     if (event.isComposing) return;
-    if (event.key === "Enter") search.blur();
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const matches = results.querySelectorAll(".library-game");
+      if (matches.length === 1 && !matches[0].disabled) matches[0].click();
+      else matches[0]?.focus();
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       dialog.close();
@@ -108,16 +131,17 @@ export function gamePicker(get, onSelect, canChoose) {
   });
 
   return {
-    update(nextGames, nextRoom) {
+    update(nextGames, nextRoom, suggestion = "") {
       const signature = JSON.stringify(nextGames);
       const catalogChanged = signature !== catalogSignature;
-      const selectionChanged = room?.game !== nextRoom?.game || room?.phase !== nextRoom?.phase;
+      const selectionChanged = room?.game !== nextRoom?.game || room?.phase !== nextRoom?.phase || recommended !== suggestion;
       if (catalogChanged) {
         catalogSignature = signature;
         games = nextGames;
         updateCategories();
       }
       room = nextRoom;
+      recommended = suggestion;
       if (catalogChanged || selectionChanged) render();
     },
     syncAvailability,

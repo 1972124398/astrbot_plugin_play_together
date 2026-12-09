@@ -27,6 +27,7 @@ from .prompts import INVITE_SYSTEM, MODEL_PLAY_HINT, STORY_OPEN_SYSTEM, STORY_SY
 from .runtime import Runtime, short_dialogue
 from .state import PlayState, Room, Store, Target
 from .web_service import WebService
+from .word_games import WORD_KEYS
 
 
 class PlayTogether(Star):
@@ -70,12 +71,16 @@ class PlayTogether(Star):
             return default
         return min(upper, max(lower, value))
 
+    def configured_games(self):
+        configured = self.config.get("games")
+        return configured if isinstance(configured, (list, tuple)) else list(GAMES)
+
     def games(self):
-        configured = self.config.get("games", list(GAMES))
+        configured = self.configured_games()
         # Replace the removed choice for existing installs that still enable it.
         if "rps" in configured and not any(key in configured for key in DIVINATION_KEYS):
             configured = [*configured, *DIVINATION_KEYS]
-        return [key for key in configured if key in GAMES]
+        return list(dict.fromkeys(key for key in configured if isinstance(key, str) and key in GAMES))
 
     def active_rooms(self):
         return [room for room in self.state.rooms.values() if room.phase != "paused" and room.expires > time.time()]
@@ -88,25 +93,36 @@ class PlayTogether(Star):
         last = max(first, self.setting("idle_max_minutes", 90, 1, 1440))
         return random.uniform(first, last) * 60
 
+    async def migrate_game_settings(self):
+        original = self.configured_games()
+        enabled = self.games()
+        if not self.state.story_config_migrated and "story" in enabled and not INTERACTIVE_STORIES.intersection(enabled):
+            index = enabled.index("story") + 1
+            enabled[index:index] = ["serial_story", "roleplay"]
+        if not self.state.word_games_config_migrated and set(enabled) == set(GAMES).difference(WORD_KEYS):
+            index = enabled.index("number") + 1
+            enabled[index:index] = [*WORD_KEYS]
+        removed_setting = "rps_best_of" in self.config
+        self.config.pop("rps_best_of", None)
+        if original != enabled or removed_setting:
+            self.config["games"] = enabled
+            if hasattr(self.config, "save_config_async"):
+                await self.config.save_config_async()
+        self.state.story_config_migrated = True
+        self.state.word_games_config_migrated = True
+
     async def initialize(self):
         now = time.time()
-        if not self.state.story_config_migrated or "rps" in self.config.get("games", []) or "rps_best_of" in self.config:
-            original = self.config.get("games", list(GAMES))
-            enabled = self.games()
-            if not self.state.story_config_migrated and "story" in enabled and not INTERACTIVE_STORIES.intersection(enabled):
-                index = enabled.index("story") + 1
-                enabled[index:index] = ["serial_story", "roleplay"]
-            removed_setting = "rps_best_of" in self.config
-            self.config.pop("rps_best_of", None)
-            if original != enabled or removed_setting:
-                self.config["games"] = enabled
-                if hasattr(self.config, "save_config_async"):
-                    await self.config.save_config_async()
-            self.state.story_config_migrated = True
-        self.state.retire_unavailable_games(GAMES, now)
-        self.state.expire(now)
-        self.state.restore_available_rooms(self.games(), now)
+        await self.migrate_game_settings()
         for scope, room in list(self.state.rooms.items()):
+            if room.phase == "ending":
+                self.finish_room(room, room.last_public or "上一局先收起来了，想玩可以再开。")
+                self.state.rooms.pop(scope)
+        enabled = self.games()
+        self.state.retire_unavailable_games(enabled, now)
+        self.state.expire(now)
+        self.state.restore_available_rooms(enabled, now)
+        for room in self.state.rooms.values():
             room.channel = "web"
             if room.phase == "playing":
                 room.phase = "paused"
@@ -114,9 +130,6 @@ class PlayTogether(Star):
                 room.ai_due = 0
                 room.expires = now + room.retention
                 room.revision += 1
-            if room.phase == "ending":
-                self.finish_room(room, room.last_public or "上一局先收起来了，想玩可以再开。")
-                self.state.rooms.pop(scope)
         self.state.last_active = self.state.last_active or now
         self.state.next_invite = max(self.state.next_invite, now + (60 if self.state.next_invite else self.delay()))
         await self.persist()
@@ -378,11 +391,7 @@ class PlayTogether(Star):
                                 result=result, story_line=story_line)
 
     def finish_room(self, room, result):
-        snapshot = public_room(room)
-        snapshot["phase"] = "finished"
-        snapshot["last_reply"] = result
-        snapshot["requests"] = list(room.seen)
-        self.state.finish(room, result, time.time(), snapshot)
+        self.state.finish(room, result, time.time())
 
     def create_room(self, scope, origin, key, player, label, *, result=None, story_line="", channel="web", message_id=""):
         speech = self.speeches.pop(scope, None)
@@ -397,9 +406,13 @@ class PlayTogether(Star):
             task = self.workers.get(scope)
             if task and not task.done() and scope not in self.sending:
                 task.cancel()
+        handler = GAMES[key]
+        target = self.result_for(origin, player) if player else None
+        last = target.last_room if target and target.last_game == key else {}
+        data = handler.restart(self.options(), random, last.get("view", {})) if last else handler.start(self.options(), random)
         room = Room(scope, origin, key, "playing", time.time(),
                     time.time() + self.setting("game_idle_minutes", 15, 2, 120) * 60,
-                    player_id=player, player_name=label, data=GAMES[key].start(self.options(), random),
+                    player_id=player, player_name=label, data=data,
                     retention=self.setting("save_days", 7, 1, 30) * 86400)
         self.state.rooms[scope] = room
         self.touch(room.origin, broadcast=result is None)

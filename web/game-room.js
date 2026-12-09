@@ -8,6 +8,8 @@ const results = {
   draw: "这局打成平手。",
   story_finished: "故事写完了。",
   divination_finished: "已成卦。",
+  tarot_finished: "抽牌完成。",
+  chain_complete: "接龙挑战完成。",
   stopped: "这局已收起。",
 };
 
@@ -24,13 +26,15 @@ export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender 
   let renderToken = 0;
   let viewSignature;
   let controlsSignature;
+  let displayedRoom;
+  let loadedPictureRoom;
 
   start.addEventListener("click", () => {
     if (startKey) send("start", startKey);
   });
 
   function renderWelcome(invite, game, occupied, hasGames) {
-    startKey = occupied ? "" : invite?.game || game?.key || "";
+    startKey = occupied ? "" : game?.key || invite?.game || "";
     const name = game?.name || invite?.name;
     get("welcome-icon").textContent = occupied ? "✦" : game?.icon || "✦";
     get("welcome-title").textContent = occupied ? "游戏桌暂被占用"
@@ -57,8 +61,16 @@ export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender 
   async function renderView(room) {
     const token = ++renderToken;
     if (room && activeRenderer?.roomId === room.id && activeRenderer.script === room.script && activeRenderer.update) {
-      activeRenderer.update(room);
-      return;
+      try {
+        activeRenderer.update(room);
+        return;
+      } catch {
+        activeRenderer.destroy?.();
+        root.replaceChildren();
+        activeRenderer = { ...renderText(room), roomId: room.id, script: room.script };
+        afterRender();
+        return;
+      }
     }
     activeRenderer?.destroy?.();
     activeRenderer = null;
@@ -78,6 +90,12 @@ export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender 
           move: value => send("move", typeof value === "string" ? value : JSON.stringify(value)),
           action: send,
           request,
+          pictureLoaded(loaded) {
+            if (displayedRoom?.id !== room.id) return;
+            loadedPictureRoom = loaded ? room.id : null;
+            renderControls(displayedRoom, displayedRoom.phase === "finished");
+            afterRender();
+          },
         });
       } else renderer = renderText(room);
       activeRenderer = { ...renderer, roomId: room.id, script: room.script };
@@ -107,12 +125,13 @@ export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender 
     }
 
     const form = el("form", "game-form");
+    form.dataset.room = room.id;
     const numeric = controls.type === "number";
     const input = el(numeric ? "input" : "textarea");
     input.setAttribute("aria-label", controls.placeholder || "这一步的操作");
     input.placeholder = controls.placeholder || "这一步想怎么出招？";
     input.required = true;
-    input.maxLength = 4000;
+    input.maxLength = controls.max_length ?? 4000;
     const kind = `game:${room.id}`;
     input.value = getDraft(kind);
     input.addEventListener("input", () => saveDraft(kind, input.value));
@@ -129,16 +148,20 @@ export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender 
     form.addEventListener("submit", async event => {
       event.preventDefault();
       const text = input.value.trim();
-      if (text && await send("move", text) && input.value.trim() === text) {
-        input.value = "";
-        saveDraft(kind, "");
-      }
+      if (!text || !await send("move", text)) return;
+      // A newly required first letter or a narrowed number range can replace the form.
+      const currentForm = inputArea.querySelector(".game-form");
+      const currentInput = currentForm?.dataset.room === room.id ? currentForm.elements[0] : input;
+      if (currentInput.value.trim() !== text) return;
+      currentInput.value = "";
+      saveDraft(kind, "");
     });
     inputArea.append(form);
   }
 
   function renderControls(room, finished) {
-    const signature = JSON.stringify([room?.id, room?.phase, room?.controls, finished, room?.outcome]);
+    const waitingForPicture = room?.game === "idiom_picture" && loadedPictureRoom !== room.id;
+    const signature = JSON.stringify([room?.id, room?.phase, room?.controls, finished, room?.outcome, waitingForPicture]);
     if (signature === controlsSignature) return;
     controlsSignature = signature;
     const restoreFocus = actions.contains(document.activeElement);
@@ -154,7 +177,7 @@ export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender 
       inputArea.append(button(room.controls?.again_label || "再来一局", "primary", () => send("again", room.game)));
     } else if (active) {
       if (room.phase === "paused") inputArea.append(button("继续游戏", "primary", () => send("resume")));
-      if (room.phase === "playing") renderInput(room);
+      if (room.phase === "playing" && !waitingForPicture) renderInput(room);
 
       function addAction(label, action, className = "", interrupts = false) {
         const control = button(label, className, () => {
@@ -165,9 +188,9 @@ export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender 
         if (interrupts) control.dataset.interrupt = "true";
         menu.append(control);
       }
-      addAction("提示", "hint");
+      if (!waitingForPicture) addAction("提示", "hint");
       if (room.phase === "playing") addAction("暂停", "pause", "", true);
-      addAction(room.controls?.concede_label || "结束这局", "concede");
+      if (!waitingForPicture) addAction(room.controls?.concede_label || "结束这局", "concede");
       addAction("收起这局", "stop", "danger", true);
     }
     if (restoreFocus) (active ? actions.querySelector("summary") : get(room ? "room-name" : "welcome-title")).focus({ preventScroll: true });
@@ -178,10 +201,13 @@ export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender 
     update(room, game, { finished, occupied, hasGames }) {
       const liveRoom = !occupied && room && room.phase !== "invite" ? room : null;
       const signature = JSON.stringify([liveRoom?.id, room?.id, room?.revision, room?.phase, room?.last_reply,
-        room?.outcome, room?.view?.can_illustrate, room?.view?.can_archive, finished, occupied,
+        room?.outcome, room?.view?.can_illustrate, room?.view?.can_archive, room?.view?.picture_ready,
+        room?.view?.picture_problem, finished, occupied,
         game?.key, game?.name, game?.icon, game?.description, hasGames]);
       if (signature === viewSignature) return;
       viewSignature = signature;
+      if (displayedRoom?.id !== liveRoom?.id) loadedPictureRoom = null;
+      displayedRoom = liveRoom;
       const welcome = get("welcome-stage");
       const leavingWelcome = Boolean(liveRoom && welcome.contains(document.activeElement));
       welcome.hidden = Boolean(liveRoom);

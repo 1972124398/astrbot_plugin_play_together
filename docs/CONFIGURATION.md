@@ -22,11 +22,11 @@
 
 朗读会保存正在听的章节和已播完的段落。同一浏览器还会记住段内播放位置和语速。章节目录可以回听旧章，段落按钮可以回听已读片段或返回当前进度。听完后可续写或粘贴下一章。回到原聊天时，模型可以接住同一玩家最近 30 分钟实际听过的讲述和插话。
 
-## 文学创作与故事图片生成
+## 文学创作与图片生成
 
 「文学创作」可以单独选 AstrBot 中的写作模型，并设置语言、文风、长篇单章字数、章节上限和写作等待时间。故事接龙、长篇故事和角色扮演会使用这个模型。在原私聊可开启「沿用文学艺术的写作设置」补齐留空的写作配置。朗读页的现写小说也能使用陪它玩里选择的写作模型，或使用独立的小说模型或自定义 API。
 
-「故事图片生成」默认关闭。选择「文学艺术」可复用已经配置的绘画后端。也可在陪它玩直接配置 OpenAI 兼容生图或 Stable Diffusion WebUI。OpenAI 兼容模式还需要模型 ID，接口需支持 `/images/generations`。WebUI 使用当前加载的模型，接口为 `/sdapi/v1/txt2img`。生成由玩家在本章插图窗口手动触发，最近生成的图片可以在当前服务运行期间重看。
+「故事与成语图片生成」默认关闭。选择「文学艺术」可复用已经配置的绘画后端。也可在陪它玩直接配置 OpenAI 兼容生图或 Stable Diffusion WebUI。OpenAI 兼容模式还需要模型 ID，接口需支持 `/images/generations`。WebUI 使用当前加载的模型，接口为 `/sdapi/v1/txt2img`。猜成语只使用外接模型生成的题图，选「文学艺术」时需使用 0.3.7 或更新版本并配置外接绘画后端。
 
 ## 通用配置
 
@@ -42,7 +42,7 @@
 | web_relay_url | 空 | 可选云服务器入口，例如 `https://play.example.com/play`；非空时替代 web_public_url，本地主动连接 |
 | web_relay_key | 空 | 云端 relay.env 中的 PLAY_RELAY_KEY，独立于模型密钥 |
 | save_days | 7 | 暂停游戏保留天数和邀请有效天数 |
-| games | number,story,serial_story,roleplay,gomoku,xiangqi,coin_cast,fortune | 默认开放八种玩法。升级时原先勾选的猜拳改为两项占卜。已有故事接龙的配置首次升级会加入长篇故事和角色扮演，此后可以分别勾选 |
+| games | number,idiom_chain,idiom_picture,story,serial_story,roleplay,gomoku,xiangqi,coin_cast,fortune | 默认开放十种玩法。由 0.17 的完整游戏列表升级时会加入两项成语游戏，已有自选列表可在这里勾选。停用玩法并重载会归档当前进度 |
 | provider_id | 空 | 留空跟随邀请会话模型 |
 | model_voice | true | 规则结果由人格化模型接话，关闭则本地事实话术；故事和聊天仍使用模型 |
 | web_game_voice_enabled | true | 在游戏页提供可随时开关的麦克风按钮 |

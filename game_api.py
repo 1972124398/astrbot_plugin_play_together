@@ -63,6 +63,9 @@ class Game:
     def concede(self, data):
         return Turn("这局先放在这里，下次再一起玩。", "relaxed", True, "stopped")
 
+    def restart(self, config, rng, previous_view):
+        return self.start(config, rng)
+
     async def prepare_start(self, data, job, speak):
         """Optional AI initiative before the opening (e.g. a story seed)."""
 

@@ -130,7 +130,7 @@ def local_turn(facts, finished=False, outcome=""):
 
 class ThreeCoinGame(Game):
     name = "三钱起卦"
-    aliases = {"三枚铜钱", "三钱法", "起卦"}
+    aliases = {"三枚铜钱", "三钱法", "起卦", "问卦", "一事一卦"}
     description = "掷三枚铜钱或录入实掷，逐爻画出本卦与变卦。"
     icon = "☰"
     web_script = "games/divination.js"

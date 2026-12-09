@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from astrbot_plugin_play_together.divination import cast_result, hexagram
 from astrbot_plugin_play_together.games import GAMES, choose_game, game_key
+from astrbot_plugin_play_together.idioms import WORDS
 from astrbot_plugin_play_together.state import PlayState, Room, Store
 
 
@@ -69,14 +70,19 @@ class GameTests(unittest.TestCase):
         self.assertFalse(game.advance(data, '{"topic":[]}', rng).finished)
         self.assertFalse(game.advance(data, '{"topic":"unknown"}', rng).finished)
         self.assertFalse(game.advance(data, '{"topic":"work","question":123}', rng).finished)
-        self.assertEqual(data["casts"], [])
-        turn = game.advance(data, '{"topic":"work","question":" 下周先做什么？ "}', rng)
+        self.assertEqual(data["picked"], [])
+        self.assertNotIn("deck", game.public(data))
+        turn = game.advance(data, '{"spread":"single","topic":"work","question":" 下周先做什么？ "}', rng)
+        self.assertFalse(turn.finished)
+        self.assertEqual(game.public(data)["cards"], [])
+        self.assertFalse(game.advance(data, '{"slot":true}', rng).finished)
+        turn = game.advance(data, '{"slot":0}', rng)
         view = game.public(data)
         self.assertTrue(turn.finished)
         self.assertEqual(view["topic"], "事业与合作")
         self.assertEqual(view["question"], "下周先做什么？")
-        self.assertEqual(len(view["lines"]), 6)
-        self.assertTrue(view["primary"]["guidance"])
+        self.assertEqual(len(view["cards"]), 1)
+        self.assertTrue(view["cards"][0]["interpretation"])
         game.advance(data, '{"topic":"general"}', rng)
         self.assertEqual(game.public(data), view)
 
@@ -95,9 +101,41 @@ class GameTests(unittest.TestCase):
     def test_registered_games_and_aliases_allow_rotation(self):
         self.assertIsNone(game_key("猜拳"))
         self.assertEqual(game_key("三钱法"), "coin_cast")
-        self.assertEqual(game_key("问卦"), "fortune")
+        self.assertEqual(game_key("问卦"), "coin_cast")
+        self.assertEqual(game_key("算命占卜"), "fortune")
         self.assertEqual(game_key("故事接龙"), "story")
         self.assertEqual(choose_game(["number", "fortune"], "number"), "fortune")
+
+    def test_idiom_chain_enforces_exact_tail_membership_and_no_reuse(self):
+        game = GAMES["idiom_chain"]
+        data = {"chain": ["一心一意"], "rounds": 0}
+        for word in ("", "心想事成", "意猫打鼓"):
+            self.assertFalse(game.advance(data, word, random).finished)
+        self.assertEqual(data, {"chain": ["一心一意"], "rounds": 0})
+        game.advance(data, "「意气风发」", random.Random(2))
+        self.assertEqual(data["chain"][1], "意气风发")
+        self.assertEqual(data["chain"][2][0], "发")
+        data = {"chain": ["心口如一", "一心一意", "意气风发", "发扬光大", "大快人心"], "rounds": 2}
+        self.assertIn("已经接过", game.advance(data, "心口如一", random).facts)
+        self.assertEqual(data["rounds"], 2)
+        self.assertTrue(all(len(word) == 4 for word in WORDS))
+
+    def test_picture_hints_guesses_and_reveal(self):
+        game = GAMES["idiom_picture"]
+        data = {"answer": "画蛇添足", "left": 5, "hints": 0, "revealed": False, "guesses": []}
+        self.assertNotIn("answer", game.public(data))
+        self.assertNotIn("画蛇添足", game.illustration_prompt(data))
+        game.advance(data, "蛇", random)
+        game.advance(data, "井底之蛙", random)
+        game.advance(data, "井底之蛙", random)
+        self.assertEqual(data["left"], 4)
+        game.hint(data)
+        self.assertIn("hint", game.public(data))
+        self.assertNotIn("first", game.public(data))
+        game.hint(data)
+        self.assertEqual(game.public(data)["first"], "画")
+        self.assertEqual(game.advance(data, "画蛇添足。", random).outcome, "user_won")
+        self.assertEqual(game.public(data)["answer"], "画蛇添足")
 
     def test_ignored_invitation_is_silently_retired_until_return(self):
         state = PlayState()

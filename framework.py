@@ -33,10 +33,22 @@ def public_room(room):
             "revision": room.revision, "player": room.player_name or "你", "updated": room.updated,
             "participants": [{"id": "human", "name": room.player_name or "你", "role": "human"},
                              {"id": "ai", "name": "伙伴", "role": "ai"}],
-            "last_reply": room.last_public, "outcome": room.outcome,
+            "last_reply": "" if room.phase == "invite" else room.last_public, "outcome": room.outcome,
             "view": copy.deepcopy(game.public(room.data, "human")) if ready else {},
             "controls": game.controls(room.data) if ready else {},
             "messages": copy.deepcopy(room.messages), "script": game.web_script}
+
+
+def finished_room(room, result):
+    try:
+        snapshot = public_room(room)
+    except (KeyError, TypeError, ValueError):
+        # Older saves may have a game that was removed or an incomplete ruleset.
+        snapshot = {"id": room.uid, "game": room.game, "revision": room.revision,
+                    "updated": room.updated, "messages": copy.deepcopy(room.messages),
+                    "view": {}, "controls": {}, "script": ""}
+    return {**snapshot, "phase": "finished", "last_reply": result,
+            "outcome": room.outcome or "stopped", "requests": list(room.seen)}
 
 
 def model_game(value):

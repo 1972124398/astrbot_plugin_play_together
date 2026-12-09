@@ -1,10 +1,14 @@
-"""Authenticated, on-demand illustrations for published story chapters."""
+"""Authenticated, on-demand illustrations for story chapters and picture puzzles."""
 
 import asyncio
 import base64
 import binascii
 import ipaddress
 import json
+import os
+import re
+import tempfile
+import time
 from collections import OrderedDict
 from urllib.parse import urlsplit
 
@@ -12,10 +16,13 @@ import aiohttp
 
 from .framework import ActionError
 from .interactive_story import INTERACTIVE_STORIES, bounded_int
+from .word_games import IdiomPicture
 
 ILLUSTRATION_PATH = "/api/games/story/illustration"
+IDIOM_PICTURE_PATH = "/api/games/idiom-picture/illustration"
 MAX_IMAGE = 2 * 1024 * 1024
 IMAGE_SIZES = {"方形": (1024, 1024), "横幅": (1536, 1024), "竖幅": (1024, 1536)}
+ROOM_ID = re.compile(r"[a-f0-9]{32}")
 
 
 class PublicResolver(aiohttp.ThreadedResolver):
@@ -92,6 +99,8 @@ class WebStoryMedia:
         self.service = service
         self.cache = OrderedDict()
         self.active = {}
+        self.picture_dir = service.plugin.store.path.parent / "idiom-pictures"
+        self.last_picture_cleanup = 0
 
     async def stop(self):
         tasks = list(self.active.values())
@@ -112,15 +121,58 @@ class WebStoryMedia:
                     (backend == "Stable Diffusion WebUI" or
                      (backend == "OpenAI 兼容" and str(options.get("model") or "").strip())))
 
-    def literary_renderer(self, access):
+    def literary_renderer(self, access, *, strict=False):
         if access.player_id and self.options().get("backend") == "文学艺术":
             peer = self.service.plugin.literary_peer(access.origin, "room_models")
-            if "绘画" in getattr(peer, "config", {}).get("kinds", ["绘画"]):
-                return getattr(peer, "companion_room_illustration", None)
+            config = getattr(peer, "config", {})
+            if "绘画" in config.get("kinds", ["绘画"]):
+                if strict:
+                    if config.get("painting", {}).get("backend") in {"阿里云百炼", "OpenAI 兼容", "Stable Diffusion WebUI"}:
+                        return getattr(peer, "companion_room_puzzle_image", None)
+                else:
+                    return getattr(peer, "companion_room_illustration", None)
         return None
 
-    def available(self, access):
-        return self.enabled or bool(self.literary_renderer(access))
+    def available(self, access, *, strict=False):
+        return self.enabled or bool(self.literary_renderer(access, strict=strict))
+
+    def picture_ready(self, room_id):
+        return bool(ROOM_ID.fullmatch(room_id) and (self.picture_dir / f"{room_id}.image").is_file())
+
+    def saved_picture(self, room_id):
+        try:
+            path = self.picture_dir / f"{room_id}.image"
+            with path.open("rb") as stream:
+                return encode_image(stream.read(MAX_IMAGE + 1))
+        except FileNotFoundError:
+            return ""
+
+    def save_picture(self, room_id, raw):
+        self.picture_dir.mkdir(exist_ok=True)
+        fd, path = tempfile.mkstemp(dir=self.picture_dir)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(raw)
+            os.replace(path, self.picture_dir / f"{room_id}.image")
+        finally:
+            if os.path.exists(path):
+                os.unlink(path)
+        now = time.time()
+        if now - self.last_picture_cleanup >= 3600:
+            self.last_picture_cleanup = now
+            for image in self.picture_dir.glob("*.image"):
+                try:
+                    if image.stat().st_mtime < now - 30 * 86400:
+                        image.unlink()
+                except OSError:
+                    continue
+
+    def picture_problem(self, access):
+        if self.available(access, strict=True):
+            return ""
+        if self.options().get("backend") == "文学艺术":
+            return "请在私聊启用文学艺术 0.3.7 或更新版本，并选用外接绘画模型。"
+        return "请在「故事与成语图片生成」配置生图接口和模型。"
 
     def chapter(self, access, room_id, index):
         if not access.player_id or not isinstance(room_id, str) or type(index) is not int or index < 0:
@@ -157,36 +209,86 @@ class WebStoryMedia:
             raise ActionError("请选择当前故事里的章节。", 400)
         room_id, index = body.get("room"), body.get("chapter")
         premise, chapter = self.chapter(access, room_id, index)
-        key = (room_id, index)
+        prompt = (f"为小说绘制一张插图。故事设定：{premise[:400]}。本章《{chapter['title']}》：{chapter['text'][-1500:]}。"
+                  "选择有代表性的一个镜头，画面内不绘制文字。")
+        image = await self.render_image(request, (room_id, index), prompt, lambda: self.chapter(access, room_id, index))
+        return self.service.http.json_response({"image": image})
+
+    def picture_room(self, access, room_id, create=False):
+        if not access.player_id or not isinstance(room_id, str) or not ROOM_ID.fullmatch(room_id):
+            raise ActionError("请选择当前词题。", 400)
+        room = self.service.plugin.state.rooms.get(access.scope)
+        if room and room.uid == room_id and room.player_id == access.player_id and room.game == "idiom_picture":
+            if create and room.phase != "playing":
+                raise ActionError("请继续答题后再生成图片。", 409)
+            return room
+        target = self.service.last_target(access)
+        previous = target.last_room if target and target.last_player == access.player_id else {}
+        if not create and previous.get("id") == room_id and previous.get("game") == "idiom_picture":
+            return None
+        raise ActionError("这个词题已无法访问。", 404)
+
+    async def picture_state(self, request):
+        access = request[self.service.game_access_key]
+        room_id = request.query.get("room")
+        self.picture_room(access, room_id)
+        return self.service.http.json_response({"image": self.saved_picture(room_id)})
+
+    async def picture_action(self, request):
+        access = request[self.service.game_access_key]
+        if request.content_type != "application/json":
+            raise ActionError("请从答题页生成图片。", 415)
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise ActionError("请选择当前词题。", 400)
+        room_id = body.get("room")
+        room = self.picture_room(access, room_id, create=True)
+        prompt = IdiomPicture.illustration_prompt(room.data)
+        image = await self.render_image(request, (room_id, "idiom"), prompt,
+                                        lambda: self.picture_room(access, room_id), strict=True)
+        return self.service.http.json_response({"image": image})
+
+    async def render_image(self, request, key, prompt, check_current, *, strict=False):
+        access = request[self.service.game_access_key]
+        if strict and (saved := self.saved_picture(key[0])):
+            return saved
         if key in self.cache:
             self.cache.move_to_end(key)
-            return self.service.http.json_response({"image": self.cache[key]})
-        if not self.available(access):
-            raise ActionError("请先在「故事图片生成」中配置后端与模型。", 409)
+            return self.cache[key]
+        if strict and (problem := self.picture_problem(access)):
+            raise ActionError(problem, 409)
+        if not self.available(access, strict=strict):
+            raise ActionError("请先在「故事与成语图片生成」中配置后端与模型。", 409)
         if access.scope in self.active or len(self.active) >= 4:
             raise ActionError("还有插图正在生成，稍等片刻再试。", 409)
         self.active[access.scope] = asyncio.current_task()
         try:
-            image = encode_image(await self.generate(premise, chapter, access))
-            self.chapter(access, room_id, index)
+            style = str(self.options().get("style") or "").strip()[:350]
+            raw = await self.generate(f"{prompt}画风：{style}。" if style else prompt, access, strict=strict)
+            image = encode_image(raw)
+            _, current_access = self.service.authenticate(request)
+            if current_access is not access:
+                raise ActionError("邀请已失效，请从原聊天重新进入。", 401)
+            check_current()
+            if strict:
+                self.save_picture(key[0], raw)
+                return image
             self.cache[key] = image
             while len(self.cache) > 8:
                 self.cache.popitem(last=False)
-            return self.service.http.json_response({"image": image})
-        except (aiohttp.ClientError, TimeoutError, ValueError, TypeError, AttributeError, KeyError, IndexError, binascii.Error) as error:
-            raise ActionError("这一章的插图没有生成。请检查生图服务，稍后可以重试。", 502) from error
+            return image
+        except ActionError:
+            raise
+        except (aiohttp.ClientError, OSError, ValueError, TypeError, AttributeError, KeyError, IndexError, binascii.Error) as error:
+            raise ActionError("图片没有生成。请检查生图服务，稍后可以重试。", 502) from error
         finally:
             self.active.pop(access.scope, None)
 
-    async def generate(self, premise, chapter, access):
+    async def generate(self, prompt, access, *, strict=False):
         options = self.options()
-        style = str(options.get("style") or "").strip()[:350]
-        prompt = (f"为小说绘制一张插图。风格：{style or '有氛围的小说插画'}。"
-                  f"故事设定：{premise[:400]}。本章《{chapter['title']}》：{chapter['text'][-1500:]}。"
-                  "选择有代表性的一个镜头，画面内不绘制文字。")
         limit = bounded_int(options.get("timeout_seconds"), 90, 15, 150)
         if options.get("backend") == "文学艺术":
-            renderer = self.literary_renderer(access)
+            renderer = self.literary_renderer(access, strict=strict)
             if not renderer:
                 raise ActionError("请在原私聊开启文学艺术的绘画联动。", 409)
             try:

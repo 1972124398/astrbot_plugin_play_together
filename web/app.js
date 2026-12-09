@@ -12,6 +12,7 @@ let current = null;
 let sending = false;
 let connected = false;
 let appliedStamp = 0;
+let stateId = "";
 let renderedMessages = "";
 let lastBusy = false;
 let pending = null;
@@ -26,7 +27,8 @@ let gameEvents = [];
 let switchRequest = null;
 let quickGame = "";
 let invitationToken = "";
-const pendingKey = `play-together-pending:${location.pathname}`;
+let preferInvitation = false;
+let resultBeforeInvitation;
 const library = gamePicker($, selectGame, canChooseGame);
 const gameTable = gameRoom($, { send, request, getDraft, saveDraft, afterRender: setDisabled });
 const chatFeed = createChatFeed($("messages"), $("chat-messages"), $("chat-empty"), $("chat-latest"), clearUnread);
@@ -63,6 +65,9 @@ async function request(path, body, { signal, chunk = false, audio = false, query
     const url = new URL(`./api/${path}`, location.href);
     if (standalone) url.searchParams.set("mode", "voice");
     for (const [key, value] of Object.entries(query || {})) url.searchParams.set(key, value);
+    if (conversationId && (path === "action" || path.startsWith("games/"))) {
+      url.searchParams.set("conversation", conversationId);
+    }
     const response = await fetch(url, {
       method: body === undefined ? "GET" : chunk ? "PUT" : "POST", credentials: "same-origin", cache: "no-store",
       headers: body === undefined ? {} : { "Content-Type": chunk ? "application/octet-stream" : "application/json" },
@@ -87,7 +92,8 @@ async function request(path, body, { signal, chunk = false, audio = false, query
 }
 
 function storage(action, value, lane = "game") {
-  const key = lane === "chat" ? `${pendingKey}:chat` : pendingKey;
+  if (!conversationId) return null;
+  const key = `play-together-pending:${location.pathname}:${conversationId}:${lane}`;
   try {
     if (action === "get") return JSON.parse(sessionStorage.getItem(key) || "null");
     if (action === "clear") sessionStorage.removeItem(key);
@@ -105,7 +111,7 @@ function notice(text, retry = false) {
 }
 
 function status(text) {
-  $("connection").textContent = text;
+  if ($("connection").textContent !== text) $("connection").textContent = text;
   $("presence").dataset.connected = String(connected);
 }
 
@@ -129,7 +135,8 @@ function clearUnread() {
 
 function setDisabled() {
   gameTable.syncAvailability(current, sending);
-  library.syncAvailability();
+  library.syncAvailability(current?.occupied ? "这张桌正在使用，可以先浏览游戏。" :
+    current?.busy || sending ? "这一步完成后可以切换游戏。" : "");
   $("chat-text").disabled = !current?.can_chat;
   $("chat-form").querySelector("button").disabled = chatSending || !current?.can_chat;
   document.querySelectorAll(".quick-message").forEach(node => { node.disabled = chatSending || !current?.can_chat; });
@@ -192,18 +199,24 @@ function renderMessages(messages = []) {
 
 function apply(value) {
   if (value.stamp < appliedStamp) return;
+  if (value.unchanged && (!current || value.state_id !== stateId)) return;
   appliedStamp = value.stamp || appliedStamp;
+  connected = true;
+  status("伙伴在这里");
+  if (value.unchanged) return;
+  stateId = value.state_id || "";
   current = value;
-  if (conversationId !== value.conversation_id) {
+  const changedConversation = conversationId !== value.conversation_id;
+  if (changedConversation) {
     voice.stop();
     conversationId = value.conversation_id || "";
     knownMessageIds = null; unreadCount = 0; renderedMessages = "";
+    pending = standalone ? null : storage("get");
+    chatPending = storage("get", null, "chat");
     chatFeed.reset();
     $("chat-text").value = getDraft("chat");
     $("unread").hidden = true;
   }
-  connected = true;
-  status("伙伴在这里");
   const modeAvailable = !standalone || value.can_dialogue;
   $("entry").hidden = modeAvailable;
   $("space").hidden = !modeAvailable;
@@ -216,22 +229,29 @@ function apply(value) {
   } else renderPlay(value);
   renderMessages(value.messages || []);
   if (lastBusy && !value.busy && !sending && !pending && !chatPending) notice("");
+  if (changedConversation) pendingNotice();
   lastBusy = value.busy;
   setDisabled();
 }
 
 function renderPlay(value) {
-  library.update(value.games, value.room);
-  const room = value.room || value.previous;
-  const definition = value.games.find(item => item.key === (room?.game || value.suggested_game));
-  const finished = !value.room && Boolean(value.previous) && !value.occupied;
-  gameEvents = (value.occupied ? [] : room?.messages || []).filter(item => item.kind === "game" || item.role === "system");
+  const recommended = value.games.find(item => item.key === value.suggested_game);
+  const active = value.room && value.room.phase !== "invite";
+  if (active || !recommended || value.previous?.id !== resultBeforeInvitation) preferInvitation = false;
+  const result = !active && !preferInvitation ? value.previous : null;
+  const room = result || value.room;
+  library.update(value.games, value.room, recommended?.key);
+  const definition = room?.phase === "invite" && recommended ? recommended :
+    value.games.find(item => item.key === (room?.game || value.suggested_game));
+  const finished = Boolean(result);
+  const occupied = value.occupied && !finished;
+  gameEvents = (occupied ? [] : room?.messages || []).filter(item => item.kind === "game" || item.role === "system");
   const event = [...gameEvents].reverse().find(item => item.role !== "human");
   $("game-moment").hidden = !event;
   $("moment-text").textContent = event?.text || "";
   if ($("feedback-dialog").open) feedbackReader.update(gameEvents.map(readerEntry));
   renderQuickMessages(definition);
-  gameTable.update(room, definition, { finished, occupied: value.occupied, hasGames: Boolean(value.games.length) });
+  gameTable.update(room, definition, { finished, occupied, hasGames: Boolean(value.games.length) });
 }
 
 async function refresh() {
@@ -239,20 +259,20 @@ async function refresh() {
   refreshInFlight = true;
   try {
     const recovering = !connected;
-    apply(await request("state"));
+    apply(await request("state", undefined, { query: { since: stateId } }));
     if (recovering && !pending && !sending && !chatPending) notice("");
   } catch (error) {
     connected = false;
     status("等网络回来，再接着玩");
     if (error.status === 401 || error.status === 403) {
       current = null;
+      stateId = "";
       setDisabled();
       $("space").hidden = true; $("entry").hidden = false;
       selectPane(false);
       $("chat-toggle").hidden = true;
       $("open-library").hidden = true;
-      if ($("library-dialog").open) $("library-dialog").close();
-      if ($("switch-dialog").open) $("switch-dialog").close("cancel");
+      for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close("cancel");
       $("entry-text").textContent = error.message;
       status("从聊天邀请回来吧");
     } else notice(error.message, Boolean(pending || chatPending));
@@ -280,12 +300,18 @@ async function sendChat(value = "") {
   chatSending = true; setDisabled(); notice(""); renderMessages(current.messages || []);
   chatFeed.show();
   let ok = false;
+  const owner = conversationId;
   try {
     const response = await request("action", chatPending);
+    if (conversationId !== owner) return false;
     chatPending = null; storage("clear", null, "chat"); apply(response); ok = true;
   } catch (error) {
+    if (conversationId !== owner) return false;
     if (error.status && error.status < 500) { chatPending = null; storage("clear", null, "chat"); }
     notice(error.message, Boolean(chatPending));
+    if (error.status === 409) {
+      try { apply(await request("state")); } catch { /* The next poll will retry. */ }
+    }
   } finally {
     chatSending = false; setDisabled(); renderMessages(current?.messages || []);
   }
@@ -322,10 +348,13 @@ async function submitPending() {
   if (!pending || sending) return false;
   sending = true; notice(""); setDisabled(); status("正在接上这一步");
   let success = false;
+  const owner = conversationId;
   try {
     const value = await request("action", pending);
+    if (conversationId !== owner) return false;
     pending = null; storage("clear"); apply(value); success = true;
   } catch (error) {
+    if (conversationId !== owner) return false;
     if (error.status && error.status < 500) { pending = null; storage("clear"); }
     notice(error.message, Boolean(pending));
     if (error.status === 409) {
@@ -356,8 +385,9 @@ $("chat-form").addEventListener("submit", async (event) => {
   const text = input.value.trim();
   if (!text || chatSending) return;
   input.value = ""; saveDraft("chat", "");
+  const owner = conversationId;
   const sent = await send("chat", text);
-  if (!sent && !chatPending && !input.value) { input.value = text; saveDraft("chat", text); }
+  if (!sent && conversationId === owner && !chatPending && !input.value) { input.value = text; saveDraft("chat", text); }
 });
 $("chat-text").addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); $("chat-form").requestSubmit(); }
@@ -434,6 +464,10 @@ window.addEventListener("online", () => refresh());
 window.addEventListener("hashchange", () => { if (location.hash) location.reload(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 
+function pendingNotice() {
+  notice(pending || chatPending ? "刚才的操作还在等确认，可以接着完成。" : "", true);
+}
+
 async function boot() {
   const token = location.hash.slice(1) || invitationToken;
   if (token) {
@@ -443,16 +477,16 @@ async function boot() {
     try {
       const state = await request("session", { token });
       invitationToken = "";
-      if (!standalone) { pending = null; storage("clear"); }
-      chatPending = null; storage("clear", null, "chat"); appliedStamp = 0; apply(state); notice("");
+      preferInvitation = Boolean(state.suggested_game && (!state.room || state.room.phase === "invite"));
+      resultBeforeInvitation = state.previous?.id;
+      appliedStamp = 0; apply(state); pendingNotice();
     } catch (error) {
+      if (error.status === 401 || error.status === 403) invitationToken = "";
       $("entry").hidden = false; $("entry-text").textContent = error.message; status("从聊天邀请回来吧");
     }
   } else {
-    if (!standalone) pending = storage("get");
-    chatPending = storage("get", null, "chat");
     await refresh();
-    if ((pending || chatPending) && current) notice("刚才的操作还在等确认，可以接着完成。", true);
+    if (current && (pending || chatPending)) pendingNotice();
   }
 }
 
