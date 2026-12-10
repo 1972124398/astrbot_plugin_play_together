@@ -23,6 +23,7 @@ from .framework import ActionError, public_room, committed_scene
 from .interactive_story import CHAPTER_SYSTEM, INTERACTIVE_STORIES, bounded_int, writing_options, writing_text
 from .interop import CompanionLink, conversation_key, event_kind, human_dialogue, message_text
 from .literary_room import story_for_player
+from .model_options import configure_model_choices
 from .prompts import INVITE_SYSTEM, MODEL_PLAY_HINT, STORY_OPEN_SYSTEM, STORY_SYSTEM, VOICE_SYSTEM, parse_invite
 from .runtime import Runtime, short_dialogue
 from .state import PlayState, Room, Store, Target
@@ -112,6 +113,7 @@ class PlayTogether(Star):
         self.state.word_games_config_migrated = True
 
     async def initialize(self):
+        await configure_model_choices(self.config)
         now = time.time()
         await self.migrate_game_settings()
         for scope, room in list(self.state.rooms.items()):

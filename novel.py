@@ -352,7 +352,7 @@ class WebNovel:
         parsed = urlsplit(base)
         if (not model or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment
                 or parsed.scheme not in {"http", "https"}):
-            raise ActionError("请检查小说写作 API 的 HTTP(S) 地址与模型 ID。", 409)
+            raise ActionError("请检查小说写作 API 地址，并在插件设置中选择写作模型。", 409)
         endpoint = base.rstrip("/")
         if not endpoint.endswith("/chat/completions"):
             endpoint += "/chat/completions"
