@@ -405,6 +405,8 @@ class PlayState:
     memory_duel_games_config_migrated: bool = False
     dots_boxes_games_config_migrated: bool = False
     idiom_wordle_games_config_migrated: bool = False
+    nonogram_games_config_migrated: bool = False
+    checkers_games_config_migrated: bool = False
 
     @classmethod
     def from_dict(cls, data):
@@ -419,6 +421,8 @@ class PlayState:
                     "number_bomb_games_config_migrated", "memory_duel_games_config_migrated",
                     "dots_boxes_games_config_migrated",
                     "idiom_wordle_games_config_migrated",
+                    "nonogram_games_config_migrated",
+                    "checkers_games_config_migrated",
                     "workshop_stats"):
             if key in data:
                 setattr(state, key, data[key])

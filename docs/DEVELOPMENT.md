@@ -6,7 +6,7 @@
 
 所有游戏都在 Web 小屋执行。原平台只有邀请命令、可选的模型获取链接工具与自动邀约；不注册消息匹配或出招过滤器。普通聊天不因进行中的游戏被暂停、替换或取消。
 
-`main.py` 管理房间、逐局队列、AI、存档和邀请，`web_service.py` 将页面操作送入队列，`framework.py` 投影公开状态。`game_api.py` 定义游戏和分类合约，`games.py` 注册内置玩法。`web/app.js` 同步状态并协调界面，`web/game-picker.js` 负责游戏库，`web/game-room.js` 负责游戏桌、通用出招和专用模块的加载。
+`main.py` 管理房间、逐局队列、AI、存档和邀请，`web_service.py` 将页面操作送入队列，`framework.py` 投影公开状态。`game_api.py` 定义游戏和分类合约，`games.py` 注册内置玩法。`web/app.js` 同步状态并协调界面，`web/game-picker.js` 负责游戏库，`web/game-room.js` 负责游戏桌、通用出招和专用模块的加载；`web/feedback.js` 提供全局音效/触感，公共壳层还负责「玩法说明」「放弃本局」确认与切换玩法提示。
 
 一个会话范围对应一张游戏桌、一位人类玩家和 AI。每步复制私有状态，在副本上处理规则与 AI，再确认当前局号、版本仍有效才提交。页面使用操作 ID 去重，防止断网重试重复出招；换局和清理会话使迟到的旧回合失效。
 
@@ -20,6 +20,8 @@
 2. 在 `games.py` 末尾导入新类，`register_game("my_game", MyGame())`。类模块不要反向导入注册表。
 3. 将键与名称加入 `_conf_schema.json` 的 `games.options` / `games.labels`，在配置中勾选启用。
 4. 需要专用界面时添加 `web/games/my_game.js`，设置 `web_script="games/my_game.js"`；普通文字与选择玩法可复用通用控件。
+
+0.34.0 的 `nonogram`（数织，益智挑战，`NONOGRAM_KEYS=("nonogram",)`，仅单人/多人同乐）与 `checkers`（西洋跳棋，棋类对弈，`CHECKERS_KEYS=("checkers",)`，`framework.PVP_GAMES` 第 9 款）是现成范例：各自带专用 JS + 按玩法作用域命名的 CSS（`web/games/nonogram.js` + `web/games-nonogram.css`，`web/games/checkers.js` + `web/games-checkers.css`），并在 `games.py` 末尾 `register_game`。若新玩法要进 PvP，需要同时加入 `framework.PVP_GAMES`、`_conf_schema.json` 的默认顺序与迁移阶段（0.34 为 stage 16 `nonogram_games_config_migrated`、stage 17 `checkers_games_config_migrated`）、`/play_multi` 的静态文案/测试与 `snapshot.games[].pvp` 断言；不改 PvP 名单的玩法自动可开多人同乐。
 
 | 方法或属性 | 用途 |
 | --- | --- |
@@ -60,7 +62,7 @@
 {"type":"custom"}  # 专用棋盘、卡牌等
 ```
 
-通用控件支持 `concede_label` 指定收尾按钮文案，以及 `again_label` 指定结束后重开按钮文案。页面模块导出 `render(root,room,api)`：
+通用控件支持 `concede_label` 指定收尾按钮文案，以及 `again_label` 指定结束后重开按钮文案。0.34.0 起，公共壳层在「更多」里始终提供「放弃本局」（提交 `stop`，先弹 `#abandon-dialog` 二次确认）；停局（`room.outcome === "stopped"`）时结果页会统一把重开按钮显示为「开新一局」，此时不使用 `again_label`。`更多` 还固定提供只读的「玩法说明」（`#help-dialog`）。页面模块导出 `render(root,room,api)`：
 
 ```javascript
 import {el,button} from "../ui.js";
@@ -75,9 +77,15 @@ export function render(root,room,api){
 
 资源放在 `web/` 下，以模块相对路径加载。状态在可见页面每 1.8 秒同步一次。网页用 `/api/state?since=...` 提交上次的状态标识，服务端在鉴权后比较公开视图，状态相同时只返回简短的确认。普通 `/api/state` 仍可获取完整状态。游戏库从已启用玩法的元数据生成卡片和分类选项，自动搜索名称、简称、分类和别名。完成注册和启用后，刷新页面即可在游戏库选择新玩法。
 
-棋类参考 `web/games/gomoku.js` 和 `web/games/board.js`。`boardStage` 布置棋盘和回合信息，游戏模块可通过 `updateStatus` 更新双方状态、步数和上一手。受规则约束的控件使用 `data-game-disabled="true"`，公共页面刷新忙碌状态时会继续尊重这个限制。专用视图占用 `.game-view` 内的可用尺寸，样式可以放在 `web/games.css` 并以玩法容器为作用域。长文本可复用 `web/text-reader.js` 翻页，独立的聊天消息列表由 `web/chat-feed.js` 管理。
+棋类参考 `web/games/gomoku.js` 和 `web/games/board.js`。`boardStage` 布置棋盘和回合信息，游戏模块可通过 `updateStatus` 更新双方状态、步数和上一手。受规则约束的控件使用 `data-game-disabled="true"`，公共页面刷新忙碌状态时会继续尊重这个限制。专用视图占用 `.game-view` 内的可用尺寸，样式可以放在 `web/games.css` 并以玩法容器为作用域；0.34.0 的新玩法使用独立作用域的 `web/games-nonogram.css` / `web/games-checkers.css`。长文本可复用 `web/text-reader.js` 翻页，独立的聊天消息列表由 `web/chat-feed.js` 管理。
 
 渲染模块可返回 `{ update(room), destroy() }` 在同局刷新时复用视图与阅读位置，并在切换游戏时释放观察器。暂停可作用于同一局的最新版本，后台先取消当前任务再落盘。普通出招要求匹配局号和版本。网页草稿以会话和房间 ID 隔离，保存在 sessionStorage。
+
+### 玩法说明、声音与触感（0.34.0 公共层）
+
+- **玩法说明**：`app.js` 的 `HELP_NOTES` 为 `nonogram`、`checkers`、`gomoku`、`idiom_wordle` 提供手写要点，其余玩法回退到卡片 `description` + 本局规则；`openHelp()` 从当前房间/`previous` 读取 `view.rules`（没有时取本局最长的一条规则消息，截断 2400 字）。渲染器只要在 `public()` 里给 `rules` 字符串即可获得完整的本局规则展示（见 `checkers.py`）；不要在该弹窗里发 action 或暴露私有状态。旁观者没有「更多」菜单，因此不渲染该入口；关闭后焦点回到「更多」。
+- **声音与触感**：`web/feedback.js` 在 `app.js` 里创建一次，监听 `renderPlay` 的房间/视图签名变化：新局 `open`、视图变化按 `last_move.captured`/`last_event.type === "hint"` 区分 `capture`/`hint`/`move`、轮到人类 `turn`、终局按 outcome 播 `win/lose/draw`、请求错误 `error`；点击按钮轻点 `tap`。所有音色由 WebAudio 现场合成，无资源文件、无网络请求；`navigator.vibrate` 不可用时静默忽略。设置以 `localStorage["play-together-experience"]`（默认 `{sound:true,haptics:true}`）持久在当前浏览器；入口为顶栏 `#experience-toggle` 与游戏库 `#library-experience`，对话框 `#experience-dialog`。游戏模块不需要也不应该自己再接入音效层。
+- **停局与确认**：`#abandon-dialog` 的取消/Esc 不提交任何操作；只有 `returnValue === "abandon"` 才 `send("stop")`。`#switch-dialog` 标题会带当前与目标玩法名并说明不保存进度。服务端权限与状态机不变（直接调 API 仍按原契约处理 `stop`）。
 
 棋类使用 `ai_delay` / `ai_turn` 提供独立 AI 回合，用户提交后先展示棋子，再异步应手；暂停、换局和刷新恢复沿用公共流程。长计算可通过 `asyncio.to_thread` 避免阻塞网页与聊天。目录可用 category、duration 描述类型和大致局长，不需修改网络协议。
 
@@ -102,6 +110,7 @@ Game.companion_speech 可启用棋类落子后的自然发言。发言独立异�
 ```shell
 python -m pip install "astrbot==4.29.4" -r requirements.txt
 python -m unittest discover -s tests -v
+python -m unittest tests.test_nonogram tests.test_checkers -v
 ```
 
-测试包含真实 SDK 加载、热重载、网页游戏、对话连续性、重复操作、恢复、主动邀请、象棋归档恢复和游戏目录分类。棋类覆盖合法走法、胜负与本地 AI 应手。模型使用可控回复。真实模型质量、微信真机和公网入口需在部署环境验证。
+测试包含真实 SDK 加载、热重载、网页游戏、对话连续性、重复操作、恢复、主动邀请、象棋归档恢复和游戏目录分类。棋类覆盖合法走法、胜负与本地 AI 应手；0.34.0 新增 `tests/test_nonogram.py`（151 项，数织规则、唯一解题库、计时/最佳/提示与投影）与 `tests/test_checkers.py`（100 项，西洋跳棋规则、连跳、AI、PvP/party 语义）。模型使用可控回复。真实模型质量、微信真机和公网入口需在部署环境验证。

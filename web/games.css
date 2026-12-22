@@ -1197,7 +1197,10 @@
   ) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) 42px auto;
+    /* P1-2: give #multi-bar its own row (2) so it never falls below the
+       footer when the result / controls row appears.  Without a live table
+       row 2 is an empty auto row and the solo layout is unchanged. */
+    grid-template-rows: auto auto minmax(0, 1fr) 42px auto;
   }
   .room-card:is(
     :has(.board-container),
@@ -1214,7 +1217,7 @@
     :has(.memory-stage),
     :has(.rv-stage),
     :has(.soko-stage)
-  ) > .game-view { grid-row: 2; }
+  ) > .multi-bar { grid-row: 2; }
   .room-card:is(
     :has(.board-container),
     :has(.c4-stage),
@@ -1222,7 +1225,7 @@
     :has(.memory-stage),
     :has(.rv-stage),
     :has(.soko-stage)
-  ) > .game-controls { grid-row: 3; align-self: center; }
+  ) > .game-view { grid-row: 3; }
   .room-card:is(
     :has(.board-container),
     :has(.c4-stage),
@@ -1230,7 +1233,52 @@
     :has(.memory-stage),
     :has(.rv-stage),
     :has(.soko-stage)
-  ) > .room-footer { grid-row: 4; }
+  ) > .game-controls { grid-row: 4; align-self: center; }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) > .room-footer { grid-row: 5; }
+
+  /* Solo rooms (and any table without a live multi-bar) keep the exact
+     4-row layout / board height from 0.33: no empty auto row, no extra gap. */
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ):not(:has(> .multi-bar:not([hidden]))) {
+    grid-template-rows: auto minmax(0, 1fr) 42px auto;
+  }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ):not(:has(> .multi-bar:not([hidden]))) > .game-view { grid-row: 2; }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ):not(:has(> .multi-bar:not([hidden]))) > .game-controls { grid-row: 3; }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ):not(:has(> .multi-bar:not([hidden]))) > .room-footer { grid-row: 4; }
 
   /* Keep the finished result at the same compact height as the paused
      "继续游戏" button so the reserved 42px row fits both. */
@@ -1470,7 +1518,7 @@
 .rename-hint { color: var(--muted); font-size: 13px; line-height: 1.5; }
 .rename-input {
   width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid #cfdac9; border-radius: 10px;
-  background: #fffdf8; color: var(--ink); font: inherit; font-size: 15px;
+  background: #fffdf8; color: var(--ink); font: inherit; font-size: 16px;
 }
 .rename-input:focus-visible { outline: 2px solid #367761; outline-offset: 1px; }
 .rename-input[aria-invalid="true"] { border-color: #b96a43; }
@@ -1504,5 +1552,321 @@
 .multi-invite:disabled { opacity: .65; cursor: default; }
 .multi-invite-error { margin: 0; flex: 1 1 100%; color: #9a4b36; font-size: 11.5px; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
 @media (max-height: 640px) {
-  .multi-invite { min-height: 24px; padding: 1px 8px; font-size: 11px; }
+  /* P2-2: 24px was at the WCAG 2.5.8 minimum; 30px stays compact in short
+     landscape while being comfortably tappable. */
+  .multi-invite { min-height: 30px; padding: 2px 9px; font-size: 11px; }
+}
+
+/* --------------------------------------------------------------------------
+   P0-1 · 0.34.0 — short landscape board rooms (e.g. 844×390, 4-seat party):
+   #multi-bar used to auto-place into the right-hand info column's 1fr row,
+   leaving ~46px per seat and "玩…" names.  Place it explicitly below the
+   heading in column 2, as a 2×2 grid for 4 seats (and a single stack for a
+   2-seat PvP table), so every nickname gets ≥4 visible characters while the
+   board keeps its full-height left column.  The right rail has ~200px of
+   spare height at 844×390; the footer stays pinned below.
+   -------------------------------------------------------------------------- */
+@media (min-width: 620px) and (max-height: 510px) {
+  .room-card:has(.board-container) {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .room-card:has(.board-container) > .multi-bar {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+    min-width: 0;
+    padding: 5px 6px;
+    gap: 4px;
+  }
+  .room-card:has(.board-container) > .game-controls { grid-column: 2; grid-row: 3; align-self: start; }
+  .room-card:has(.board-container) > .room-footer { grid-column: 2; grid-row: 4; }
+
+  .room-card:has(.board-container) .multi-bar-head { flex-wrap: nowrap; gap: 4px; }
+  .room-card:has(.board-container) .multi-tag { display: none; }
+  .room-card:has(.board-container) .multi-badge { padding: 1px 6px; font-size: 10px; }
+  .room-card:has(.board-container) .multi-spectator { padding: 1px 6px; font-size: 10px; }
+  .room-card:has(.board-container) .multi-invite { min-height: 32px; padding: 2px 9px; font-size: 11px; }
+  .room-card:has(.board-container) .multi-invite-error { margin: 0; }
+
+  .room-card:has(.board-container) .multi-bar .multi-seats[data-slots="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: none;
+    flex-basis: 100%;
+    gap: 4px;
+  }
+  .room-card:has(.board-container) .multi-bar .multi-seats[data-slots="2"] {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: none;
+    flex-basis: 100%;
+    gap: 4px;
+  }
+  .room-card:has(.board-container) .multi-bar .multi-seat {
+    position: relative;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 3px 4px;
+    padding: 3px 5px;
+    text-align: left;
+    border-radius: 9px;
+  }
+  .room-card:has(.board-container) .multi-bar .multi-seat-role { padding: 0 4px; font-size: 10px; }
+  .room-card:has(.board-container) .multi-bar .multi-seat-name { font-size: 12.5px; line-height: 1.3; }
+  /* 4-seat party rail: role chip on line 1, full-width nickname on line 2.
+     A ~105px-wide 2×2 tile then shows ~6 CJK chars (was 3 on one line). */
+  .room-card:has(.board-container) .multi-bar .multi-seats[data-slots="4"] .multi-seat {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 1px 0;
+    padding: 3px 4px;
+  }
+  /* "你"/"落子中" repeat .is-me/.is-turn + .board-turn visually; keep them for
+     assistive tech but stop them stealing nickname width in this tight rail. */
+  .room-card:has(.board-container) .multi-bar .multi-seat-note,
+  .room-card:has(.board-container) .multi-bar .multi-seat-turn {
+    position: absolute;
+    width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+  .room-card:has(.board-container) .multi-bar-status {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.35;
+    text-align: center;
+  }
+  /* Trim the right-rail heading so the 2×2 seats + status + footer fit with
+     room to spare in the 390px-tall viewport. */
+  .room-card:has(.board-container) .room-icon { width: 26px; font-size: 15px; border-radius: 8px; }
+  .room-card:has(.board-container) .room-heading h1 { font-size: 22px; }
+  .room-card:has(.board-container) .phase { padding: 2px 6px; font-size: 11px; }
+}
+
+/* --------------------------------------------------------------------------
+   P1-6 · 0.34.0 — phones (≤550px) board rooms: #multi-bar-status repeated the
+   exact same turn text as the in-board .board-turn (both role=status) and
+   pushed the board down.  Keep .board-turn as the single visible source of
+   truth; seats + "邀请朋友" stay.  Only board rooms are affected.
+   -------------------------------------------------------------------------- */
+@media (max-width: 550px) {
+  .room-card:has(.board-layout) .multi-bar-status { display: none; }
+  .room-card:has(.board-layout) .multi-tag { display: none; }
+  .room-card:has(.board-layout) .multi-bar { gap: 4px; padding: 5px 6px; }
+  .room-card:has(.board-layout) .multi-bar .multi-seat { padding: 4px 6px; }
+  .room-card:has(.board-layout) .multi-invite { min-height: 28px; padding: 2px 8px; }
+}
+
+/* --------------------------------------------------------------------------
+   P0-4 · 0.34.0 — short portrait phones (≤550×650, e.g. 320×568): the board
+   was 101px wide (~6.7px per 15×15 cell) because multi-bar + board-info +
+   footer ate the height and `.board-frame` width was bound to the container
+   height (cqh).  Compress the repeat chrome, let the board take the card's
+   full inner width, and let it grow by content height (no 68dvh height cap).
+   The footer ("对局" summary) is intentionally hidden here — the same menu
+   still exposes 玩法说明 / 提示 / 暂停 / 认输 / 放弃本局, and #game-moment is
+   the only control in that footer.  Verified at 320×568, 390×844, 844×390
+   and 1366×768 in ui_polish_034.
+   -------------------------------------------------------------------------- */
+@media (max-width: 550px) and (max-height: 650px) {
+  .room-card:has(.board-layout) {
+    align-self: start;
+    max-height: 100%;
+    gap: 4px;
+    padding: 8px;
+  }
+  .room-card:has(.board-layout) .room-heading { padding-bottom: 4px; }
+  .room-card:has(.board-layout) .room-heading h1 { font-size: 18px; }
+  .room-card:has(.board-layout) .room-icon { width: 26px; border-radius: 8px; font-size: 15px; }
+  .room-card:has(.board-layout) .room-tools .disclosure > summary { min-height: 32px; padding: 3px 9px; font-size: 12.5px; }
+
+  .room-card:has(.board-layout) .multi-bar { padding: 4px 6px; gap: 4px; }
+  .room-card:has(.board-layout) .multi-badge { padding: 1px 6px; font-size: 10px; }
+  .room-card:has(.board-layout) .multi-invite { min-height: 28px; padding: 1px 8px; font-size: 11px; }
+  .room-card:has(.board-layout) .multi-bar .multi-seat {
+    position: relative;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 3px 4px;
+    padding: 3px 5px;
+    border-radius: 9px;
+  }
+  .room-card:has(.board-layout) .multi-bar .multi-seat-role { padding: 0 4px; font-size: 10px; }
+  .room-card:has(.board-layout) .multi-bar .multi-seat-name { font-size: 12.5px; line-height: 1.3; }
+  .room-card:has(.board-layout) .multi-bar .multi-seat-note,
+  .room-card:has(.board-layout) .multi-bar .multi-seat-turn {
+    position: absolute;
+    width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+
+  /* Let the board win the height fight: the stage height is now driven by the
+     available WIDTH (board-shell ≈ 100vw−62px) instead of 68dvh, with a
+     viewport-height cap so tall-ratio boards (xiangqi 9:10) still fit.
+     `--board-ratio` is set inline on .board-layout by games/board.js.  The cqh
+     frame cap stays in play as a safety net for non-square boards. */
+  .room-card:has(.board-layout) .game-view:has(.board-layout) { flex: 0 0 auto; }
+  .room-card:has(.board-layout) .board-layout {
+    flex: 0 0 auto;
+    height: min(calc((100vw - 62px) / var(--board-ratio, 1) + 58px), calc(100dvh - 250px));
+  }
+  .room-card:has(.board-layout) .board-layout .board-frame {
+    width: min(100%, calc(max(0px, 100cqh - 14px) * var(--board-ratio, 1) + 18px), 672px);
+  }
+  .room-card:has(.board-layout) .board-table { padding: 4px; gap: 3px; border-radius: 13px; }
+  .room-card:has(.board-layout) .board-info { padding: 3px 6px; gap: 2px 5px; border-radius: 10px; }
+  .room-card:has(.board-layout) .board-turn { font-size: 12.5px; }
+  .room-card:has(.board-layout) .board-sides { gap: 3px; }
+  .room-card:has(.board-layout) .board-player { padding: 2px 4px; font-size: 10px; }
+  .room-card:has(.board-layout) .board-latest { display: none; }
+  .room-card:has(.board-layout) .board-stats { font-size: 10.5px; }
+  .room-card:has(.board-layout) .room-footer { display: none; }
+  .room-card:has(.board-layout) .game-controls[data-state="finished"] { padding: 6px 8px; gap: 4px; }
+}
+
+/* 320-class width: seat role chips ("队友 1") wrap the name onto a second line
+   or steal 40px; in the tight 2×2 grid show the full nickname instead and keep
+   the role for screen readers.  (This still gives ~9 visible chars at 320.) */
+@media (max-width: 380px) and (max-height: 650px) {
+  .room-card:has(.board-layout) .multi-bar .multi-seat-role {
+    position: absolute;
+    width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+}
+
+@media (max-height: 510px) {
+  /* P2-2: keep the finished "再来一局" primary tappable in short landscape
+     (the base rule at games.css:1005 compresses it to 30px). */
+  .game-controls[data-state="finished"] .game-input > .primary { min-height: 34px; }
+}
+
+/* --------------------------------------------------------------------------
+   P1-2 companion (≥900×600 board rooms): keep the in-room multi-bar to ONE
+   compact row (seats 3px padding, 12.5px names, single-line ellipsis) so the
+   reserved row 2 costs ~38px instead of ~74px.  Without this the stable
+   desktop layout would shrink the 1366 board from ~382px to ~297px; with it
+   the board keeps ~340px at 1366×768 (verified in ui_polish_034).  Long
+   names still ellipsize; "你"/"落子中" stay for assistive tech only (seat
+   highlight + .board-turn already show them visually).
+   -------------------------------------------------------------------------- */
+@media (min-width: 900px) and (min-height: 600px) {
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) > .multi-bar {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 5px 10px;
+    min-width: 0;
+  }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) .multi-bar-head { flex-wrap: nowrap; }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) .multi-bar .multi-seat {
+    position: relative;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 2px 6px;
+    min-height: 0;
+    padding: 3px 8px;
+    text-align: left;
+  }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) .multi-bar .multi-seat-role { padding: 0 5px; font-size: 10.5px; }
+  /* 4-seat party on desktop: role on line 1, nickname on line 2 (same idea as
+     the 844×390 rail).  A 120px tile then shows ~7 chars instead of 3; the
+     bar is still a single 48px row.  2-seat PvP stays single-line (wide). */
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) .multi-bar .multi-seats[data-slots="4"] .multi-seat {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 1px 0;
+    padding: 3px 4px;
+  }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) .multi-bar .multi-seat-name { font-size: 12.5px; line-height: 1.3; }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) .multi-bar .multi-seat-note,
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) .multi-bar .multi-seat-turn {
+    position: absolute;
+    width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) .multi-bar-status { flex: 1 1 10rem; margin: 0; font-size: 12px; line-height: 1.35; text-align: left; }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) .multi-invite { min-height: 28px; padding: 2px 8px; }
+  /* P1-2: in the finished state #room-actions is hidden (actions.hidden =
+     !active), which used to make .room-tools 0px tall and shift the heading —
+     and therefore the multi-bar — up by 4px at 900×600.  Reserve the same
+     40px tools row in every phase so .multi-bar top is identical. */
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) > .room-heading .room-tools { min-height: 40px; }
 }

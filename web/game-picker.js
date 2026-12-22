@@ -452,6 +452,11 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
   let catalogSignature;
   let singleMatch = false;
   let favoritesOnly = false;
+  // 0.34.0: PvP opens with only PvP-capable cards by default; a concise
+  // summary-row toggle brings the grey "single/party only" cards back on
+  // demand.  Party has no ineligible games, so the state is inert there.
+  let mode = "solo";
+  let onlyEligible = true;
   if (chips) chips.setAttribute("aria-label", "游戏分类与收藏");
 
   // The random picker lives in the result summary next to the existing hint and
@@ -480,10 +485,14 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
   recordsClear.setAttribute("aria-label", "清空我的战绩");
   recordsClear.title = "清空我的战绩（只清当前会话中你的对局统计，不影响最佳成绩）";
   recordsClear.append(trashIcon(), el("span", "library-records-clear-label", "清空战绩"));
+  const eligibleToggle = button("", "library-eligible-toggle", () => setEligible(!onlyEligible));
+  eligibleToggle.id = "library-eligible-toggle";
+  eligibleToggle.type = "button";
+  eligibleToggle.hidden = true;
   if (count.parentElement) {
     const actions = el("div", "library-summary-actions");
     count.parentElement.append(actions);
-    for (const node of [recordsClear, hint, clear, randomButton]) if (node) actions.append(node);
+    for (const node of [recordsClear, hint, clear, eligibleToggle, randomButton]) if (node) actions.append(node);
   }
   const recordsFeedback = el("p", "library-records-feedback");
   recordsFeedback.id = "library-records-feedback";
@@ -497,7 +506,6 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
   // never rebuilt mid-interaction); only its attributes and the cards below it
   // are re-synced. `mode` lives only in memory and returns to solo every time
   // the library is opened or closed.
-  let mode = "solo";
   let tableBusy = false;
   let modes = null;
   let modeGroup = null;
@@ -582,7 +590,7 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
   }
 
   function modeEligibleCount() {
-    return filteredGames().filter(game => modeAllows(game)).length;
+    return baseFilteredGames().filter(game => modeAllows(game)).length;
   }
 
   function clearTableStatus() {
@@ -645,6 +653,35 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
     modeButtons.find(node => node.dataset.mode === id)?.focus({ preventScroll: true });
   }
 
+  function syncEligibleToggle() {
+    if (!eligibleToggle) return;
+    const pvpTotal = games.filter(game => modeAllows(game, "pvp")).length;
+    const show = mode === "pvp" && games.length > 0;
+    eligibleToggle.hidden = !show;
+    if (!show) return;
+    eligibleToggle.textContent = onlyEligible ? `显示全部 ${games.length} 款` : `仅看可开桌 ${pvpTotal} 款`;
+    eligibleToggle.setAttribute("aria-label", onlyEligible
+      ? `显示全部 ${games.length} 款游戏，包括仅支持单人玩或多人同乐的玩法`
+      : `只显示 ${pvpTotal} 款可开双人对战的游戏`);
+    eligibleToggle.title = onlyEligible
+      ? "当前只列出可开双人对战的玩法；点这里查看全部玩法"
+      : "当前显示全部玩法，其中灰色卡片暂不能开双人桌；点这里只看可开桌的";
+  }
+
+  function setEligible(next) {
+    if (mode !== "pvp") return;
+    const value = Boolean(next);
+    if (onlyEligible === value) return;
+    stopRandomFeedback();
+    onlyEligible = value;
+    renderChips();
+    render(true);
+  }
+
+  function toggleEligible() {
+    setEligible(!onlyEligible);
+  }
+
   function chooseMode(next, moveFocus = false) {
     if (!createTable || tableBusy) return;
     if (!TABLE_MODES.some(item => item.id === next)) return;
@@ -655,6 +692,8 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
     stopRandomFeedback();
     clearTableStatus();
     mode = next;
+    onlyEligible = true;
+    renderChips();
     render(true);
     syncModeUI();
     if (moveFocus) focusModeButton(next);
@@ -719,7 +758,10 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
     else note.textContent = "目前上架的游戏都只支持单人玩或多人同乐。";
     modeEmpty.replaceChildren(title, note);
     const actions = el("div", "library-mode-empty-actions");
-    if (filtering) actions.append(button(pvpTotal > 0 ? "看全部可对战" : "清除筛选", "library-mode-empty-action", () => resetFilters()));
+    if (filtering) actions.append(button(pvpTotal > 0 ? "看全部可对战" : "清除筛选", "library-mode-empty-action", () => {
+      if (pvpTotal > 0) setEligible(true);
+      resetFilters();
+    }));
     else if (pvpTotal === 0) actions.append(button("切回单人玩", "library-mode-empty-action", () => chooseMode("solo")));
     if (actions.childElementCount) modeEmpty.append(actions);
   }
@@ -1069,12 +1111,17 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
     return !room && recommended === game.key ? "recommended" : "idle";
   }
 
-  function filteredGames() {
+  function baseFilteredGames() {
     const query = search.value.trim().toLocaleLowerCase();
     return games.filter(game => (!category.value || game.category_id === category.value) &&
       (!favoritesOnly || favorites.has(game.key)) &&
       (!query || [game.name, game.short_name, game.category, ...(game.aliases || [])]
         .some(value => String(value || "").toLocaleLowerCase().includes(query))));
+  }
+
+  function filteredGames() {
+    const base = baseFilteredGames();
+    return mode === "pvp" && onlyEligible ? base.filter(game => modeAllows(game)) : base;
   }
 
   function makeChip(value, label, amount, favorite = false) {
@@ -1107,12 +1154,21 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
   function renderChips() {
     if (!chips) return;
     const focusedChip = chips.contains(document.activeElement) ? (document.activeElement.dataset.value ?? null) : null;
+    // In PvP's focused view every count follows the same pool the cards use;
+    // otherwise "全部 27" would sit over a list of only 8 clickable cards.
+    const pool = mode === "pvp" && onlyEligible ? games.filter(game => modeAllows(game, "pvp")) : games;
     const totals = new Map();
-    for (const game of games) totals.set(game.category_id, (totals.get(game.category_id) || 0) + 1);
-    const favoriteTotal = games.filter(game => favorites.has(game.key)).length;
-    const nodes = [makeChip("", "全部", games.length)];
+    for (const game of pool) totals.set(game.category_id, (totals.get(game.category_id) || 0) + 1);
+    const favoriteTotal = pool.filter(game => favorites.has(game.key)).length;
+    const nodes = [makeChip("", "全部", pool.length)];
     if (categories.length >= 2 || favoriteTotal || favoritesOnly) nodes.push(makeChip(FAVORITES_FILTER, "收藏", favoriteTotal, true));
-    nodes.push(...categories.map(entry => makeChip(entry.category_id, entry.category, totals.get(entry.category_id) || 0)));
+    // In PvP's focused view, categories with no playable table only add noise
+    // (and zero-count chips that lead nowhere). Keep the selected one visible
+    // so an active filter still has a checked control after switching modes.
+    const shownCategories = mode === "pvp" && onlyEligible
+      ? categories.filter(entry => (totals.get(entry.category_id) || 0) > 0 || entry.category_id === category.value)
+      : categories;
+    nodes.push(...shownCategories.map(entry => makeChip(entry.category_id, entry.category, totals.get(entry.category_id) || 0)));
     chips.replaceChildren(...nodes);
     chips.hidden = !games.length || (categories.length < 2 && favoriteTotal === 0 && !favoritesOnly);
     syncChips();
@@ -1344,7 +1400,13 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
     const [title, note] = emptyCopy[kind];
     empty.dataset.kind = kind;
     empty.replaceChildren(el("p", "library-empty-title", title), el("p", "library-empty-note", note));
-    if (games.length && (query || category.value || favoritesOnly)) {
+    const matchesOnlyOtherModes = mode === "pvp" && onlyEligible && baseFilteredGames().length > 0;
+    if (matchesOnlyOtherModes) {
+      // These cards exist, just not for PvP: let the player reveal them rather
+      // than making the catalogue feel like it lost a game.
+      empty.append(button("查看全部玩法", "library-empty-action", () => setEligible(false)));
+      empty.append(button("清除筛选，重新逛逛", "library-empty-action", () => resetFilters()));
+    } else if (games.length && (query || category.value || favoritesOnly)) {
       empty.append(button("清除筛选，重新逛逛", "library-empty-action", () => resetFilters()));
     } else if (mode === "pvp" && games.length && !games.some(game => game.pvp === true)) {
       empty.append(button("切回单人玩", "library-empty-action", () => chooseMode("solo")));
@@ -1503,7 +1565,8 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
     const focused = focusedControl();
     const scroll = resetScroll ? 0 : content.scrollTop;
     const recentGames = !query && !category.value && !favoritesOnly
-      ? recent.map(key => games.find(game => game.key === key)).filter(Boolean)
+      ? recent.map(key => games.find(game => game.key === key))
+        .filter(game => Boolean(game) && (mode !== "pvp" || !onlyEligible || modeAllows(game)))
       : [];
     const grouped = new Map();
     for (const game of filtered) {
@@ -1529,15 +1592,15 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
     }
     results.replaceChildren(...sections);
     const filtering = Boolean(query || category.value || favoritesOnly);
-    const eligibleCount = filtered.filter(game => modeAllows(game)).length;
+    const eligibleCount = baseFilteredGames().filter(game => modeAllows(game)).length;
     if (filtered.length) {
       const summary = [
         el("span", "library-count-lead", filtering ? "找到 " : "共 "),
         el("strong", "library-count-number", String(filtered.length)),
-        el("span", "library-count-unit", " 款游戏"),
+        el("span", "library-count-unit", mode === "pvp" && onlyEligible ? " 款可开双人桌" : " 款游戏"),
       ];
       if (filtering && games.length) summary.push(el("span", "library-count-total", ` · 全库 ${games.length} 款`));
-      if (mode === "pvp") summary.push(el("span", "library-count-mode", ` · 可开双人桌 ${eligibleCount} 款`));
+      if (mode === "pvp" && !onlyEligible) summary.push(el("span", "library-count-mode", ` · 可开双人桌 ${eligibleCount} 款`));
       if (recentGames.length) summary.push(el("span", "library-count-recent", ` · 最近玩过 ${recentGames.length} 款`));
       count.replaceChildren(...summary);
       count.hidden = false;
@@ -1553,6 +1616,7 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
     renderModeEmpty(mode === "pvp" && filtered.length > 0 && eligibleCount === 0);
     syncAchievements();
     singleMatch = filtered.length === 1 && modeAllows(filtered[0]);
+    syncEligibleToggle();
     syncAvailability();
     if (focused) restoreFocus(focused);
     content.scrollTop = scroll;
@@ -1564,9 +1628,11 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
     // （例如用户提前关闭了库），先保持 busy 与当前模式直到它 settle。
     if (!tableBusy) {
       mode = "solo";
+      onlyEligible = true;
       clearTableStatus();
     }
     if (!dialog.open) dialog.showModal();
+    renderChips();
     render();
     content.scrollTop = 0;
     revealCurrent();
@@ -1613,6 +1679,7 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
     stopRandomFeedback();
     if (!tableBusy) {
       mode = "solo";
+      onlyEligible = true;
       clearTableStatus();
     }
     dialog.removeAttribute("aria-busy");

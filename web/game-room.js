@@ -15,7 +15,7 @@ const results = {
   divination_finished: "已成卦。",
   tarot_finished: "抽牌完成。",
   chain_complete: "接龙挑战完成。",
-  stopped: "这局已收起。",
+  stopped: "这局已放弃，未计入胜负。",
 };
 
 // Only used to pick a small result badge and accent; unknown outcomes fall back gracefully.
@@ -48,7 +48,7 @@ function pvpWinner(room) {
 function pvpResultText(room) {
   const outcome = room?.outcome || "";
   if (outcome === "draw") return "这局打成平手。";
-  if (outcome === "stopped") return "这局已收起。";
+  if (outcome === "stopped") return "这局已放弃，未计入胜负。";
   const winner = pvpWinner(room);
   const name = (room?.seats || []).find(item => item.seat === winner)?.name || "";
   if (winner === null) return outcome ? "这局已结束。" : "这一局结束了。";
@@ -73,7 +73,7 @@ const partySpectatorResults = {
   user_won: "这局好友队赢了。",
   bot_won: "这局 AI 伙伴赢了。",
   draw: "这局打成平手。",
-  stopped: "这局已收起。",
+  stopped: "这局已放弃，未计入胜负。",
   puzzle_win: "这局挑战完成。",
   puzzle_over: "这局挑战结束。",
   chain_complete: "这局接龙挑战完成。",
@@ -156,7 +156,7 @@ function gameStatusText(room, finished) {
   const verb = room?.game === "number_bomb" ? "猜数" : room?.game === "memory_duel" ? "翻牌" : "落子";
   if (finished) {
     if (room?.outcome === "draw") return "本局结束 · 和棋。";
-    if (room?.outcome === "stopped") return "本局已收起。";
+    if (room?.outcome === "stopped") return "本局已放弃，未计入胜负。";
     if (room?.party) {
       if (room.outcome === "user_won") return "本局结束 · 好友队获胜。";
       if (room.outcome === "bot_won") return "本局结束 · AI 伙伴获胜。";
@@ -204,7 +204,7 @@ function welcomeChips(game) {
   return chips;
 }
 
-export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender, shareLink, inviteLink, renameSeat }) {
+export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender, shareLink, inviteLink, renameSeat, openHelp }) {
   const root = get("game-view");
   const inputArea = get("game-input");
   const actions = get("room-actions");
@@ -687,7 +687,10 @@ export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender,
       result.dataset.tone = tone;
       controls.dataset.tone = tone;
       // Spectators stay read-only: no rematch button for them.
-      if (!spectator) inputArea.append(button(room.controls?.again_label || "再来一局", "primary", () => send("again", room.game)));
+      if (!spectator) {
+        const againLabel = room.outcome === "stopped" ? "开新一局" : (room.controls?.again_label || "再来一局");
+        inputArea.append(button(againLabel, "primary", () => send("again", room.game)));
+      }
     } else if (active) {
       if (room.phase === "paused" && !spectator) inputArea.append(button("继续游戏", "primary", () => send("resume")));
       if (room.phase === "playing" && !waitingForPicture && !spectator) renderInput(room);
@@ -710,6 +713,17 @@ export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender,
         const turnLocked = pvp
           ? (room.phase === "paused" || room.my_turn !== true)
           : party && (room.phase === "paused" || room.view?.next === "ai");
+        if (typeof openHelp === "function") {
+          // Pure reading aid: always available while a round is live, even when
+          // it is not the viewer's turn.  It never sends a game action.
+          const help = button("玩法说明", "", () => {
+            actions.open = false;
+            actions.querySelector("summary").focus({ preventScroll: true });
+            openHelp();
+          });
+          help.id = "room-help";
+          menu.append(help);
+        }
         if (!waitingForPicture && room.controls?.hint !== false) {
           const hint = addAction("提示", "hint");
           if (turnLocked) hint.dataset.gameDisabled = "true";
@@ -719,7 +733,25 @@ export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender,
           const concede = addAction(room.controls?.concede_label || "结束这局", "concede");
           if (turnLocked) concede.dataset.gameDisabled = "true";
         }
-        addAction("收起这局", "stop", "danger", true);
+        // Closing the round is destructive (unlike 暂停): make the wording
+        // unambiguous and ask once before throwing the progress away.
+        const abandon = button("放弃本局", "danger", () => {
+          actions.open = false;
+          actions.querySelector("summary").focus({ preventScroll: true });
+          const dialog = get("abandon-dialog");
+          if (!dialog) {
+            send("stop");
+            return;
+          }
+          dialog.returnValue = "cancel";
+          dialog.addEventListener("close", () => {
+            if (dialog.returnValue === "abandon") send("stop");
+          }, { once: true });
+          dialog.showModal();
+        });
+        abandon.id = "room-abandon";
+        abandon.dataset.interrupt = "true";
+        menu.append(abandon);
       }
     }
     if (restoreFocus) (active ? actions.querySelector("summary") : get(room ? "room-name" : "welcome-title")).focus({ preventScroll: true });

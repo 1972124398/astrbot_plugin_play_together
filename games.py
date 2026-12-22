@@ -6,6 +6,7 @@ import re
 from .board_games import GomokuGame
 from .blackjack import BlackjackGame
 from .bomb_game import NumberBombGame
+from .checkers import CheckersGame
 from .connect_four import ConnectFourGame
 from .divination import ThreeCoinGame
 from .dots_boxes import DotsBoxesGame
@@ -18,6 +19,7 @@ from .memory_duel import MemoryDuelGame
 from .memory_game import MemoryMatchGame
 from .merge_game import Merge2048Game
 from .minesweeper import MinesweeperGame
+from .nonogram import NonogramGame
 from .hanoi import HanoiGame
 from .prompts import STORY_OPEN_SYSTEM, STORY_SYSTEM
 from .reversi import ReversiGame
@@ -44,6 +46,8 @@ NUMBER_BOMB_KEYS = ("number_bomb",)
 MEMORY_DUEL_KEYS = ("memory_duel",)
 DOTS_BOXES_KEYS = ("dots_boxes",)
 IDIOM_WORDLE_KEYS = ("idiom_wordle",)
+NONOGRAM_KEYS = ("nonogram",)
+CHECKERS_KEYS = ("checkers",)
 
 
 class NumberGame(Game):
@@ -263,3 +267,5 @@ register_game("number_bomb", NumberBombGame())
 register_game("memory_duel", MemoryDuelGame())
 register_game("dots_boxes", DotsBoxesGame())
 register_game("idiom_wordle", IdiomWordleGame())
+register_game("nonogram", NonogramGame())
+register_game("checkers", CheckersGame())

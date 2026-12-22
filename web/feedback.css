@@ -1,0 +1,224 @@
+/* 声音与触感 · a tiny experience sheet shared by the whole cabin. */
+
+.topbar-actions .experience-toggle {
+  position: relative;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  color: #3d5c4e;
+}
+.topbar-actions .experience-toggle svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.experience-toggle .sound-off { display: none; }
+.experience-toggle.is-muted { color: #7c827b; background: #f7f5ee; }
+.experience-toggle.is-muted .sound-on { display: none; }
+.experience-toggle.is-muted .sound-off { display: block; }
+.experience-toggle:not(.is-muted)::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 7px;
+  inset-inline-end: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #c58d3f;
+  box-shadow: 0 0 0 2px #fff9ea;
+  pointer-events: none;
+}
+.experience-toggle:active { transform: translateY(1px) scale(.96); }
+
+/* Optional quiet entry in the game library header. */
+.library-experience {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  min-height: 0;
+  margin: 2px 6px 0 0;
+  padding: 0;
+  color: #5a6c62;
+  background: #fffdf8;
+  border: 1px solid #e4dbc8;
+  border-radius: 50%;
+  box-shadow: 0 1px 0 #fff inset, 0 3px 8px -4px #293a2f33;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+.library-experience svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.library-experience:hover { color: #2d4d3e; background: #f8f1e3; border-color: #d7c8aa; transform: translateY(-1px); }
+.library-experience.is-muted { color: #7c827b; background: #f7f5ee; }
+.library-experience.is-muted .sound-on { display: none; }
+.library-experience.is-muted .sound-off { display: block; }
+.library-experience:not(.is-muted) .sound-off { display: none; }
+.library-experience:focus-visible { outline: 2px solid #2f6b55; outline-offset: 3px; }
+
+/* The sheet */
+.experience-dialog {
+  width: min(92vw, 420px);
+  overflow: hidden;
+  background:
+    radial-gradient(420px 220px at 100% -20%, #edf2e4 0%, rgba(237, 242, 228, 0) 70%),
+    var(--paper);
+  border-color: #e0d8c4;
+}
+.experience-dialog::backdrop { background: #162a22a8; -webkit-backdrop-filter: blur(5px) saturate(.92); backdrop-filter: blur(5px) saturate(.92); }
+.experience-body {
+  display: grid;
+  gap: 14px;
+  padding: 22px 22px 20px;
+}
+.experience-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.experience-eyebrow {
+  margin: 0 0 3px;
+  color: #a57636;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+.experience-head h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(22px, 5.8vw, 27px);
+  font-weight: 760;
+  letter-spacing: .02em;
+  color: #1c382d;
+  line-height: 1.2;
+}
+.experience-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  padding: 0;
+  color: #5a6c62;
+  background: #fffdf8;
+  border: 1px solid #e4dbc8;
+  border-radius: 50%;
+  box-shadow: 0 1px 0 #fff inset, 0 3px 8px -4px #293a2f33;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+.experience-close svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+.experience-close:hover { color: #2d4d3e; background: #f8f1e3; border-color: #d7c8aa; transform: rotate(90deg); }
+.experience-close:focus-visible { outline: 2px solid #2f6b55; outline-offset: 2px; }
+.experience-intro {
+  margin: 0;
+  color: #5b695f;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.experience-options {
+  display: grid;
+  gap: 8px;
+}
+.experience-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 62px;
+  padding: 10px 13px 10px 15px;
+  background: #fbfaf4;
+  border: 1px solid #e9e4d5;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.experience-row:hover { background: #fffef9; border-color: #ded6c1; }
+.experience-row:has(input:focus-visible) { outline: 2px solid #367761; outline-offset: 2px; }
+.experience-row input {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.experience-row-copy { display: grid; gap: 2px; min-width: 0; }
+.experience-row-copy strong { color: #223e32; font-size: 14px; font-weight: 700; letter-spacing: .01em; }
+.experience-row-copy small { color: #6c776d; font-size: 11.5px; line-height: 1.45; }
+.experience-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  background: #d8ddd2;
+  box-shadow: inset 0 1px 3px #243b2c26;
+  transition: background .22s ease, box-shadow .22s ease;
+  pointer-events: none;
+}
+.experience-switch::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fffdf7;
+  box-shadow: 0 2px 5px #1e3a2c40, 0 1px 0 #fff inset;
+  transition: transform .24s cubic-bezier(.22, .8, .24, 1);
+}
+.experience-row input:checked + .experience-row-copy + .experience-switch { background: linear-gradient(180deg, #36735b, #1f5341); box-shadow: inset 0 1px 3px #10271c33, 0 2px 6px -3px #1f534188; }
+.experience-row input:checked + .experience-row-copy + .experience-switch::after { transform: translateX(18px); }
+.experience-note {
+  min-height: 1.4em;
+  margin: -2px 1px 0;
+  color: #788277;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.experience-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.experience-foot small { color: #8b8f82; font-size: 10.5px; letter-spacing: .03em; }
+.experience-done { min-width: 86px; min-height: 38px; border-radius: 999px; }
+
+/* Narrow screens: keep the header actions on one line. */
+@media (max-width: 550px) {
+  .topbar-actions .experience-toggle { width: 34px; height: 34px; }
+  .topbar-actions .experience-toggle svg { width: 17px; height: 17px; }
+  .library-experience { width: 34px; height: 34px; margin-inline-end: 4px; }
+  .library-experience svg { width: 15px; height: 15px; }
+}
+@media (max-width: 360px) {
+  #open-library { width: 34px; padding: 0; border-radius: 50%; }
+  #open-library .library-launch-icon { width: 16px; height: 16px; }
+  #open-library .library-launch-label, #open-library .chevron { display: none; }
+}
+@media (max-height: 510px) {
+  .experience-body { gap: 10px; padding: 16px 18px 14px; }
+  .experience-row { min-height: 52px; padding-block: 7px; }
+  .experience-dialog { max-height: calc(var(--app-height, 100dvh) - 12px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .experience-dialog[open] { animation-duration: .01ms !important; }
+  .experience-switch::after { transition-duration: .01ms !important; }
+}
+
+/* Darkened backdrop already sits above the topbar; the library entry is inside
+   the dialog and inherits the warm paper sheet styling. */

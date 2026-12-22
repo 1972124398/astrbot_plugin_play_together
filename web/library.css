@@ -222,7 +222,7 @@
   align-items: center;
   gap: 7px;
   margin: 1px 0 2px;
-  color: #9a7a44;
+  color: #7a5e2e;
   font-size: 10px;
   font-weight: 750;
   line-height: 1.4;
@@ -252,7 +252,8 @@
 }
 .library-subtitle {
   margin-top: 4px;
-  color: #6a766d;
+  /* 4.44 → 5.22:1 on the dialog paper (visible at 390×844 and 1366×768). */
+  color: #5f6b62;
   font-size: 12.5px;
   line-height: 1.5;
   letter-spacing: .01em;
@@ -348,7 +349,8 @@
   transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
 }
 #library-search::placeholder {
-  color: #95a096;
+  /* Was #95a096 = 2.69:1 on #fffefb; the only search hint is now 5.29:1. */
+  color: #626e65;
   opacity: 1;
   font-weight: 400;
 }
@@ -493,8 +495,8 @@
   padding: 0 5px;
   margin-inline-start: 1px;
   border-radius: 999px;
-  background: #f4efe2;
-  color: #7d8376;
+  background: #f1ecdf;
+  color: #5f675d;
   font-size: 10.5px;
   font-weight: 700;
   line-height: 1;
@@ -537,7 +539,7 @@
 .library-count {
   flex: 0 1 auto;
   margin: 0;
-  color: #6c786e;
+  color: #5c685f;
   font-size: 12.5px;
   line-height: 1.7;
   font-variant-numeric: tabular-nums;
@@ -550,11 +552,11 @@
   letter-spacing: .01em;
 }
 .library-count-total {
-  color: #98a096;
+  color: #5f6a60;
   font-size: 11.5px;
 }
 .library-count-recent {
-  color: #957a4c;
+  color: #6e5a33;
   font-size: 11.5px;
 }
 .library-hint {
@@ -562,7 +564,7 @@
   align-items: center;
   gap: 5px;
   margin-inline-start: auto;
-  color: #6f7d72;
+  color: #5c685f;
   font-size: 11.5px;
   line-height: 1.4;
   white-space: nowrap;
@@ -670,6 +672,43 @@
   outline-offset: 2px;
 }
 
+/* 0.34.0: PvP-only "显示全部 / 仅看可开桌" toggle (game-picker.js).  Same quiet
+   pill weight as .library-clear, tinted green so it reads as a list-scope
+   control without competing with the green dice (random) button. */
+.library-eligible-toggle {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  margin: 0;
+  padding: 3px 11px;
+  color: #2f5b49;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  background: #f1f6ee;
+  border: 1px solid #c6d7c7;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, color .18s ease;
+}
+.library-eligible-toggle:hover {
+  color: #234a3a;
+  background: #e8f1e5;
+  border-color: #a9c2ae;
+}
+.library-eligible-toggle:active { transform: scale(.97); }
+.library-eligible-toggle:focus-visible {
+  outline: 2px solid #2f6b55;
+  outline-offset: 2px;
+}
+
 /* Keep the dice as the friendly primary mini-action in the summary row. */
 .library-random {
   -webkit-appearance: none;
@@ -707,8 +746,11 @@
   transform: translateY(0) scale(.97);
 }
 .library-random:focus-visible {
-  outline: 2px solid #2f6b55;
+  /* Dark-green filled pill: use the same high-contrast double ring as
+     .primary in style.css (gold on green 7.4:1, dark ring on paper 8.6:1). */
+  outline: 2px solid #f6e6b4;
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px #1e5040, 0 0 0 4px #f6e6b4;
 }
 .library-random-icon {
   flex: none;
@@ -911,7 +953,7 @@
   flex: none;
   order: 2;
   padding: 1px 7px;
-  color: #7d8377;
+  color: #55604f;
   background: #fffdf8;
   border: 1px solid #eae2d1;
   border-radius: 999px;
@@ -1900,7 +1942,7 @@
 }
 .library-achievements-toggle:focus-visible {
   outline: 2px solid #2f6b55;
-  outline-offset: -1px;
+  outline-offset: 2px;
 }
 .library-achievements-mark {
   flex: none;
@@ -2348,6 +2390,11 @@
   outline: 2px solid #2f6b55;
   outline-offset: 2px;
 }
+#library-mode-group .library-mode[aria-checked="true"]:focus-visible {
+  outline: 2px solid #f6e6b4;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #1e5040, 0 0 0 4px #f6e6b4;
+}
 .library-mode:disabled {
   cursor: default;
   opacity: .5;
@@ -2365,19 +2412,22 @@
   box-shadow: none;
 }
 #library-mode-pvp[aria-checked="true"] {
-  background: linear-gradient(160deg, #b86c46 0%, #8c4525 100%);
+  /* Slightly deeper than 0.33 so white 12px labels stay ≥4.5:1
+     (#a25a36 ≈ 5.1:1; the old #b86c46 was 3.9:1). */
+  background: linear-gradient(160deg, #a25a36 0%, #7f3d1f 100%);
   border-color: #7b3b1e;
   box-shadow: 0 4px 10px -6px #8c4525b3, inset 0 1px 0 #ffffff2e;
 }
 #library-mode-party[aria-checked="true"] {
-  background: linear-gradient(160deg, #bd8638 0%, #8d5a14 100%);
+  /* Old light stop #bd8638 was only 3.1:1 with white; #985f1f ≈ 5.2:1. */
+  background: linear-gradient(160deg, #985f1f 0%, #7a4d12 100%);
   border-color: #7d4e10;
   box-shadow: 0 4px 10px -6px #8d5a14b3, inset 0 1px 0 #ffffff2e;
 }
 .library-modes-note {
   flex: 1 1 190px;
   min-width: 0;
-  color: #778278;
+  color: #5c675d;
   font-size: 11.5px;
   line-height: 1.5;
 }
@@ -2492,14 +2542,55 @@
   line-height: 1;
 }
 .library-game[data-table-blocked="true"] {
+  /* P1-5: a whole-card opacity:.6 made the only explanation ("仅单人 / 多人同乐")
+     2.55:1 and the title/description hard to read.  Keep the grey, non-clickable
+     look through paper tint + desaturated art/arrow + no elevation, never by
+     fading the text. */
   cursor: default;
-  opacity: .6;
-  filter: saturate(.5);
+  opacity: 1;
+  filter: none;
+  background: linear-gradient(180deg, #f8f6f0 0%, #f5f2ea 100%);
+  border-color: #ddd7c8;
+  box-shadow: inset 0 1px 0 #fff;
+}
+.library-game[data-table-blocked="true"]:disabled {
+  opacity: 1;
+  filter: none;
+  box-shadow: inset 0 1px 0 #fff;
+}
+.library-game[data-table-blocked="true"]::after { opacity: .22; }
+.library-game[data-table-blocked="true"] .library-art {
+  filter: saturate(.42);
+  opacity: .7;
+  box-shadow: none;
+}
+.library-game[data-table-blocked="true"] .library-game-title { color: #33463d; }
+.library-game[data-table-blocked="true"] .library-description { color: #52615a; }
+.library-game[data-table-blocked="true"] .library-arrow {
+  /* Decorative arrow on a non-clickable card: keep it quiet but ≥3:1 so the
+     card still reads as a closed door rather than a mystery blank corner. */
+  opacity: 1;
+  color: #5f6b63;
+  background: #efebe1;
+  border-color: #d9d2c2;
+}
+.library-game[data-table-blocked="true"] .library-table-blocked {
+  color: #6a4122;
+  background: #fbeee1;
+  border-color: #d9b995;
 }
 .library-recent-game[data-table-blocked="true"] {
   cursor: default;
-  opacity: .55;
-  filter: saturate(.5);
+  opacity: 1;
+  filter: none;
+  background: #f8f6f0;
+  border-color: #ddd7c8;
+}
+.library-recent-game[data-table-blocked="true"] .library-recent-icon { filter: saturate(.42); opacity: .7; }
+.library-recent-game[data-table-blocked="true"] .library-table-blocked {
+  color: #6a4122;
+  background: #fbeee1;
+  border-color: #d9b995;
 }
 .library-count-mode {
   color: #9a5a33;
@@ -3134,4 +3225,193 @@
   .library-achievement.is-new .library-achievement-seal {
     animation: none;
   }
+}
+
+/* ==========================================================================
+   0.34.0 · P0-3 first-screen density + P1-5 contrast refinements.
+   All of these blocks live at the end of the file on purpose so they win
+   over the 0.33 responsive rules above when several match (e.g. 320×568 is
+   both ≤720 wide and ≤620 tall).  1366×768 matches none of them.
+   ========================================================================== */
+
+/* Category chips stay on ONE horizontally scrollable row on phones / short
+   landscape instead of wrapping into 3–4 rows of chrome.  The bottom padding
+   keeps the 2px-offset focus ring from being clipped by overflow-y:hidden. */
+@media (max-width: 900px), (max-height: 510px) {
+  .library-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-padding-inline: 16px;
+    padding-bottom: 5px;
+  }
+  .library-chips::-webkit-scrollbar { display: none; }
+  .library-chip { flex: 0 0 auto; }
+}
+
+/* ≤720 wide (390×844, 320×568): compress header / mode row / search / chips /
+   summary / achievements / cards.  The mode explanation becomes desktop-only
+   (it is a description of an already self-explanatory "单人 / 双人对战 /
+   多人同乐" control; aria-describedby still resolves the hidden text). */
+@media (max-width: 720px) {
+  .library-header { gap: 8px; padding: 11px 14px 3px 15px; }
+  .library-emblem { width: 38px; height: 38px; margin: 1px 6px 1px 0; }
+  .library-emblem::before { border-radius: 11px; }
+  .library-emblem-star { border-radius: 12px; font-size: 19px; }
+  .library-heading h2, #library-title { font-size: 23px; }
+  .library-subtitle { margin-top: 2px; font-size: 11.5px; line-height: 1.4; }
+  .library-close { width: 34px; height: 34px; }
+  .library-header > .library-experience { width: 32px; height: 32px; margin: 1px 4px 0 0; }
+
+  .library-modes { margin: 5px 12px 0; padding: 3px 6px; border-radius: 12px; }
+  .library-modes-row { gap: 3px 6px; }
+  .library-mode-group { padding: 2px; }
+  .library-modes-note { display: none; }
+  .library-mode { min-height: 28px; padding: 3px 8px 3px 4px; font-size: 12px; }
+  .library-mode-glyph { width: 18px; height: 18px; border-radius: 6px; font-size: 10px; }
+  .library-mode-status { margin-top: 3px; padding: 3px 8px; font-size: 11px; }
+
+  .library-filters { padding: 5px 12px 0; gap: 6px; }
+  #library-search { height: 38px; min-height: 38px; }
+  .library-chips { padding: 5px 12px 5px; gap: 5px; }
+  .library-chip { min-height: 30px; padding: 3px 8px 3px 7px; font-size: 11.5px; }
+  .library-summary { margin: 4px 12px 0; padding-bottom: 5px; min-height: 26px; gap: 3px 6px; }
+  .library-random { min-height: 28px; padding: 3px 9px 3px 7px; font-size: 11px; }
+  .library-eligible-toggle { min-height: 28px; padding: 3px 9px; font-size: 11.5px; }
+  .library-records-clear { min-height: 26px; padding: 2px 6px; }
+  .library-content { padding: 7px 12px 14px; }
+  .library-results { gap: 9px; }
+  .library-grid { gap: 7px; }
+  .library-group + .library-group { padding-top: 8px; }
+  .library-group-title { margin: 0 2px 5px; font-size: 11.5px; line-height: 1.4; }
+
+  .library-achievements { margin-bottom: 7px; }
+  .library-achievements-toggle { min-height: 36px; gap: 6px; padding: 3px 7px 3px 6px; }
+  .library-achievements-mark { width: 26px; height: 26px; border-radius: 8px; }
+  .library-achievements-mark svg { width: 14px; height: 14px; }
+  .library-achievements-title { font-size: 12px; }
+  .library-achievements-count { font-size: 10px; }
+  .library-achievements-count strong { font-size: 11px; }
+  .library-achievements-action { font-size: 10.5px; }
+  .library-achievements-panel { margin: 1px 3px 0; padding: 7px 3px 5px; }
+  .library-achievements-list { gap: 5px; }
+  .library-achievement { min-height: 44px; padding: 6px 6px; }
+
+  .library-game { gap: 9px; min-height: 70px; padding: 9px 38px 9px 9px; border-radius: 14px; }
+  .library-art { width: 40px; height: 40px; border-radius: 11px; }
+  .library-icon { font-size: 19px; }
+  .library-game-title { font-size: 14.5px; }
+  .library-description { font-size: 12px; line-height: 1.45; }
+  .library-meta { font-size: 11px; }
+  .library-arrow { right: 8px; bottom: 8px; width: 24px; height: 24px; }
+  .library-favorite { top: 5px; right: 5px; width: 28px; height: 28px; }
+  .library-empty { padding: 16px 10px 32px; }
+}
+
+/* Short landscape (844×390 and any ≤510px tall window): the library must show
+   the group title AND a full first card without scrolling.  Drop the emblem,
+   eyebrow/subtitle, mode note and achievement meter; tighten every row. */
+@media (max-height: 510px) {
+  #library-dialog { height: calc(var(--app-height, 100dvh) - 8px); max-height: calc(var(--app-height, 100dvh) - 8px); }
+  .library-header { align-items: center; gap: 8px; padding: 6px 18px 0 20px; }
+  .library-emblem, .library-eyebrow, .library-subtitle { display: none; }
+  .library-heading h2, #library-title { font-size: 21px; line-height: 1.15; }
+  .library-header .library-close { width: 32px; height: 32px; }
+  .library-header > .library-experience { width: 32px; height: 32px; margin: 0 2px 0 0; }
+
+  .library-modes { margin: 3px 26px 0; padding: 3px 7px; border-radius: 11px; }
+  .library-modes-row { gap: 2px 7px; }
+  .library-mode-group { padding: 2px; }
+  .library-modes-label { font-size: 10px; }
+  .library-modes-note { display: none; }
+  .library-mode { min-height: 25px; padding: 2px 8px 2px 4px; font-size: 11.5px; }
+  .library-mode-glyph { width: 17px; height: 17px; border-radius: 6px; font-size: 10px; }
+  .library-mode-status { margin-top: 2px; padding: 2px 8px; font-size: 10.5px; }
+
+  .library-filters { padding: 4px 26px 0; gap: 4px; }
+  #library-search { height: 34px; min-height: 34px; }
+  .library-chips { padding: 5px 26px 5px; gap: 5px; }
+  .library-chip { min-height: 28px; padding: 2px 8px 2px 7px; font-size: 11.5px; }
+  .library-summary { margin: 3px 26px 0; padding-bottom: 3px; min-height: 24px; gap: 2px 6px; }
+  .library-count { line-height: 1.5; }
+  .library-random { min-height: 26px; padding: 2px 9px 2px 7px; font-size: 11px; }
+  .library-random-icon, .library-random-icon svg { width: 13px; height: 13px; }
+  .library-eligible-toggle { min-height: 26px; padding: 2px 9px; font-size: 11px; }
+  .library-records-clear { min-height: 24px; padding: 1px 5px; }
+  .library-content { padding: 5px 26px 10px; }
+  .library-results { gap: 8px; }
+  .library-group + .library-group { padding-top: 8px; }
+  .library-group-title { margin: 0 2px 4px; font-size: 11.5px; line-height: 1.35; }
+
+  .library-achievements { margin-bottom: 5px; padding: 1px; }
+  .library-achievements-toggle { min-height: 34px; gap: 6px; padding: 2px 6px 2px 5px; }
+  .library-achievements-mark { width: 22px; height: 22px; border-radius: 7px; }
+  .library-achievements-mark svg { width: 13px; height: 13px; }
+  .library-achievements-title { font-size: 12px; }
+  .library-achievements-count { font-size: 10px; }
+  .library-achievements-count strong { font-size: 11px; }
+  .library-achievements-meter { display: none; }
+  .library-achievements-action { font-size: 10.5px; }
+  .library-achievements-panel { padding-top: 5px; padding-bottom: 3px; }
+  .library-achievements-list { gap: 5px; }
+  .library-achievement { min-height: 40px; padding-top: 4px; padding-bottom: 4px; }
+
+  .library-grid { gap: 6px; }
+  .library-game { gap: 9px; min-height: 66px; padding: 8px 38px 8px 8px; border-radius: 14px; }
+  .library-art { width: 38px; height: 38px; border-radius: 11px; }
+  .library-icon { font-size: 19px; }
+  .library-game-title { font-size: 14px; line-height: 1.3; }
+  .library-description { font-size: 11.5px; line-height: 1.42; }
+  .library-meta { font-size: 10.5px; }
+  .library-arrow { right: 7px; bottom: 7px; width: 23px; height: 23px; }
+  .library-favorite { top: 4px; right: 4px; width: 26px; height: 26px; }
+  .library-empty { padding: 12px 10px 24px; }
+  .library-recent { padding: 5px 7px; }
+  .library-recent-head { margin-bottom: 3px; }
+}
+
+/* 320-class phones (≤380 wide): the last header/achievement trim.  The 320×568
+   target is "first card fully visible without scrolling" (achieved with room
+   for a following card too). */
+@media (max-width: 380px) {
+  .library-header { gap: 6px; padding: 9px 11px 2px 12px; }
+  .library-emblem { width: 34px; height: 34px; margin: 0 4px 0 0; }
+  .library-heading h2, #library-title { font-size: 22px; }
+  .library-subtitle { display: none; }
+  .library-close { width: 32px; height: 32px; }
+  .library-header > .library-experience { width: 32px; height: 32px; margin: 0 2px 0 0; }
+
+  .library-modes { margin: 4px 10px 0; padding: 3px 5px; }
+  .library-mode { min-height: 27px; padding: 2px 7px 2px 4px; font-size: 11.5px; }
+  .library-mode-glyph { width: 17px; height: 17px; font-size: 10px; }
+
+  .library-filters { padding: 4px 10px 0; }
+  #library-search { height: 36px; min-height: 36px; }
+  .library-chips { padding: 5px 10px 5px; gap: 5px; }
+  .library-chip { min-height: 30px; padding: 3px 8px 3px 7px; font-size: 11.5px; }
+  .library-summary { margin: 3px 10px 0; padding-bottom: 4px; min-height: 24px; gap: 3px 5px; }
+  .library-random { min-height: 28px; padding: 2px 9px 2px 7px; font-size: 11px; }
+  .library-eligible-toggle { min-height: 28px; padding: 3px 8px; font-size: 11px; }
+  .library-content { padding: 6px 10px 12px; }
+  .library-results { gap: 8px; }
+
+  .library-achievements { margin-bottom: 6px; }
+  .library-achievements-toggle { min-height: 38px; padding: 3px 6px 3px 5px; }
+  .library-achievements-meter { display: none; }
+  .library-group-title { margin: 0 2px 4px; }
+
+  .library-game { gap: 8px; min-height: 66px; padding: 8px 36px 8px 8px; }
+  .library-art { width: 38px; height: 38px; }
+  .library-game-title { font-size: 14px; }
+  .library-description { font-size: 11.8px; line-height: 1.42; }
+  .library-arrow { right: 7px; bottom: 7px; width: 22px; height: 22px; }
+  .library-favorite { top: 5px; right: 5px; width: 26px; height: 26px; }
+  .library-empty { padding: 14px 8px 28px; }
+  .library-achievement { gap: 5px; min-height: 40px; padding: 5px 5px; }
+  .library-achievement-name { font-size: 11px; }
+  .library-achievement-progress { font-size: 9.5px; }
 }

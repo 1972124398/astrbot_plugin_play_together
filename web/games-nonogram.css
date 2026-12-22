@@ -1,0 +1,3417 @@
+/* 数织 / Nonogram — standalone stylesheet.
+
+   Every rule is scoped under .nonogram (or the .game-view/.room-card that
+   hosts it).  The art direction is a warm textile sampler: ivory linen paper,
+   pine-green woven stitches, honey-gold thread and terracotta cross marks.
+   All decoration is drawn with gradients, shadows and typography — no
+   external fonts, images, URLs or CDNs.
+
+   Layout is driven by container queries on .nonogram:
+     * narrow / portrait : hero → difficulty capsules → framed board → status
+                           → stats → mode + tool controls;
+     * wide / desktop    : board on the left, capsules + stats + controls in a
+                           side column on the right;
+     * short landscape   : compact two-column layout with the hero folded away
+                           and a height-capped board so nothing is cut off. */
+
+/* ------------------------------------------------------------------ host shell */
+.game-view:has(.nonogram) {
+  overflow: hidden;
+}
+
+.room-card:has(.nonogram) .game-controls {
+  align-self: center;
+}
+
+/* The chat-preview footer is the cheapest vertical chrome to give back to a
+   picture puzzle; the conversation stays one tap away in the topbar. */
+.room-card:has(.nonogram) .room-footer {
+  display: none !important;
+}
+
+/* ------------------------------------------------------------------ root */
+.nonogram {
+  --ng-ink: #213b31;
+  --ng-ink-soft: #3f574c;
+  --ng-muted: #6d7c72;
+  --ng-green: #1f4c3c;
+  --ng-green-deep: #153a2d;
+  --ng-green-bright: #2f6d57;
+  --ng-gold: #be8f42;
+  --ng-gold-deep: #8a6323;
+  --ng-gold-soft: #e9d3a2;
+  --ng-gold-pale: #f7eed9;
+  --ng-clay: #b06843;
+  --ng-clay-deep: #8a4c2f;
+  --ng-paper: #fbf6ea;
+  --ng-paper-deep: #f1ead7;
+  --ng-line: #ddd4bd;
+  --ng-line-soft: #e9e2cf;
+  --ng-danger: #a24d37;
+  --ng-display: "Iowan Old Style", "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  --ng-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ng-px: clamp(7px, 0.75vw, 12px);
+  position: relative;
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--ng-ink);
+  font-family: var(--ng-sans);
+  border: 1px solid #d9d1ba;
+  border-radius: clamp(16px, 2.2cqw, 22px);
+  background:
+    radial-gradient(100% 96% at 100% 0%, rgba(228, 191, 118, 0.36), transparent 58%),
+    radial-gradient(90% 92% at 0% 102%, rgba(44, 100, 80, 0.2), transparent 62%),
+    radial-gradient(70% 72% at 50% 42%, rgba(255, 253, 246, 0.94), transparent 78%),
+    repeating-linear-gradient(0deg, rgba(105, 84, 44, 0.05) 0 1px, transparent 1px 11px),
+    repeating-linear-gradient(90deg, rgba(105, 84, 44, 0.05) 0 1px, transparent 1px 11px),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.2) 0 1px, transparent 1px 9px),
+    linear-gradient(152deg, #fbf6e8 0%, #f3eddb 55%, #eae3ce 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 252, 0.95),
+    inset 0 0 0 6px rgba(255, 253, 245, 0.28),
+    0 10px 28px rgba(48, 47, 32, 0.12);
+  container-type: size;
+  container-name: nonogram;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nonogram *,
+.nonogram *::before,
+.nonogram *::after {
+  box-sizing: border-box;
+}
+
+.nonogram [hidden] {
+  display: none !important;
+}
+
+.nonogram button {
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nonogram p {
+  margin: 0;
+}
+
+/* faint stitched border inside the card */
+.nonogram::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 0;
+  border: 1px dashed rgba(160, 132, 76, 0.24);
+  border-radius: 14px;
+  pointer-events: none;
+}
+
+/* a big, whisper-soft pixel heart woven into the lower-right corner */
+.nonogram::after {
+  content: "";
+  position: absolute;
+  right: 5.5%;
+  bottom: 7%;
+  z-index: 0;
+  width: var(--ng-px);
+  height: var(--ng-px);
+  background: #1f4c3c;
+  opacity: 0.06;
+  pointer-events: none;
+  box-shadow:
+    calc(var(--ng-px) * 1) 0 0 0 #1f4c3c, calc(var(--ng-px) * 2) 0 0 0 #1f4c3c,
+    calc(var(--ng-px) * 6) 0 0 0 #1f4c3c, calc(var(--ng-px) * 7) 0 0 0 #1f4c3c,
+    calc(var(--ng-px) * 0) calc(var(--ng-px) * 1) 0 0 #1f4c3c, calc(var(--ng-px) * 1) calc(var(--ng-px) * 1) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 2) calc(var(--ng-px) * 1) 0 0 #1f4c3c, calc(var(--ng-px) * 3) calc(var(--ng-px) * 1) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 4) calc(var(--ng-px) * 1) 0 0 #1f4c3c, calc(var(--ng-px) * 5) calc(var(--ng-px) * 1) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 6) calc(var(--ng-px) * 1) 0 0 #1f4c3c, calc(var(--ng-px) * 7) calc(var(--ng-px) * 1) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 8) calc(var(--ng-px) * 1) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 0) calc(var(--ng-px) * 2) 0 0 #1f4c3c, calc(var(--ng-px) * 1) calc(var(--ng-px) * 2) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 2) calc(var(--ng-px) * 2) 0 0 #1f4c3c, calc(var(--ng-px) * 3) calc(var(--ng-px) * 2) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 4) calc(var(--ng-px) * 2) 0 0 #1f4c3c, calc(var(--ng-px) * 5) calc(var(--ng-px) * 2) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 6) calc(var(--ng-px) * 2) 0 0 #1f4c3c, calc(var(--ng-px) * 7) calc(var(--ng-px) * 2) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 8) calc(var(--ng-px) * 2) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 0) calc(var(--ng-px) * 3) 0 0 #1f4c3c, calc(var(--ng-px) * 1) calc(var(--ng-px) * 3) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 2) calc(var(--ng-px) * 3) 0 0 #1f4c3c, calc(var(--ng-px) * 3) calc(var(--ng-px) * 3) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 4) calc(var(--ng-px) * 3) 0 0 #1f4c3c, calc(var(--ng-px) * 5) calc(var(--ng-px) * 3) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 6) calc(var(--ng-px) * 3) 0 0 #1f4c3c, calc(var(--ng-px) * 7) calc(var(--ng-px) * 3) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 8) calc(var(--ng-px) * 3) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 1) calc(var(--ng-px) * 4) 0 0 #1f4c3c, calc(var(--ng-px) * 2) calc(var(--ng-px) * 4) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 3) calc(var(--ng-px) * 4) 0 0 #1f4c3c, calc(var(--ng-px) * 4) calc(var(--ng-px) * 4) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 5) calc(var(--ng-px) * 4) 0 0 #1f4c3c, calc(var(--ng-px) * 6) calc(var(--ng-px) * 4) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 7) calc(var(--ng-px) * 4) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 2) calc(var(--ng-px) * 5) 0 0 #1f4c3c, calc(var(--ng-px) * 3) calc(var(--ng-px) * 5) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 4) calc(var(--ng-px) * 5) 0 0 #1f4c3c, calc(var(--ng-px) * 5) calc(var(--ng-px) * 5) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 6) calc(var(--ng-px) * 5) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 3) calc(var(--ng-px) * 6) 0 0 #1f4c3c, calc(var(--ng-px) * 4) calc(var(--ng-px) * 6) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 5) calc(var(--ng-px) * 6) 0 0 #1f4c3c,
+    calc(var(--ng-px) * 4) calc(var(--ng-px) * 7) 0 0 #1f4c3c;
+}
+
+/* ------------------------------------------------------------------ layout */
+.nonogram-layout {
+  --ng-puzzle-max: 500px;
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.25cqh, 13px);
+  padding: clamp(8px, 1.65cqh, 17px) clamp(8px, 1.9cqw, 22px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.nonogram-layout::-webkit-scrollbar {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ hero */
+.nonogram-hero {
+  flex: 0 0 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1.2cqw, 13px);
+}
+
+.nonogram-mark {
+  position: relative;
+  flex: 0 0 auto;
+  width: clamp(38px, 2.2cqw + 3.4cqh, 52px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 28%;
+  border: 1px solid #163d2f;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.09) 0 1px, transparent 1px 6px),
+    linear-gradient(150deg, #2f6d57 0%, #1c4a3a 55%, #143a2d 100%);
+  color: #f8e9c8;
+  font-family: var(--ng-display);
+  font-size: clamp(19px, 1.35cqw + 1.7cqh, 28px);
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 1px 1px rgba(8, 28, 20, 0.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 2px rgba(244, 225, 182, 0.16),
+    0 7px 14px -8px rgba(17, 48, 37, 0.8);
+  overflow: hidden;
+}
+
+.nonogram-mark-pixels {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, 3px);
+  gap: 2px;
+  opacity: 0.8;
+}
+
+.nonogram-mark-pixels i {
+  width: 3px;
+  height: 3px;
+  border-radius: 1px;
+  background: #e7c683;
+  opacity: 0.45;
+}
+
+.nonogram-mark-pixels i:nth-child(2n) {
+  opacity: 0.8;
+}
+
+.nonogram-mark-pixels i:nth-child(5) {
+  opacity: 1;
+  background: #f4dcaa;
+}
+
+.nonogram-heading {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.nonogram-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #8d6a2d;
+  font-size: clamp(9px, 1.02cqw, 11.5px);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.nonogram-eyebrow-en {
+  color: #92753c;
+}
+
+.nonogram-eyebrow-dot {
+  color: #c2a46a;
+}
+
+.nonogram-eyebrow-cn {
+  color: #6d5220;
+  letter-spacing: 0.2em;
+}
+
+.nonogram-title {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  margin: 0;
+  color: #193b2f;
+  font-family: var(--ng-display);
+  font-size: clamp(20px, 1.7cqw + 1.7cqh, 31px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.12;
+  white-space: nowrap;
+}
+
+.nonogram-title-quote {
+  color: #b48a44;
+  font-weight: 400;
+  font-size: 0.86em;
+  transform: translateY(-0.04em);
+}
+
+.nonogram-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nonogram-subtitle {
+  min-width: 0;
+  color: var(--ng-muted);
+  font-size: clamp(10.5px, 0.95cqw + 0.2cqh, 13px);
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nonogram-meta {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+.nonogram-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid #163e30;
+  background: linear-gradient(165deg, #2f6c55 0%, #1e4a3a 58%, #173d30 100%);
+  color: #fbf2df;
+  font-size: clamp(9.5px, 0.95cqw, 11.5px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 3px 8px -6px rgba(18, 48, 36, 0.8);
+}
+
+.nonogram-index {
+  color: #8a7651;
+  font-size: clamp(9px, 0.92cqw, 11px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ grid */
+.nonogram-grid {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "levels"
+    "board"
+    "side";
+  align-content: start;
+  align-items: start;
+  gap: clamp(6px, 1.2cqh, 12px);
+}
+
+.nonogram-levels {
+  grid-area: levels;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nonogram-board-col {
+  --ng-puzzle-max: 500px;
+  grid-area: board;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(5px, 1cqh, 9px);
+  align-self: start;
+}
+
+.nonogram[data-size="5"] .nonogram-board-col {
+  --ng-puzzle-max: 366px;
+}
+
+.nonogram-side {
+  grid-area: side;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.1cqh, 10px);
+  align-self: start;
+}
+
+/* ------------------------------------------------------------------ difficulty capsules */
+.nonogram-levels-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 2px;
+}
+
+.nonogram-levels-title {
+  color: #4d6055;
+  font-size: clamp(10px, 1.05cqw, 11.5px);
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.nonogram-levels-note {
+  color: #8b7a57;
+  font-size: clamp(9px, 0.95cqw, 10.5px);
+  letter-spacing: 0.01em;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nonogram-level-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(4px, 0.75cqw, 8px);
+  min-width: 0;
+}
+
+.nonogram-level {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  min-width: 0;
+  min-height: 44px;
+  padding: clamp(5px, 0.8cqh, 8px) clamp(7px, 0.9cqw, 11px);
+  border: 1px solid #d9d0b7;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #fffdf6 0%, #f6f0df 100%);
+  color: var(--ng-ink);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 #fff, 0 3px 8px -7px rgba(40, 60, 45, 0.55);
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+  touch-action: manipulation;
+}
+
+.nonogram-level-top {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.nonogram-level-name {
+  color: inherit;
+  font-size: clamp(12px, 1.05cqw + 0.32cqh, 14px);
+  font-weight: 750;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+}
+
+.nonogram-level-size {
+  margin-left: auto;
+  color: #887d65;
+  font-size: clamp(9px, 0.9cqw, 10.5px);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.nonogram-level-best {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  color: #81745a;
+  font-size: clamp(9px, 0.9cqw, 10.5px);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.nonogram-level-best-label {
+  opacity: 0.76;
+}
+
+.nonogram-level-best-value {
+  color: #6d5a33;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.nonogram-level-swap {
+  margin-left: auto;
+  color: #c09a59;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.nonogram-level:not(:disabled):hover {
+  border-color: #b89659;
+  background: linear-gradient(180deg, #fffef9 0%, #f8f2e3 100%);
+}
+
+.nonogram-level:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.nonogram-level.is-selected {
+  border-color: #173e30;
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 7px),
+    linear-gradient(160deg, #33725b 0%, #215342 54%, #173e30 100%);
+  color: #fcf4e3;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 0 0 1px rgba(241, 215, 158, 0.12),
+    0 6px 13px -8px rgba(16, 47, 36, 0.85);
+}
+
+.nonogram-level.is-selected .nonogram-level-size {
+  color: #dfd1ae;
+}
+
+.nonogram-level.is-selected .nonogram-level-best {
+  color: #e5d7b7;
+}
+
+.nonogram-level.is-selected .nonogram-level-best-value {
+  color: #f6dfab;
+}
+
+.nonogram-level.is-selected .nonogram-level-swap {
+  color: #f0cd8a;
+}
+
+.nonogram-level:disabled {
+  cursor: default;
+}
+
+.nonogram-level:disabled:not(.is-selected) {
+  opacity: 0.72;
+  background: linear-gradient(180deg, #faf7ef 0%, #f2eddf 100%);
+}
+
+.nonogram-level.is-selected:disabled {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 3px 8px -7px rgba(16, 47, 36, 0.75);
+}
+
+.nonogram-level:focus-visible {
+  outline: 2px solid var(--ng-green-bright);
+  outline-offset: 2px;
+}
+
+.nonogram-level.is-selected:focus-visible {
+  outline-color: #e2bb72;
+}
+
+/* ------------------------------------------------------------------ framed board */
+.nonogram-board-wrap {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.nonogram-frame {
+  position: relative;
+  width: min(100%, var(--ng-puzzle-max));
+  min-width: 0;
+  padding: clamp(7px, 0.75cqw + 0.55cqh, 12px);
+  border: 1px solid #d9cfb2;
+  border-radius: clamp(13px, 1.5cqw, 18px);
+  background:
+    radial-gradient(110% 120% at 0% 0%, rgba(255, 255, 252, 0.96), transparent 58%),
+    radial-gradient(90% 100% at 100% 100%, rgba(211, 184, 126, 0.16), transparent 60%),
+    repeating-linear-gradient(45deg, rgba(118, 92, 48, 0.035) 0 1px, transparent 1px 9px),
+    linear-gradient(152deg, #fffdf6 0%, #f9f3e5 55%, #f2ead7 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 253, 0.95),
+    inset 0 0 0 1px rgba(255, 255, 250, 0.55),
+    0 0 0 3px #1f4a3a,
+    0 0 0 4px rgba(190, 143, 66, 0.78),
+    0 13px 30px -18px rgba(20, 48, 36, 0.72);
+  transition: box-shadow 0.3s ease;
+}
+
+.nonogram-frame.is-complete {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 253, 0.95),
+    inset 0 0 0 1px rgba(255, 255, 250, 0.55),
+    0 0 0 3px #2a6350,
+    0 0 0 4px rgba(214, 168, 84, 0.95),
+    0 0 26px rgba(221, 178, 99, 0.34),
+    0 13px 30px -18px rgba(20, 48, 36, 0.72);
+}
+
+.nonogram-puzzle {
+  --n: 10;
+  --ng-gap: clamp(2px, 0.45cqw, 5px);
+  --ng-clue-w: clamp(42px, 15.6cqw, 68px);
+  --ng-clue-h: clamp(33px, 11.8cqw, 58px);
+  --ng-clue-font: clamp(9.5px, 1.05cqw + 0.42cqh, 16px);
+  display: grid;
+  grid-template-columns: var(--ng-clue-w) minmax(0, 1fr);
+  grid-template-rows: var(--ng-clue-h) auto;
+  column-gap: var(--ng-gap);
+  row-gap: var(--ng-gap);
+  width: 100%;
+  min-width: 0;
+  align-items: stretch;
+}
+
+.nonogram[data-size="5"] .nonogram-puzzle {
+  --ng-gap: clamp(3px, 0.65cqw, 7px);
+  --ng-clue-w: clamp(40px, 13.5cqw, 58px);
+  --ng-clue-h: clamp(27px, 9cqw, 46px);
+  --ng-clue-font: clamp(11px, 1.15cqw + 0.52cqh, 18px);
+}
+
+.nonogram-corner {
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+.nonogram-corner-seal {
+  display: grid;
+  place-items: center;
+  width: clamp(24px, 1.5cqw + 2.1cqh, 33px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid rgba(190, 143, 66, 0.62);
+  background: radial-gradient(circle at 35% 28%, #fffef7 0%, #f5edd9 70%, #ecdfc2 100%);
+  color: #946d2c;
+  font-family: var(--ng-display);
+  font-size: clamp(11px, 1.6cqw, 15px);
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 #fff, 0 2px 5px -4px rgba(80, 60, 25, 0.6);
+  opacity: 0.92;
+}
+
+.nonogram-col-clues {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: stretch;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--n, 10), minmax(0, 1fr));
+  gap: var(--ng-gap);
+}
+
+.nonogram-col-clue {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: clamp(0px, 0.22cqh, 2px);
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 0 3px;
+  border-radius: 7px 7px 5px 5px;
+  color: #29463a;
+  font-family: var(--ng-display);
+  font-size: var(--ng-clue-font);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.16s ease, background 0.16s ease;
+}
+
+.nonogram-row-clues {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: stretch;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: repeat(var(--n, 10), minmax(0, 1fr));
+  gap: var(--ng-gap);
+}
+
+.nonogram-row-clue {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(2px, 0.45cqw, 5px);
+  min-width: 0;
+  min-height: 0;
+  padding-right: clamp(3px, 0.7cqw, 7px);
+  border-radius: 7px 5px 5px 7px;
+  color: #29463a;
+  font-family: var(--ng-display);
+  font-size: var(--ng-clue-font);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.16s ease, background 0.16s ease;
+}
+
+.nonogram-row-clue[data-count="4"],
+.nonogram-row-clue[data-count="5"] {
+  font-size: calc(var(--ng-clue-font) * 0.82);
+  gap: clamp(1px, 0.3cqw, 3px);
+  padding-right: 3px;
+}
+
+.nonogram-row-clue[data-count="6"],
+.nonogram-row-clue[data-count="7"] {
+  font-size: calc(var(--ng-clue-font) * 0.7);
+  gap: 1px;
+  padding-right: 2px;
+}
+
+.nonogram-clue-num {
+  display: inline-block;
+  min-width: 0.56em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* moving row / column highlight */
+.nonogram-col-clue.is-active,
+.nonogram-row-clue.is-active {
+  background: linear-gradient(180deg, rgba(201, 161, 91, 0.2), rgba(201, 161, 91, 0.1));
+  color: #6f4d17;
+}
+
+.nonogram-col-clue.is-active {
+  box-shadow: inset 0 -2px 0 rgba(190, 143, 66, 0.55);
+}
+
+.nonogram-row-clue.is-active {
+  box-shadow: inset -2px 0 0 rgba(190, 143, 66, 0.55);
+}
+
+/* finished clues fade back so the picture leads */
+.nonogram-col-clue.is-done,
+.nonogram-row-clue.is-done {
+  color: #99a49a;
+}
+
+.nonogram-col-clue.is-done .nonogram-clue-num,
+.nonogram-row-clue.is-done .nonogram-clue-num {
+  opacity: 0.74;
+}
+
+.nonogram-col-clue.is-done.is-active,
+.nonogram-row-clue.is-done.is-active {
+  color: #707f74;
+  background: rgba(201, 161, 91, 0.1);
+}
+
+.nonogram-puzzle.is-complete .nonogram-col-clue,
+.nonogram-puzzle.is-complete .nonogram-row-clue {
+  color: #9aa69b;
+}
+
+/* ------------------------------------------------------------------ cell grid */
+.nonogram-board {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--n, 10), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--n, 10), minmax(0, 1fr));
+  gap: var(--ng-gap);
+  aspect-ratio: 1 / 1;
+  border-radius: clamp(4px, 0.5cqw, 7px);
+  background: rgba(232, 223, 201, 0.4);
+  box-shadow: 0 0 0 1px rgba(185, 165, 120, 0.32);
+  outline: none;
+}
+
+.nonogram-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #ded6c3;
+  border-radius: clamp(2px, 0.32cqw, 4px);
+  background: linear-gradient(158deg, #fffef8 0%, #faf5e9 60%, #f4eedf 100%);
+  color: var(--ng-clay);
+  font-size: 0;
+  line-height: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(115, 95, 55, 0.05);
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+
+.nonogram-cell:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.nonogram-cell:not(:disabled):active {
+  transform: scale(0.93);
+}
+
+.nonogram-cell[data-state="filled"] {
+  border-color: #1a4637;
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0 1px, transparent 1px 4px),
+    linear-gradient(150deg, #3f8167 0%, #2c6550 48%, #1d4a3b 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -2px 0 rgba(8, 30, 22, 0.24),
+    0 2px 5px -3px rgba(14, 48, 37, 0.6);
+}
+
+.nonogram-cell[data-state="crossed"] {
+  border-color: #ddd2b8;
+  background: linear-gradient(158deg, #fffdf6 0%, #f8f1e2 100%);
+  color: #b56c45;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.nonogram-cell[data-state="crossed"]::before,
+.nonogram-cell[data-state="crossed"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52%;
+  height: max(1.5px, 0.14cqw);
+  border-radius: 99px;
+  background: currentColor;
+  opacity: 0.82;
+  pointer-events: none;
+}
+
+.nonogram-cell[data-state="crossed"]::before {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.nonogram-cell[data-state="crossed"]::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+@media (hover: hover) {
+  .nonogram-cell:not(:disabled):hover {
+    border-color: #bd9a58;
+    background: #fffdf7;
+    box-shadow: inset 0 0 0 1px rgba(190, 143, 66, 0.45), 0 2px 5px -4px rgba(40, 60, 45, 0.5);
+  }
+
+  .nonogram-cell[data-state="filled"]:not(:disabled):hover {
+    border-color: #174435;
+    background:
+      repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0 1px, transparent 1px 4px),
+      linear-gradient(150deg, #4a8d72 0%, #32705a 48%, #215140 100%);
+    box-shadow:
+      inset 0 0 0 1px rgba(241, 211, 151, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.26),
+      0 2px 6px -3px rgba(14, 48, 37, 0.6);
+  }
+
+  .nonogram-cell[data-state="crossed"]:not(:disabled):hover {
+    color: #9a4e2c;
+    border-color: #c49c62;
+  }
+}
+
+.nonogram-cell:focus-visible {
+  z-index: 3;
+  outline: 2px solid #2c6b54;
+  outline-offset: 1px;
+}
+
+.nonogram-cell[data-state="filled"]:focus-visible,
+.nonogram-cell[data-state="crossed"]:focus-visible {
+  outline-color: #e2b566;
+}
+
+/* the most recently touched cell */
+.nonogram-cell.is-last {
+  z-index: 2;
+}
+
+.nonogram-cell.is-last[data-state="empty"] {
+  box-shadow: inset 0 0 0 1px #d6b16b, 0 0 0 1.5px rgba(197, 153, 79, 0.78);
+}
+
+.nonogram-cell.is-last[data-state="crossed"] {
+  box-shadow: inset 0 0 0 1px #d6b16b, 0 0 0 1.5px rgba(197, 153, 79, 0.78);
+}
+
+.nonogram-cell.is-last[data-state="filled"] {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 0 0 1.5px #e5bf76,
+    0 0 0 3px rgba(210, 169, 93, 0.28);
+}
+
+.nonogram-cell.is-hint {
+  outline: 2px solid #cb963c;
+  outline-offset: 1px;
+  z-index: 3;
+}
+
+.nonogram-puzzle.is-complete .nonogram-cell[data-state="filled"] {
+  border-color: #154033;
+}
+
+.nonogram-puzzle.is-paused .nonogram-cell {
+  filter: saturate(0.72);
+}
+
+/* pause veil over the frame */
+.nonogram-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px;
+  text-align: center;
+  border-radius: inherit;
+  background: rgba(250, 246, 234, 0.84);
+  -webkit-backdrop-filter: blur(3px) saturate(0.78);
+  backdrop-filter: blur(3px) saturate(0.78);
+  animation: ng-veil-in 0.18s ease-out both;
+}
+
+.nonogram-veil-mark {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 1px;
+}
+
+.nonogram-veil-mark i {
+  display: block;
+  width: 6px;
+  height: clamp(16px, 2.4cqh, 24px);
+  border-radius: 2px;
+  background: linear-gradient(180deg, #3a755e, #204c3b);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.nonogram-veil-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
+  min-width: 0;
+}
+
+.nonogram-veil-title {
+  color: #1d4235;
+  font-family: var(--ng-display);
+  font-size: clamp(17px, 1.7cqw + 1.1cqh, 25px);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.15;
+}
+
+.nonogram-veil-note {
+  color: #5e7065;
+  font-size: clamp(10.5px, 1.05cqw + 0.2cqh, 13px);
+  line-height: 1.45;
+}
+
+/* ------------------------------------------------------------------ status */
+.nonogram-status {
+  width: min(100%, var(--ng-puzzle-max));
+  min-width: 0;
+  min-height: 1.5em;
+  padding: clamp(4px, 0.7cqh, 7px) clamp(8px, 1cqw, 12px);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #3a5146;
+  background: rgba(255, 253, 246, 0.6);
+  font-size: clamp(11px, 1.02cqw + 0.22cqh, 13.5px);
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.nonogram-status[data-tone="note"] {
+  border-color: #ead7a2;
+  background: linear-gradient(180deg, #fff9ea, #fbf2da);
+  color: #6c5019;
+}
+
+.nonogram-status[data-tone="paused"] {
+  border-color: #d8dfcf;
+  background: #eef1e8;
+  color: #40574a;
+}
+
+.nonogram-status[data-tone="won"] {
+  border-color: #c5dbc7;
+  background: linear-gradient(180deg, #f2f8ee, #e8f2e6);
+  color: #1f5541;
+  font-weight: 600;
+}
+
+.nonogram-status[data-tone="stopped"] {
+  border-color: #ddd6c5;
+  background: #f3f0e8;
+  color: #5f665d;
+}
+
+.nonogram-status[data-tone="hint"] {
+  border-color: #ead39a;
+  background: linear-gradient(180deg, #fff8e6, #fbf1d7);
+  color: #6b4f19;
+}
+
+.nonogram-status[data-tone="watching"] {
+  border-color: #d6dfd6;
+  background: #eff3ed;
+  color: #4f6457;
+}
+
+.nonogram-status[data-tone="ready"] {
+  color: #42594d;
+}
+
+/* ------------------------------------------------------------------ stats */
+.nonogram-hud {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(3px, 0.6cqw, 8px);
+  min-width: 0;
+}
+
+.nonogram-stat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: clamp(4px, 0.72cqh, 9px) clamp(5px, 0.7cqw, 10px);
+  border: 1px solid #ddd5bf;
+  border-radius: 11px;
+  background: linear-gradient(180deg, rgba(255, 254, 247, 0.94) 0%, rgba(246, 240, 226, 0.9) 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 3px 8px -7px rgba(40, 60, 45, 0.5);
+  overflow: hidden;
+}
+
+.nonogram-stat-label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  color: #7d7c68;
+  font-size: clamp(8.5px, 0.82cqw + 0.12cqh, 10.5px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.nonogram-stat-icon {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.82;
+}
+
+.nonogram-stat-value {
+  min-width: 0;
+  color: var(--ng-green);
+  font-family: var(--ng-display);
+  font-size: clamp(15px, 1.4cqw + 1cqh, 24px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nonogram-stat-time .nonogram-stat-value {
+  color: #214d3d;
+}
+
+.nonogram-stat-progress .nonogram-stat-value {
+  color: #1f5541;
+  font-size: clamp(13px, 1.35cqw + 0.9cqh, 22px);
+  letter-spacing: 0;
+}
+
+.nonogram-stat-hints .nonogram-stat-value {
+  color: #956524;
+}
+
+.nonogram-stat-best .nonogram-stat-value {
+  color: #7e5c25;
+}
+
+.nonogram-stat-sub {
+  min-width: 0;
+  color: #8c8a76;
+  font-size: clamp(8.5px, 0.78cqw + 0.12cqh, 10px);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nonogram-stat-sub .nonogram-stat-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: #6e735f;
+}
+
+.nonogram-bar {
+  width: 100%;
+  height: 4px;
+  margin: 1px 0 1px;
+  border-radius: 99px;
+  background: #eae2cf;
+  overflow: hidden;
+}
+
+.nonogram-bar-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2f6b55 0%, #5b997e 55%, #c59a4d 100%);
+  transition: width 0.28s ease;
+}
+
+.nonogram-stat-progress.is-complete .nonogram-bar-fill {
+  background: linear-gradient(90deg, #2c6b54 0%, #89b678 60%, #e1b765 100%);
+}
+
+.nonogram-stat-best.is-record {
+  border-color: #dfc183;
+  background: linear-gradient(180deg, #fffdf4 0%, #fbf2db 100%);
+}
+
+.nonogram-stat-flag {
+  margin-left: auto;
+  padding: 1px 4px;
+  border-radius: 99px;
+  background: #efd79f;
+  color: #674812;
+  font-size: clamp(7.5px, 0.7cqw, 9px);
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ controls */
+.nonogram-controls {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(5px, 0.9cqh, 9px);
+  min-width: 0;
+}
+
+.nonogram-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.nonogram-control-label {
+  padding-left: 2px;
+  color: #82785f;
+  font-size: clamp(8.5px, 0.85cqw, 10px);
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  line-height: 1.3;
+}
+
+.nonogram-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(4px, 0.7cqw, 8px);
+  min-width: 0;
+}
+
+.nonogram-mode {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 5px 7px;
+  border: 1px solid #d5cdb6;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fffdf6 0%, #f4eedc 100%);
+  color: #334a40;
+  font-size: clamp(12px, 1.05cqw + 0.34cqh, 14px);
+  font-weight: 750;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 #fff, 0 3px 8px -7px rgba(40, 60, 45, 0.55);
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+  touch-action: manipulation;
+}
+
+.nonogram-mode-icon {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+}
+
+.nonogram-mode-icon-fill {
+  border-radius: 3px;
+  background: #cdbd99;
+  box-shadow: inset 0 0 0 1px rgba(80, 68, 40, 0.18);
+  transition: background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.nonogram-mode-icon-cross::before,
+.nonogram-mode-icon-cross::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 92%;
+  height: 2px;
+  border-radius: 99px;
+  background: #a56643;
+  transform-origin: center;
+}
+
+.nonogram-mode-icon-cross::before {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.nonogram-mode-icon-cross::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+.nonogram-mode.is-active[data-mode="fill"] {
+  border-color: #173e30;
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 7px),
+    linear-gradient(160deg, #33725b 0%, #215342 54%, #173e30 100%);
+  color: #fcf4e3;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 6px 12px -8px rgba(15, 48, 36, 0.85);
+}
+
+.nonogram-mode.is-active[data-mode="fill"] .nonogram-mode-icon-fill {
+  background: #f1d291;
+  box-shadow: 0 0 0 1px #bc9048, inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.nonogram-mode.is-active[data-mode="cross"] {
+  border-color: #caa969;
+  background: linear-gradient(160deg, #f7e8c9 0%, #efd8ac 100%);
+  color: #5c3e13;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.62),
+    0 6px 12px -8px rgba(120, 84, 29, 0.7);
+}
+
+.nonogram-mode.is-active[data-mode="cross"] .nonogram-mode-icon-cross::before,
+.nonogram-mode.is-active[data-mode="cross"] .nonogram-mode-icon-cross::after {
+  background: #8c4928;
+}
+
+.nonogram-mode:not(:disabled):hover {
+  border-color: #b79559;
+}
+
+.nonogram-mode:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.nonogram-mode:disabled {
+  cursor: default;
+  opacity: 0.52;
+  box-shadow: none;
+}
+
+.nonogram-mode:disabled.is-active {
+  opacity: 0.78;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.nonogram-tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(4px, 0.7cqw, 8px);
+  min-width: 0;
+}
+
+.nonogram-tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 5px;
+  border: 1px solid #d4cbb3;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fffdf6 0%, #f3ecda 100%);
+  color: #2e493d;
+  font-size: clamp(12px, 1.05cqw + 0.34cqh, 14px);
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 #fff, 0 3px 8px -7px rgba(40, 60, 45, 0.55);
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+  touch-action: manipulation;
+}
+
+.nonogram-tool[data-tool="hint"] {
+  border-color: #e0c992;
+  background: linear-gradient(180deg, #fffaf0 0%, #f8eed6 100%);
+  color: #7b5618;
+}
+
+.nonogram-tool[data-tool="hint"] .nonogram-tool-icon {
+  color: #b38232;
+}
+
+.nonogram-tool-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+}
+
+.nonogram-tool-icon svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nonogram-tool:not(:disabled):hover {
+  border-color: #b79356;
+  background: linear-gradient(180deg, #fffefa 0%, #f8f2e4 100%);
+}
+
+.nonogram-tool[data-tool="hint"]:not(:disabled):hover {
+  background: linear-gradient(180deg, #fffbf3 0%, #fbf1dc 100%);
+}
+
+.nonogram-tool:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.nonogram-tool:disabled {
+  cursor: default;
+  opacity: 0.44;
+  color: #8b8c7f;
+  border-color: #e0d9c7;
+  background: #f4f0e5;
+  box-shadow: none;
+}
+
+.nonogram-tool:disabled .nonogram-tool-icon {
+  color: inherit;
+}
+
+.nonogram-mode:focus-visible,
+.nonogram-tool:focus-visible {
+  outline: 2px solid var(--ng-green-bright);
+  outline-offset: 2px;
+}
+
+.nonogram-key {
+  display: inline-block;
+  margin-left: 1px;
+  padding: 0 4px;
+  border: 1px solid rgba(83, 72, 45, 0.2);
+  border-radius: 4px;
+  background: rgba(255, 253, 245, 0.5);
+  color: rgba(83, 72, 45, 0.62);
+  font-family: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
+  font-size: 8.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
+.nonogram-mode.is-active[data-mode="fill"] .nonogram-key {
+  border-color: rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 247, 227, 0.72);
+}
+
+.nonogram-mode.is-active[data-mode="cross"] .nonogram-key {
+  border-color: rgba(110, 78, 30, 0.24);
+  background: rgba(255, 255, 255, 0.35);
+  color: rgba(95, 66, 24, 0.72);
+}
+
+.nonogram-tool .nonogram-tool-key {
+  margin-left: 0;
+}
+
+.nonogram-tip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
+  color: #8d8369;
+  font-size: clamp(9px, 0.9cqw, 10.5px);
+  line-height: 1.45;
+  text-align: center;
+}
+
+.nonogram-tip-line {
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------------ finish panel */
+.nonogram-finish {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(7px, 0.9cqw, 11px);
+  min-width: 0;
+  padding: clamp(7px, 1cqh, 11px) clamp(8px, 0.9cqw, 12px);
+  border: 1px solid #d9c187;
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(255, 251, 235, 0.96), transparent 60%),
+    repeating-linear-gradient(45deg, rgba(150, 115, 48, 0.045) 0 1px, transparent 1px 8px),
+    linear-gradient(160deg, #fbf3dd 0%, #f3e8cb 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 8px 18px -14px rgba(83, 61, 24, 0.62);
+  overflow: hidden;
+  animation: ng-finish-in 0.34s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.nonogram-finish[data-outcome="stopped"] {
+  border-color: #d7d1c1;
+  background: linear-gradient(160deg, #f8f5ed 0%, #efebe0 100%);
+  animation: none;
+}
+
+.nonogram-finish-seal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: clamp(34px, 2.1cqw + 2.6cqh, 46px);
+  aspect-ratio: 1;
+  border-radius: 28%;
+  border: 1px solid #153d2e;
+  color: #f9ebc9;
+  font-family: var(--ng-display);
+  font-size: clamp(17px, 1.4cqw + 1.1cqh, 24px);
+  font-weight: 700;
+  line-height: 1;
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.09) 0 1px, transparent 1px 6px),
+    linear-gradient(150deg, #37755d 0%, #1d4b3a 55%, #153b2e 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 6px 12px -8px rgba(20, 50, 38, 0.8);
+}
+
+.nonogram-finish[data-outcome="stopped"] .nonogram-finish-seal {
+  border-color: #5f6b62;
+  background: linear-gradient(150deg, #919b91 0%, #66736a 100%);
+  color: #f2eee2;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.nonogram-finish-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nonogram-finish[data-new-best="true"] .nonogram-finish-copy {
+  padding-right: 38px;
+}
+
+.nonogram-finish-eyebrow {
+  margin: 0;
+  color: #94702f;
+  font-size: clamp(8px, 0.8cqw + 0.08cqh, 10px);
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  line-height: 1.4;
+}
+
+.nonogram-finish[data-outcome="stopped"] .nonogram-finish-eyebrow {
+  color: #7a8176;
+}
+
+.nonogram-finish-title {
+  margin: 0;
+  color: #1b3e31;
+  font-family: var(--ng-display);
+  font-size: clamp(15px, 1.3cqw + 0.65cqh, 21px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.24;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+
+.nonogram-finish-title:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--ng-green-bright);
+  outline-offset: 2px;
+}
+
+.nonogram-finish[data-outcome="stopped"] .nonogram-finish-title {
+  color: #3e4c43;
+}
+
+.nonogram-finish-meta {
+  margin: 0;
+  color: #5c5f4d;
+  font-size: clamp(9.5px, 0.95cqw + 0.14cqh, 12px);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.nonogram-finish-record {
+  margin: 1px 0 0;
+  color: #875b1b;
+  font-size: clamp(9.5px, 0.95cqw + 0.14cqh, 12px);
+  font-weight: 600;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+
+.nonogram-finish[data-outcome="stopped"] .nonogram-finish-record {
+  color: #687167;
+  font-weight: 500;
+}
+
+.nonogram-finish-stamp {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  padding: 2px 6px;
+  border: 1px solid #b9853c;
+  border-radius: 999px;
+  background: #fff8e4;
+  color: #8d5c16;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  white-space: nowrap;
+  transform: rotate(3deg);
+  box-shadow: 0 2px 5px -3px rgba(117, 81, 25, 0.6);
+}
+
+.nonogram-sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* ------------------------------------------------------------------ motion */
+@keyframes ng-deal {
+  0% { opacity: 0.35; transform: translateY(5px) scale(0.985); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes ng-pop {
+  0% { transform: scale(0.82); }
+  60% { transform: scale(1.07); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ng-veil-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes ng-finish-in {
+  0% { opacity: 0; transform: translateY(6px) scale(0.985); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes ng-seal {
+  0% { transform: scale(0.55) rotate(-12deg); }
+  55% { transform: scale(1.14) rotate(4deg); }
+  100% { transform: none; }
+}
+
+@keyframes ng-frame-glow {
+  0% { box-shadow: inset 0 1px 0 rgba(255, 255, 253, 0.95), inset 0 0 0 1px rgba(255, 255, 250, 0.55), 0 0 0 3px #1f4a3a, 0 0 0 4px rgba(190, 143, 66, 0.78), 0 13px 30px -18px rgba(20, 48, 36, 0.72); }
+  45% { box-shadow: inset 0 1px 0 rgba(255, 255, 253, 0.95), inset 0 0 0 1px rgba(255, 255, 250, 0.55), 0 0 0 3px #367761, 0 0 0 8px rgba(224, 188, 112, 0.42), 0 0 38px rgba(216, 172, 86, 0.6); }
+  100% { box-shadow: inset 0 1px 0 rgba(255, 255, 253, 0.95), inset 0 0 0 1px rgba(255, 255, 250, 0.55), 0 0 0 3px #2a6350, 0 0 0 4px rgba(214, 168, 84, 0.95), 0 0 26px rgba(221, 178, 99, 0.34), 0 13px 30px -18px rgba(20, 48, 36, 0.72); }
+}
+
+.nonogram.is-dealing .nonogram-frame {
+  animation: ng-deal 0.46s cubic-bezier(0.2, 0.72, 0.25, 1) both;
+}
+
+.nonogram-cell.is-last {
+  animation: ng-pop 0.26s ease-out;
+}
+
+.nonogram-cell.is-hint {
+  animation: ng-hint-pulse 0.9s ease-out 1;
+}
+
+@keyframes ng-hint-pulse {
+  0% { outline-color: rgba(203, 150, 60, 0); outline-offset: 6px; }
+  40% { outline-color: rgba(203, 150, 60, 1); outline-offset: 1px; }
+  100% { outline-color: rgba(203, 150, 60, 0.92); outline-offset: 1px; }
+}
+
+.nonogram.is-celebrating .nonogram-frame {
+  animation: ng-frame-glow 1.35s ease-out 1;
+}
+
+.nonogram.is-celebrating .nonogram-finish-seal {
+  animation: ng-seal 0.8s cubic-bezier(0.2, 1.3, 0.4, 1) 1;
+}
+
+/* ================================================================ responsive */
+
+/* ---- small portrait phones (320–380px): trim helper copy, tighten spacing */
+@container nonogram (max-width: 400px) {
+  .nonogram-layout {
+    gap: 5px;
+    padding: 7px 7px 8px;
+  }
+
+  .nonogram-hero {
+    gap: 7px;
+  }
+
+  .nonogram-mark {
+    width: 34px;
+    border-radius: 11px;
+    font-size: 17px;
+  }
+
+  .nonogram-mark-pixels {
+    right: 2px;
+    bottom: 2px;
+    transform: scale(0.8);
+    transform-origin: bottom right;
+  }
+
+  .nonogram-eyebrow {
+    font-size: 8.5px;
+    gap: 4px;
+    letter-spacing: 0.12em;
+  }
+
+  .nonogram-title {
+    font-size: 20px;
+  }
+
+  .nonogram-subtitle {
+    font-size: 10px;
+    max-width: 26ch;
+  }
+
+  .nonogram-badge {
+    padding: 2px 7px;
+    font-size: 9px;
+  }
+
+  .nonogram-index {
+    font-size: 8.5px;
+  }
+
+  .nonogram-grid {
+    gap: 5px;
+  }
+
+  .nonogram-levels {
+    gap: 3px;
+  }
+
+  .nonogram-levels-head {
+    padding-inline: 1px;
+  }
+
+  .nonogram-levels-title {
+    font-size: 9px;
+  }
+
+  .nonogram-levels-note {
+    font-size: 8.5px;
+  }
+
+  .nonogram-level {
+    min-height: 42px;
+    padding: 4px 7px;
+    border-radius: 11px;
+  }
+
+  .nonogram-level-name {
+    font-size: 11.5px;
+  }
+
+  .nonogram-level-size,
+  .nonogram-level-best {
+    font-size: 8.5px;
+  }
+
+  .nonogram-board-col {
+    gap: 4px;
+  }
+
+  .nonogram-frame {
+    padding: 5px;
+    border-radius: 12px;
+  }
+
+  .nonogram-puzzle {
+    --ng-gap: 2px;
+    --ng-clue-w: 43px;
+    --ng-clue-h: 30px;
+    --ng-clue-font: 9.5px;
+  }
+
+  .nonogram[data-size="5"] .nonogram-puzzle {
+    --ng-gap: 3px;
+    --ng-clue-w: 37px;
+    --ng-clue-h: 25px;
+    --ng-clue-font: 11px;
+  }
+
+  .nonogram-corner-seal {
+    width: 22px;
+    font-size: 10px;
+  }
+
+  .nonogram-row-clue {
+    padding-right: 3px;
+    gap: 2px;
+  }
+
+  .nonogram-row-clue[data-count="4"],
+  .nonogram-row-clue[data-count="5"] {
+    font-size: 8px;
+    gap: 1px;
+  }
+
+  .nonogram-status {
+    padding: 3px 7px;
+    font-size: 10.5px;
+    line-height: 1.42;
+    border-radius: 8px;
+  }
+
+  .nonogram-hud {
+    gap: 3px;
+  }
+
+  .nonogram-stat {
+    padding: 4px 5px;
+    border-radius: 9px;
+    gap: 0;
+  }
+
+  .nonogram-stat-label {
+    font-size: 8px;
+    letter-spacing: 0.02em;
+  }
+
+  .nonogram-stat-icon {
+    width: 9px;
+    height: 9px;
+  }
+
+  .nonogram-stat-value {
+    font-size: 15px;
+  }
+
+  .nonogram-stat-progress .nonogram-stat-value {
+    font-size: 13px;
+  }
+
+  .nonogram-stat-sub {
+    font-size: 8px;
+  }
+
+  .nonogram-bar {
+    height: 3px;
+    margin: 0;
+  }
+
+  .nonogram-control-label {
+    display: none;
+  }
+
+  .nonogram-controls {
+    gap: 4px;
+  }
+
+  .nonogram-mode {
+    min-height: 40px;
+    font-size: 12px;
+    border-radius: 10px;
+    gap: 5px;
+  }
+
+  .nonogram-tool {
+    min-height: 42px;
+    font-size: 12px;
+    border-radius: 10px;
+    gap: 4px;
+    padding: 4px 3px;
+  }
+
+  .nonogram-tool-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  .nonogram-tip {
+    display: none;
+  }
+
+  .nonogram-finish {
+    padding: 6px 7px;
+    gap: 6px;
+    border-radius: 11px;
+  }
+
+  .nonogram-finish-seal {
+    width: 32px;
+    font-size: 15px;
+    border-radius: 9px;
+  }
+
+  .nonogram-finish-title {
+    font-size: 14px;
+  }
+
+  .nonogram-finish-meta,
+  .nonogram-finish-record {
+    font-size: 9px;
+  }
+
+  .nonogram-finish-eyebrow {
+    font-size: 7.5px;
+  }
+}
+
+/* ---- very tight portrait (320×568 and shorter): hide the tagline so the
+   board, stats and every control fit within the room without scrolling */
+@container nonogram (max-width: 400px) and (max-height: 560px) {
+  .nonogram-subtitle {
+    display: none;
+  }
+
+  .nonogram-eyebrow {
+    display: none;
+  }
+
+  .nonogram-hero {
+    gap: 6px;
+  }
+
+  .nonogram-levels-head {
+    display: none;
+  }
+
+  .nonogram-stat-sub {
+    display: none;
+  }
+
+  .nonogram-stat-progress .nonogram-stat-sub {
+    display: block;
+  }
+
+  .nonogram-tip {
+    display: none;
+  }
+
+  .nonogram-control-label {
+    display: none;
+  }
+
+  .nonogram-level {
+    min-height: 38px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .nonogram-level-top {
+    flex: 0 0 auto;
+    gap: 4px;
+  }
+
+  .nonogram-level-size {
+    margin-left: 0;
+  }
+
+  .nonogram-level-best {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+  }
+
+  .nonogram-level-best-label {
+    display: none;
+  }
+}
+
+/* ---- touch devices: keyboard hints are noise */
+@media (hover: none) {
+  .nonogram-key {
+    display: none !important;
+  }
+}
+
+/* ---- wide container / desktop & tablet: board left, a calm side column right */
+@container nonogram (min-width: 720px) {
+  .nonogram-layout {
+    gap: clamp(8px, 1.5cqh, 15px);
+    padding: clamp(11px, 2cqh, 20px) clamp(14px, 2.2cqw, 28px);
+  }
+
+  .nonogram-hero {
+    gap: clamp(9px, 1.2cqw, 14px);
+  }
+
+  .nonogram-mark {
+    width: clamp(42px, 3.8cqw + 1.2cqh, 54px);
+    font-size: clamp(21px, 1.8cqw + 0.8cqh, 29px);
+  }
+
+  .nonogram-title {
+    font-size: clamp(23px, 1.8cqw + 1.2cqh, 33px);
+  }
+
+  .nonogram-eyebrow {
+    font-size: clamp(9.5px, 1cqw, 11.5px);
+  }
+
+  .nonogram-subtitle {
+    font-size: clamp(11px, 1.05cqw, 13.5px);
+  }
+
+  .nonogram-badge {
+    padding: 4px 11px;
+    font-size: clamp(10px, 0.95cqw, 12px);
+  }
+
+  .nonogram-index {
+    font-size: clamp(9.5px, 0.9cqw, 11px);
+  }
+
+  .nonogram-grid {
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr) clamp(204px, 25cqw, 258px);
+    grid-template-areas:
+      "board levels"
+      "board side";
+    align-items: start;
+    align-content: center;
+    column-gap: clamp(14px, 2.6cqw, 34px);
+    row-gap: clamp(7px, 1.2cqh, 12px);
+  }
+
+  .nonogram-board-col {
+    align-self: center;
+    --ng-puzzle-max: min(500px, calc(100cqh - 132px));
+  }
+
+  .nonogram[data-size="5"] .nonogram-board-col {
+    --ng-puzzle-max: min(372px, calc(100cqh - 132px));
+  }
+
+  .nonogram-side {
+    align-self: start;
+    gap: clamp(6px, 1.05cqh, 10px);
+  }
+
+  .nonogram-hud {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(5px, 0.7cqw, 8px);
+  }
+
+  .nonogram-stat {
+    padding: clamp(6px, 0.95cqh, 10px) clamp(8px, 0.8cqw, 11px);
+    gap: 2px;
+  }
+
+  .nonogram-stat-label {
+    font-size: clamp(9.5px, 0.85cqw, 11px);
+  }
+
+  .nonogram-stat-value {
+    font-size: clamp(19px, 1.7cqw + 0.7cqh, 26px);
+  }
+
+  .nonogram-stat-progress .nonogram-stat-value {
+    font-size: clamp(17px, 1.6cqw + 0.6cqh, 24px);
+  }
+
+  .nonogram-stat-sub {
+    font-size: clamp(9px, 0.82cqw, 10.5px);
+  }
+
+  .nonogram-bar {
+    height: 5px;
+    margin: 2px 0;
+  }
+
+  .nonogram-controls {
+    gap: clamp(6px, 0.95cqh, 10px);
+  }
+
+  .nonogram-control-label {
+    display: block;
+    font-size: clamp(9px, 0.85cqw, 10px);
+  }
+
+  .nonogram-mode {
+    min-height: 44px;
+  }
+
+  .nonogram-tool {
+    min-height: 44px;
+  }
+
+  .nonogram-tip {
+    flex-direction: column;
+    gap: 1px;
+    align-items: center;
+  }
+
+  .nonogram-levels {
+    gap: 5px;
+  }
+
+  .nonogram-level {
+    min-height: 46px;
+    padding: 6px 10px;
+  }
+
+  .nonogram-level-name {
+    font-size: 13px;
+  }
+
+  .nonogram-level-size {
+    font-size: 10px;
+  }
+
+  .nonogram-level-best {
+    font-size: 10px;
+  }
+
+  .nonogram-status {
+    font-size: clamp(11.5px, 1.02cqw, 13.5px);
+  }
+
+  .nonogram-finish {
+    padding: clamp(8px, 1.1cqh, 12px) clamp(9px, 0.9cqw, 13px);
+  }
+
+  .nonogram-finish-title {
+    font-size: clamp(16px, 1.05cqw + 0.7cqh, 21px);
+  }
+
+  .nonogram-finish-meta,
+  .nonogram-finish-record {
+    font-size: clamp(10px, 0.9cqw, 12px);
+  }
+
+  .nonogram-puzzle {
+    --ng-clue-w: clamp(48px, 7.4cqw, 70px);
+    --ng-clue-h: clamp(36px, 4.8cqw, 58px);
+    --ng-clue-font: clamp(11.5px, 1.25cqw + 0.35cqh, 17px);
+  }
+
+  .nonogram[data-size="5"] .nonogram-puzzle {
+    --ng-clue-w: clamp(44px, 6.5cqw, 58px);
+    --ng-clue-h: clamp(29px, 3.8cqw, 44px);
+    --ng-clue-font: clamp(13px, 1.35cqw + 0.4cqh, 19px);
+  }
+}
+
+/* ---- short landscape (844×390, small laptops with the chat open, ...):
+   fold the hero away, put the board left and the controls right, and size the
+   frame from the height so the whole puzzle stays on one screen. */
+@container nonogram (min-width: 620px) and (max-height: 340px) {
+  .nonogram-layout {
+    gap: 5px;
+    padding: 6px clamp(8px, 1.6cqw, 16px);
+  }
+
+  .nonogram-hero {
+    display: none;
+  }
+
+  .nonogram-grid {
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr) clamp(190px, 28cqw, 236px);
+    grid-template-areas:
+      "board levels"
+      "board side";
+    align-content: center;
+    align-items: start;
+    column-gap: clamp(12px, 2.6cqw, 28px);
+    row-gap: 5px;
+  }
+
+  .nonogram-board-col {
+    align-self: center;
+    --ng-puzzle-max: min(430px, calc(100cqh - 48px));
+    gap: 3px;
+  }
+
+  .nonogram[data-size="5"] .nonogram-board-col {
+    --ng-puzzle-max: min(320px, calc(100cqh - 48px));
+  }
+
+  .nonogram-frame {
+    padding: 4px 5px;
+    border-radius: 11px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 253, 0.95),
+      inset 0 0 0 1px rgba(255, 255, 250, 0.55),
+      0 0 0 2px #1f4a3a,
+      0 0 0 3px rgba(190, 143, 66, 0.78),
+      0 8px 18px -12px rgba(20, 48, 36, 0.72);
+  }
+
+  .nonogram-puzzle {
+    --ng-gap: 2px;
+    --ng-clue-w: clamp(38px, 6.2cqw, 48px);
+    --ng-clue-h: clamp(22px, 6.4cqh, 30px);
+    --ng-clue-font: clamp(8.5px, min(1.2cqw, 4.8cqh), 12px);
+  }
+
+  .nonogram[data-size="5"] .nonogram-puzzle {
+    --ng-gap: 3px;
+    --ng-clue-w: clamp(34px, 5.4cqw, 44px);
+    --ng-clue-h: clamp(20px, 5.6cqh, 28px);
+    --ng-clue-font: clamp(10px, min(1.3cqw, 5.4cqh), 14px);
+  }
+
+  .nonogram-corner-seal {
+    width: 20px;
+    font-size: 9.5px;
+  }
+
+  .nonogram-status {
+    padding: 2px 6px;
+    font-size: clamp(9.5px, 1.15cqw, 11.5px);
+    line-height: 1.4;
+    border-radius: 8px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .nonogram-levels {
+    gap: 3px;
+  }
+
+  .nonogram-levels-head {
+    padding-inline: 1px;
+  }
+
+  .nonogram-levels-title {
+    font-size: 9px;
+  }
+
+  .nonogram-levels-note {
+    font-size: 8.5px;
+  }
+
+  .nonogram-level {
+    min-height: 36px;
+    padding: 3px 8px;
+    border-radius: 10px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .nonogram-level-top {
+    flex: 0 0 auto;
+    gap: 4px;
+  }
+
+  .nonogram-level-size {
+    margin-left: 0;
+    font-size: 8.5px;
+  }
+
+  .nonogram-level-name {
+    font-size: 11.5px;
+  }
+
+  .nonogram-level-best {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    font-size: 8.5px;
+  }
+
+  .nonogram-level-best-label {
+    display: none;
+  }
+
+  .nonogram-side {
+    gap: 4px;
+  }
+
+  .nonogram-hud {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .nonogram-stat {
+    padding: 3px 4px;
+    border-radius: 8px;
+    gap: 0;
+  }
+
+  .nonogram-stat-label {
+    font-size: 7.5px;
+    letter-spacing: 0;
+    gap: 2px;
+  }
+
+  .nonogram-stat-icon {
+    width: 8px;
+    height: 8px;
+  }
+
+  .nonogram-stat-value {
+    font-size: clamp(12px, min(1.6cqw, 5cqh), 17px);
+  }
+
+  .nonogram-stat-progress .nonogram-stat-value {
+    font-size: clamp(11px, min(1.45cqw, 4.6cqh), 16px);
+  }
+
+  .nonogram-stat-sub {
+    display: none;
+  }
+
+  .nonogram-stat-flag {
+    font-size: 7px;
+    padding: 0 3px;
+  }
+
+  .nonogram-bar {
+    height: 3px;
+    margin: 1px 0 0;
+  }
+
+  .nonogram-controls {
+    gap: 4px;
+  }
+
+  .nonogram-control-label {
+    display: none;
+  }
+
+  .nonogram-mode {
+    min-height: 34px;
+    padding: 3px 5px;
+    font-size: clamp(10px, 1.2cqw, 12px);
+    border-radius: 9px;
+    gap: 4px;
+  }
+
+  .nonogram-tool {
+    min-height: 36px;
+    padding: 3px 3px;
+    font-size: clamp(10px, 1.2cqw, 12px);
+    border-radius: 9px;
+    gap: 3px;
+  }
+
+  .nonogram-tool-icon {
+    width: 13px;
+    height: 13px;
+  }
+
+  .nonogram-modes,
+  .nonogram-tools {
+    gap: 3px;
+  }
+
+  .nonogram-tip {
+    display: none;
+  }
+
+  .nonogram-finish {
+    padding: 5px 6px;
+    gap: 5px;
+    border-radius: 10px;
+  }
+
+  .nonogram-finish-seal {
+    width: 28px;
+    font-size: 13px;
+    border-radius: 8px;
+  }
+
+  .nonogram-finish-title {
+    font-size: 12.5px;
+  }
+
+  .nonogram-finish-eyebrow {
+    font-size: 7px;
+  }
+
+  .nonogram-finish-meta,
+  .nonogram-finish-record {
+    font-size: 8.5px;
+    line-height: 1.35;
+  }
+
+  .nonogram-finish[data-new-best="true"] .nonogram-finish-copy {
+    padding-right: 0;
+  }
+
+  .nonogram-finish-stamp {
+    display: none;
+  }
+
+  .nonogram-veil-title {
+    font-size: 16px;
+  }
+
+  .nonogram-veil-note {
+    font-size: 10px;
+  }
+}
+
+/* extremely short landscape stages (party bar + result bar): keep buttons usable */
+@container nonogram (max-height: 300px) {
+  .nonogram-level {
+    min-height: 32px;
+    padding-block: 2px;
+  }
+
+  .nonogram-levels-head {
+    display: none;
+  }
+
+  .nonogram-mode {
+    min-height: 30px;
+  }
+
+  .nonogram-tool {
+    min-height: 32px;
+  }
+
+  .nonogram-stat {
+    padding-block: 2px;
+  }
+
+  .nonogram-status {
+    -webkit-line-clamp: 1;
+  }
+}
+
+/* ------------------------------------------------------------------ reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .nonogram *,
+  .nonogram *::before,
+  .nonogram *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .nonogram.is-dealing .nonogram-frame,
+  .nonogram.is-celebrating .nonogram-frame,
+  .nonogram.is-celebrating .nonogram-finish-seal,
+  .nonogram-cell.is-last,
+  .nonogram-cell.is-hint,
+  .nonogram-finish {
+    animation: none !important;
+  }
+}
+
+/* ================================================================ layout pass 2
+   Real-device measurements showed two hard cases:
+     * 320×568  : the stage is only ~397px tall while playing (~349px paused,
+                  ~290px when the shell's result bar is up), so the 10×10 board
+                  must share one screen with the mode + tool buttons, a compact
+                  HUD and the difficulty capsules.  The stage therefore bleeds
+                  out to the room-card edges, the title shares a row with the
+                  capsules, the HUD becomes a single strip and mode + tools
+                  become one row of five buttons.  Paused/terminal states drop
+                  the dead controls (the veil / shell result / finish panel
+                  already explain the state).
+     * 844×390  : the stage is only ~270px tall (~231px paused, ~196px won).
+                  The hero is folded away, the board is sized from the height,
+                  the right column holds capsules + a one-line HUD + two rows of
+                  controls, and the status line is a one/two-line note under the
+                  board.  Terminal states show a smaller finished picture plus
+                  the score panel instead of disabled controls.
+   These rules come last on purpose and only refine the same scoped classes. */
+
+/* full-bleed stage on narrow phones: recover the room-card side padding so a
+   10×10 grid can reach ~25px cells without any horizontal scrolling */
+@media (max-width: 380px) {
+  .game-view:has(.nonogram) {
+    overflow: visible;
+  }
+
+  .nonogram {
+    width: auto;
+    margin-inline: -13px;
+    border-radius: 16px;
+  }
+}
+
+/* ---- 320-ish portrait: one-screen, 25px cells, everything essential visible */
+@container nonogram (max-width: 330px) {
+  .nonogram-layout {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    grid-template-areas:
+      "hero levels"
+      "board board"
+      "side side";
+    align-items: center;
+    align-content: start;
+    gap: 3px 5px;
+    padding: 3px 3px 4px;
+  }
+
+  .nonogram-hero {
+    grid-area: hero;
+    min-width: 0;
+    gap: 4px;
+  }
+
+  .nonogram-mark,
+  .nonogram-eyebrow,
+  .nonogram-subtitle,
+  .nonogram-meta {
+    display: none !important;
+  }
+
+  .nonogram-heading {
+    flex: 0 0 auto;
+  }
+
+  .nonogram-title {
+    font-size: 18px;
+    letter-spacing: 0.01em;
+  }
+
+  .nonogram-title-quote {
+    font-size: 0.8em;
+  }
+
+  .nonogram-grid {
+    display: contents;
+  }
+
+  .nonogram-levels {
+    grid-area: levels;
+    justify-self: end;
+    display: block;
+    min-width: 0;
+  }
+
+  .nonogram-levels-head {
+    display: none !important;
+  }
+
+  .nonogram-level-list {
+    display: flex;
+    justify-content: flex-end;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .nonogram-level {
+    flex: 0 1 auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 30px;
+    height: 30px;
+    padding: 2px 6px;
+    border-radius: 9px;
+  }
+
+  .nonogram-level-top {
+    flex: 0 0 auto;
+    gap: 3px;
+  }
+
+  .nonogram-level-name {
+    font-size: 10.5px;
+    line-height: 1;
+  }
+
+  .nonogram-level-size {
+    margin-left: 0;
+    font-size: 8px;
+  }
+
+  .nonogram-level-best {
+    flex: 0 0 auto;
+    gap: 2px;
+    font-size: 8.5px;
+  }
+
+  .nonogram-level-best-label {
+    display: none;
+  }
+
+  .nonogram-level-swap {
+    margin-left: 0;
+    font-size: 9px;
+  }
+
+  .nonogram-board-col {
+    grid-area: board;
+    align-self: start;
+    width: 100%;
+    gap: 0;
+    --ng-puzzle-max: 100%;
+  }
+
+  .nonogram-board-wrap {
+    width: 100%;
+  }
+
+  .nonogram-frame {
+    width: min(100%, var(--ng-puzzle-max));
+    padding: 2px;
+    border-radius: 10px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 253, 0.95),
+      0 0 0 2px #1f4a3a,
+      0 0 0 3px rgba(190, 143, 66, 0.78),
+      0 8px 18px -14px rgba(20, 48, 36, 0.72);
+  }
+
+  .nonogram-puzzle {
+    --ng-gap: 1px;
+    --ng-clue-w: 31px;
+    --ng-clue-h: 20px;
+    --ng-clue-font: 9px;
+    column-gap: 1px;
+    row-gap: 1px;
+  }
+
+  .nonogram[data-size="5"] .nonogram-puzzle {
+    --ng-gap: 2px;
+    --ng-clue-w: 33px;
+    --ng-clue-h: 23px;
+    --ng-clue-font: 11px;
+    column-gap: 2px;
+    row-gap: 2px;
+  }
+
+  .nonogram-corner-seal {
+    width: 19px;
+    font-size: 9px;
+  }
+
+  .nonogram-col-clue {
+    gap: 0;
+    padding: 1px 0;
+    border-radius: 5px;
+  }
+
+  .nonogram-row-clue {
+    gap: 2px;
+    padding-right: 2px;
+    border-radius: 5px;
+  }
+
+  .nonogram-row-clue[data-count="4"],
+  .nonogram-row-clue[data-count="5"] {
+    font-size: 7.5px;
+    gap: 1px;
+  }
+
+  .nonogram-cell {
+    border-radius: 2px;
+  }
+
+  /* the veil, shell button / result bar and finish panel carry the state text */
+  .nonogram-status {
+    display: none !important;
+  }
+
+  .nonogram-side {
+    grid-area: side;
+    align-self: stretch;
+    gap: 3px;
+  }
+
+  .nonogram-hud {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .nonogram-stat {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: center;
+    gap: 4px;
+    min-height: 22px;
+    padding: 2px 4px;
+    border-radius: 8px;
+  }
+
+  .nonogram-stat-best {
+    display: none !important;
+  }
+
+  .nonogram-stat-label {
+    font-size: 8px;
+    letter-spacing: 0;
+    gap: 2px;
+  }
+
+  .nonogram-stat-icon {
+    width: 9px;
+    height: 9px;
+  }
+
+  .nonogram-stat-value,
+  .nonogram-stat-progress .nonogram-stat-value {
+    font-size: 12px;
+    line-height: 1.1;
+  }
+
+  .nonogram-stat-sub,
+  .nonogram-bar,
+  .nonogram-stat-flag {
+    display: none !important;
+  }
+
+  .nonogram-controls {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 3px;
+  }
+
+  .nonogram-control-group {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .nonogram-mode-group {
+    flex: 2 1 0;
+  }
+
+  .nonogram-tool-group {
+    flex: 3 1 0;
+  }
+
+  .nonogram-control-label {
+    display: none !important;
+  }
+
+  .nonogram-modes,
+  .nonogram-tools {
+    gap: 3px;
+  }
+
+  .nonogram-mode,
+  .nonogram-tool {
+    min-height: 36px;
+    padding: 2px;
+    border-radius: 9px;
+    gap: 2px;
+    font-size: 10.5px;
+    letter-spacing: 0;
+  }
+
+  .nonogram-mode-icon {
+    width: 11px;
+    height: 11px;
+  }
+
+  .nonogram-tool-icon {
+    width: 12px;
+    height: 12px;
+  }
+
+  .nonogram-tip {
+    display: none !important;
+  }
+
+  .nonogram-finish {
+    gap: 5px;
+    padding: 5px 6px;
+    border-radius: 10px;
+  }
+
+  .nonogram-finish-seal {
+    width: 30px;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+
+  .nonogram-finish-title {
+    font-size: 13.5px;
+  }
+
+  .nonogram-finish-eyebrow {
+    font-size: 7px;
+  }
+
+  .nonogram-finish-meta,
+  .nonogram-finish-record {
+    font-size: 8.5px;
+    line-height: 1.35;
+  }
+
+  .nonogram-finish[data-new-best="true"] .nonogram-finish-copy {
+    padding-right: 0;
+  }
+
+  .nonogram-finish-stamp {
+    display: none !important;
+  }
+
+  /* paused: the shared "继续游戏" button + veil carry the state; dead controls go */
+  .nonogram.is-paused .nonogram-hud,
+  .nonogram.is-paused .nonogram-controls,
+  .nonogram.is-paused .nonogram-tip {
+    display: none !important;
+  }
+
+  /* won / stopped: the finished picture plus the compact score panel only */
+  .nonogram.is-finished .nonogram-hero,
+  .nonogram.is-stopped .nonogram-hero,
+  .nonogram.is-finished .nonogram-levels,
+  .nonogram.is-stopped .nonogram-levels,
+  .nonogram.is-finished .nonogram-hud,
+  .nonogram.is-stopped .nonogram-hud,
+  .nonogram.is-finished .nonogram-controls,
+  .nonogram.is-stopped .nonogram-controls,
+  .nonogram.is-finished .nonogram-tip,
+  .nonogram.is-stopped .nonogram-tip {
+    display: none !important;
+  }
+
+  .nonogram.is-finished .nonogram-board-col,
+  .nonogram.is-stopped .nonogram-board-col {
+    --ng-puzzle-max: 210px;
+    align-self: center;
+    width: 100%;
+  }
+
+  .nonogram.is-finished .nonogram-side,
+  .nonogram.is-stopped .nonogram-side {
+    align-items: center;
+  }
+
+  .nonogram.is-finished .nonogram-finish,
+  .nonogram.is-stopped .nonogram-finish {
+    width: min(100%, 292px);
+  }
+}
+
+/* ---- short landscape: board sized from the height, compact right column */
+@container nonogram (min-width: 620px) and (max-height: 340px) {
+  .nonogram-layout {
+    gap: 2px;
+    padding: 3px clamp(8px, 1.6cqw, 16px);
+  }
+
+  .nonogram-hero {
+    display: none !important;
+  }
+
+  .nonogram-grid {
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr) clamp(190px, 26cqw, 228px);
+    grid-template-areas:
+      "board levels"
+      "board side";
+    align-content: center;
+    align-items: start;
+    column-gap: clamp(10px, 2.4cqw, 26px);
+    row-gap: 3px;
+    min-height: 0;
+  }
+
+  .nonogram-board-col {
+    align-self: center;
+    gap: 2px;
+    --ng-puzzle-max: min(430px, calc(100cqh - 12px));
+  }
+
+  .nonogram[data-size="5"] .nonogram-board-col {
+    --ng-puzzle-max: min(340px, calc(100cqh - 12px));
+  }
+
+  .nonogram-frame {
+    padding: 2px 3px;
+    border-radius: 10px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 253, 0.95),
+      0 0 0 2px #1f4a3a,
+      0 0 0 3px rgba(190, 143, 66, 0.78),
+      0 8px 18px -14px rgba(20, 48, 36, 0.72);
+  }
+
+  .nonogram-puzzle {
+    --ng-gap: 1px;
+    --ng-clue-w: 38px;
+    --ng-clue-h: 18px;
+    --ng-clue-font: clamp(8px, min(1.05cqw, 4.4cqh), 11px);
+    column-gap: 1px;
+    row-gap: 1px;
+  }
+
+  .nonogram[data-size="5"] .nonogram-puzzle {
+    --ng-gap: 2px;
+    --ng-clue-w: 34px;
+    --ng-clue-h: 20px;
+    --ng-clue-font: clamp(10px, min(1.2cqw, 5cqh), 13px);
+    column-gap: 2px;
+    row-gap: 2px;
+  }
+
+  .nonogram-corner-seal {
+    width: 18px;
+    font-size: 8.5px;
+  }
+
+  .nonogram-row-clue {
+    gap: 1px;
+    padding-right: 2px;
+  }
+
+  .nonogram-row-clue[data-count="4"],
+  .nonogram-row-clue[data-count="5"] {
+    font-size: calc(var(--ng-clue-font) * 0.82);
+    gap: 1px;
+  }
+
+  .nonogram-status {
+    width: min(100%, var(--ng-puzzle-max));
+    padding: 1px 6px;
+    border-radius: 6px;
+    font-size: clamp(9px, 1.05cqw, 11px);
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .nonogram.is-paused .nonogram-status,
+  .nonogram.is-finished .nonogram-status,
+  .nonogram.is-stopped .nonogram-status {
+    display: none !important;
+  }
+
+  /* party landscape already has the shared seat bar; the one-line hint note
+     would only squeeze the 10×10 board further, so let the highlighted cell
+     and the HUD carry the feedback */
+  .nonogram.is-party .nonogram-status {
+    display: none !important;
+  }
+
+  .nonogram-levels {
+    gap: 3px;
+  }
+
+  .nonogram-levels-head {
+    display: none !important;
+  }
+
+  .nonogram-level-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+
+  .nonogram-level {
+    min-height: 30px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 9px;
+  }
+
+  .nonogram-level-top {
+    flex: 0 0 auto;
+    gap: 4px;
+  }
+
+  .nonogram-level-name {
+    font-size: 11.5px;
+    line-height: 1;
+  }
+
+  .nonogram-level-size {
+    margin-left: 0;
+    font-size: 8.5px;
+  }
+
+  .nonogram-level-best {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    gap: 2px;
+    font-size: 8.5px;
+  }
+
+  .nonogram-level-best-label {
+    display: none;
+  }
+
+  .nonogram-level-swap {
+    margin-left: 0;
+  }
+
+  .nonogram-side {
+    gap: 4px;
+    align-self: start;
+  }
+
+  .nonogram-hud {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .nonogram-stat {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 2px 4px;
+    border-radius: 8px;
+  }
+
+  .nonogram-stat-label {
+    font-size: 7.5px;
+    letter-spacing: 0;
+    gap: 2px;
+  }
+
+  .nonogram-stat-icon {
+    width: 8px;
+    height: 8px;
+  }
+
+  .nonogram-stat-value {
+    font-size: clamp(12px, min(1.6cqw, 5cqh), 17px);
+  }
+
+  .nonogram-stat-progress .nonogram-stat-value {
+    font-size: clamp(11px, min(1.45cqw, 4.6cqh), 16px);
+  }
+
+  .nonogram-stat-sub {
+    display: none !important;
+  }
+
+  .nonogram-bar {
+    height: 3px;
+    margin: 1px 0 0;
+  }
+
+  .nonogram-stat-flag {
+    font-size: 7px;
+    padding: 0 3px;
+  }
+
+  .nonogram-controls {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .nonogram-control-label {
+    display: none !important;
+  }
+
+  .nonogram-mode {
+    min-height: 34px;
+    padding: 3px 5px;
+    border-radius: 9px;
+    gap: 4px;
+    font-size: clamp(10px, 1.2cqw, 12px);
+  }
+
+  .nonogram-tool {
+    min-height: 34px;
+    padding: 3px;
+    border-radius: 9px;
+    gap: 3px;
+    font-size: clamp(10px, 1.2cqw, 12px);
+  }
+
+  .nonogram-tool-icon {
+    width: 13px;
+    height: 13px;
+  }
+
+  .nonogram-modes,
+  .nonogram-tools {
+    gap: 3px;
+  }
+
+  .nonogram-tip {
+    display: none !important;
+  }
+
+  .nonogram-veil-title {
+    font-size: 16px;
+  }
+
+  .nonogram-veil-note {
+    font-size: 10px;
+  }
+
+  /* terminal in short landscape: finished picture + score panel only */
+  .nonogram.is-finished .nonogram-levels,
+  .nonogram.is-stopped .nonogram-levels,
+  .nonogram.is-finished .nonogram-hud,
+  .nonogram.is-stopped .nonogram-hud,
+  .nonogram.is-finished .nonogram-controls,
+  .nonogram.is-stopped .nonogram-controls {
+    display: none !important;
+  }
+
+  .nonogram.is-finished .nonogram-side,
+  .nonogram.is-stopped .nonogram-side {
+    align-self: center;
+  }
+
+  .nonogram.is-finished .nonogram-board-col,
+  .nonogram.is-stopped .nonogram-board-col {
+    --ng-puzzle-max: 196px;
+  }
+
+  .nonogram-finish {
+    padding: 5px 7px;
+    gap: 6px;
+    border-radius: 10px;
+  }
+
+  .nonogram-finish-seal {
+    width: 30px;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+
+  .nonogram-finish-title {
+    font-size: 13.5px;
+  }
+
+  .nonogram-finish-eyebrow {
+    font-size: 7px;
+  }
+
+  .nonogram-finish-meta,
+  .nonogram-finish-record {
+    font-size: 9px;
+    line-height: 1.35;
+  }
+
+  .nonogram-finish[data-new-best="true"] .nonogram-finish-copy {
+    padding-right: 0;
+  }
+
+  .nonogram-finish-stamp {
+    display: none !important;
+  }
+}
+
+/* ---- desktop / tablet with a normal-height stage: keep the side column slim
+   enough that paused and finished states never push buttons out of the card */
+@container nonogram (min-width: 720px) and (min-height: 341px) {
+  .nonogram-layout {
+    gap: clamp(6px, 1.2cqh, 12px);
+    padding: clamp(8px, 1.5cqh, 16px) clamp(14px, 2.2cqw, 28px);
+  }
+
+  .nonogram-hero {
+    gap: clamp(8px, 1cqw, 12px);
+  }
+
+  .nonogram-mark {
+    width: clamp(38px, 2.6cqw + 1.6cqh, 50px);
+    font-size: clamp(19px, 1.7cqw + 0.6cqh, 26px);
+  }
+
+  .nonogram-title {
+    font-size: clamp(22px, 1.6cqw + 1.1cqh, 31px);
+  }
+
+  .nonogram-subtitle {
+    font-size: clamp(10.5px, 0.95cqw, 13px);
+  }
+
+  .nonogram-grid {
+    align-content: center;
+    row-gap: clamp(6px, 1cqh, 10px);
+  }
+
+  .nonogram-board-col {
+    --ng-puzzle-max: min(470px, calc(100cqh - 132px));
+  }
+
+  .nonogram[data-size="5"] .nonogram-board-col {
+    --ng-puzzle-max: min(372px, calc(100cqh - 132px));
+  }
+
+  .nonogram-frame {
+    padding: clamp(6px, 0.55cqw + 0.35cqh, 9px);
+  }
+
+  .nonogram-puzzle {
+    --ng-gap: clamp(2px, 0.32cqw, 4px);
+    --ng-clue-w: clamp(46px, 5.2cqw, 58px);
+    --ng-clue-h: clamp(32px, 4cqw, 46px);
+    --ng-clue-font: clamp(11px, 1.1cqw + 0.25cqh, 16px);
+    column-gap: clamp(2px, 0.32cqw, 4px);
+    row-gap: clamp(2px, 0.32cqw, 4px);
+  }
+
+  .nonogram[data-size="5"] .nonogram-puzzle {
+    --ng-gap: clamp(3px, 0.45cqw, 6px);
+    --ng-clue-w: clamp(42px, 4.8cqw, 54px);
+    --ng-clue-h: clamp(28px, 3.4cqw, 42px);
+    --ng-clue-font: clamp(13px, 1.25cqw + 0.3cqh, 18px);
+    column-gap: clamp(3px, 0.45cqw, 6px);
+    row-gap: clamp(3px, 0.45cqw, 6px);
+  }
+
+  .nonogram-status {
+    padding: 4px 10px;
+    font-size: clamp(11px, 0.95cqw, 13px);
+    line-height: 1.42;
+  }
+
+  .nonogram-side {
+    gap: clamp(6px, 0.95cqh, 9px);
+  }
+
+  .nonogram-levels {
+    gap: 5px;
+  }
+
+  .nonogram-level {
+    min-height: 44px;
+    padding: 5px 10px;
+  }
+
+  .nonogram-hud {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(4px, 0.55cqw, 7px);
+  }
+
+  .nonogram-stat {
+    padding: clamp(5px, 0.8cqh, 9px) clamp(8px, 0.8cqw, 11px);
+    gap: 1px;
+  }
+
+  .nonogram-stat-sub {
+    display: none !important;
+  }
+
+  .nonogram-stat-time .nonogram-stat-sub {
+    display: block !important;
+    font-size: 9.5px;
+  }
+
+  .nonogram-bar {
+    height: 4px;
+    margin: 2px 0 1px;
+  }
+
+  .nonogram-stat-value {
+    font-size: clamp(18px, 1.5cqw + 0.6cqh, 24px);
+  }
+
+  .nonogram-stat-progress .nonogram-stat-value {
+    font-size: clamp(16px, 1.4cqw + 0.5cqh, 22px);
+  }
+
+  .nonogram-stat-label {
+    font-size: clamp(9px, 0.82cqw, 10.5px);
+  }
+
+  .nonogram-controls {
+    gap: clamp(5px, 0.8cqh, 9px);
+  }
+
+  .nonogram-control-label {
+    font-size: 9.5px;
+  }
+
+  .nonogram-mode,
+  .nonogram-tool {
+    min-height: 42px;
+  }
+
+  .nonogram-finish {
+    padding: clamp(7px, 1cqh, 11px) clamp(9px, 0.9cqw, 13px);
+  }
+
+  /* terminal desktop: levels + score panel only; the finish panel, levels'
+     best-time pills and the shared result bar carry every number */
+  .nonogram.is-finished .nonogram-controls,
+  .nonogram.is-stopped .nonogram-controls,
+  .nonogram.is-finished .nonogram-hud,
+  .nonogram.is-stopped .nonogram-hud,
+  .nonogram.is-finished .nonogram-tip,
+  .nonogram.is-stopped .nonogram-tip {
+    display: none !important;
+  }
+}
+
+/* ---- medium phones (331–400px container): free a little height so paused,
+   party and terminal states also fit inside the card without inner scrolling */
+@container nonogram (min-width: 331px) and (max-width: 400px) {
+  .nonogram-layout {
+    gap: 4px;
+    padding: 6px 7px;
+  }
+
+  /* the shared result bar / pause veil / finish panel carry the state, so the
+     dead controls & HUD can step aside on these short stages */
+  .nonogram.is-finished .nonogram-hud,
+  .nonogram.is-stopped .nonogram-hud,
+  .nonogram.is-finished .nonogram-controls,
+  .nonogram.is-stopped .nonogram-controls,
+  .nonogram.is-finished .nonogram-tip,
+  .nonogram.is-stopped .nonogram-tip {
+    display: none !important;
+  }
+
+  /* a party table adds the shared seat bar above the stage; fold the hero and
+     HUD away so the board still fits beside the capsules and tools */
+  .nonogram.is-party .nonogram-hero,
+  .nonogram.is-party .nonogram-hud,
+  .nonogram.is-party .nonogram-tip {
+    display: none !important;
+  }
+
+  /* paused: the veil + shared 继续游戏 button explain the state, so the HUD
+     steps aside and the disabled board + tools still fit on one screen */
+  .nonogram.is-paused .nonogram-hud {
+    display: none !important;
+  }
+}
+
+/* ---- terminal desktop: let the finished picture take the full stage height */
+@container nonogram (min-width: 720px) and (min-height: 341px) {
+  .nonogram.is-finished .nonogram-hero,
+  .nonogram.is-stopped .nonogram-hero,
+  .nonogram.is-finished .nonogram-status,
+  .nonogram.is-stopped .nonogram-status {
+    display: none !important;
+  }
+
+  .nonogram.is-finished .nonogram-board-col,
+  .nonogram.is-stopped .nonogram-board-col {
+    --ng-puzzle-max: min(470px, calc(100cqh - 16px));
+  }
+
+  .nonogram.is-finished[data-size="5"] .nonogram-board-col,
+  .nonogram.is-stopped[data-size="5"] .nonogram-board-col {
+    --ng-puzzle-max: min(372px, calc(100cqh - 16px));
+  }
+}
+
+/* ---- small finishing touches found in the real-browser screenshots */
+.nonogram-levels-puzzle {
+  display: none;
+}
+
+.nonogram-tool-label,
+.nonogram-mode-label {
+  white-space: nowrap;
+}
+
+/* keep the three tool buttons on one line; the U shortcut lives in the tip
+   and the aria-label instead of stealing width from the label */
+.nonogram-tool .nonogram-tool-key {
+  display: none;
+}
+
+/* the "新纪录" stamp sits in the top-right corner; keep the copy clear of it
+   without shrinking the text column */
+.nonogram-finish[data-new-best="true"] .nonogram-finish-copy {
+  padding-right: 0 !important;
+}
+
+.nonogram-finish-eyebrow {
+  padding-right: 42px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nonogram-finish[data-outcome="stopped"] .nonogram-finish-eyebrow {
+  padding-right: 0;
+}
+
+/* short landscape: put the picture title at the top of the right column
+   (the full hero is folded away there) */
+@container nonogram (min-width: 620px) and (max-height: 340px) {
+  .nonogram-levels-head {
+    display: flex !important;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 5px;
+    padding-inline: 2px;
+  }
+
+  .nonogram-levels-title,
+  .nonogram-levels-note {
+    display: none !important;
+  }
+
+  .nonogram-levels-puzzle {
+    display: inline-block !important;
+    min-width: 0;
+    color: #1b3e31;
+    font-family: var(--ng-display);
+    font-size: clamp(13px, 1.5cqw, 16px);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .nonogram-finish-eyebrow {
+    padding-right: 0;
+  }
+}
+
+/* tiny portrait party tables: the shared four-seat bar eats most of a 320×568
+   stage, so the stage shows only what is usable at each moment: capsules +
+   board while ready, board + controls while playing, and the finished picture
+   with the shared result bar. */
+@container nonogram (max-width: 330px) {
+  .nonogram.is-party .nonogram-hero,
+  .nonogram.is-party .nonogram-hud,
+  .nonogram.is-party .nonogram-status,
+  .nonogram.is-party .nonogram-tip {
+    display: none !important;
+  }
+
+  .nonogram.is-party:not(.is-ready) .nonogram-levels {
+    display: none !important;
+  }
+
+  .nonogram.is-party.is-ready .nonogram-controls {
+    display: none !important;
+  }
+
+  .nonogram.is-party .nonogram-board-col {
+    --ng-puzzle-max: 212px;
+    align-self: center;
+    width: 100%;
+  }
+
+  .nonogram.is-party.is-finished .nonogram-finish,
+  .nonogram.is-party.is-stopped .nonogram-finish {
+    display: none !important;
+  }
+
+  .nonogram.is-party.is-finished .nonogram-board-col,
+  .nonogram.is-party.is-stopped .nonogram-board-col {
+    --ng-puzzle-max: 206px;
+  }
+}

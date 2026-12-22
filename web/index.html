@@ -19,6 +19,8 @@
   <link rel="stylesheet" href="./assets/style.css">
   <link rel="stylesheet" href="./assets/games.css">
   <link rel="stylesheet" href="./assets/library.css">
+  <link rel="stylesheet" href="./assets/feedback.css">
+  <link rel="stylesheet" href="./assets/help.css">
   <link rel="stylesheet" href="./assets/games-merge2048.css">
   <link rel="stylesheet" href="./assets/games-memory-match.css">
   <link rel="stylesheet" href="./assets/games-minesweeper.css">
@@ -36,6 +38,8 @@
   <link rel="stylesheet" href="./assets/games-memory-duel.css">
   <link rel="stylesheet" href="./assets/games-dots-boxes.css">
   <link rel="stylesheet" href="./assets/games-idiom-wordle.css">
+  <link rel="stylesheet" href="./assets/games-nonogram.css">
+  <link rel="stylesheet" href="./assets/games-checkers.css">
   <script type="module" src="./assets/app.js"></script>
 </head>
 <body>
@@ -44,7 +48,8 @@
       <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">✦</span><span>陪它玩</span></a>
       <div class="presence" id="presence"><span class="presence-dot" aria-hidden="true"></span><span id="connection" role="status">正在连接</span><span id="voice-status" role="status"></span></div>
       <div class="topbar-actions">
-        <button id="open-library" class="secondary" type="button" aria-haspopup="dialog" aria-controls="library-dialog" hidden><span class="library-launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4.5 5.5A1.5 1.5 0 0 1 6 4h4v15H6a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M19.5 5.5A1.5 1.5 0 0 0 18 4h-4v15h4a1.5 1.5 0 0 0 1.5-1.5z"/><path d="M12 4v15"/></svg></span>游戏库<span class="chevron" aria-hidden="true"></span></button>
+        <button id="open-library" class="secondary" type="button" aria-haspopup="dialog" aria-controls="library-dialog" hidden><span class="library-launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4.5 5.5A1.5 1.5 0 0 1 6 4h4v15H6a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M19.5 5.5A1.5 1.5 0 0 0 18 4h-4v15h4a1.5 1.5 0 0 0 1.5-1.5z"/><path d="M12 4v15"/></svg></span><span class="library-launch-label">游戏库</span><span class="chevron" aria-hidden="true"></span></button>
+        <button id="experience-toggle" class="secondary experience-toggle" type="button" aria-haspopup="dialog" aria-controls="experience-dialog" aria-label="声音与触感"><svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.6h3.1L12 5.7v12.6l-4.9-3.9H4z"/><path d="M15.2 9.2a4.1 4.1 0 0 1 0 5.6M17.9 6.7a7.5 7.5 0 0 1 0 10.6"/></svg><svg class="sound-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.6h3.1L12 5.7v12.6l-4.9-3.9H4z"/><path d="m15.3 9.4 5.2 5.2M20.5 9.4l-5.2 5.2"/></svg></button>
         <button id="voice-toggle" class="secondary voice-toggle" type="button" aria-pressed="false" hidden>语音</button>
         <button id="chat-toggle" class="secondary chat-toggle" type="button" aria-expanded="false" aria-controls="chat-pane" hidden>
           <span id="chat-label">聊天</span><span id="unread" class="unread" hidden></span>
@@ -149,6 +154,7 @@
           <h2 id="library-title">游戏库</h2>
           <p class="library-subtitle">挑一款想玩的，和伙伴推门入座。</p>
         </div>
+        <button id="library-experience" class="library-experience" type="button" aria-haspopup="dialog" aria-controls="experience-dialog" aria-label="声音与触感"><svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.6h3.1L12 5.7v12.6l-4.9-3.9H4z"/><path d="M15.2 9.2a4.1 4.1 0 0 1 0 5.6M17.9 6.7a7.5 7.5 0 0 1 0 10.6"/></svg><svg class="sound-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.6h3.1L12 5.7v12.6l-4.9-3.9H4z"/><path d="m15.3 9.4 5.2 5.2M20.5 9.4l-5.2 5.2"/></svg></button>
         <form method="dialog" class="library-close-form">
           <button class="library-close" type="submit" autofocus title="关闭（Esc）"><span class="sr-only">关闭游戏库</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
         </form>
@@ -178,8 +184,8 @@
   </dialog>
   <dialog id="switch-dialog" aria-labelledby="switch-title">
     <form method="dialog" class="dialog-body">
-      <h2 id="switch-title"></h2><p>切换会结束当前这局。</p>
-      <div class="dialog-actions"><button class="secondary" value="cancel" autofocus>继续这局</button><button class="primary" value="switch">切换游戏</button></div>
+      <h2 id="switch-title"></h2><p>当前这局会结束，且不会保存进度（不计胜负）。</p>
+      <div class="dialog-actions"><button class="secondary" value="cancel" autofocus>继续当前这局</button><button class="primary" value="switch">确认切换</button></div>
     </form>
   </dialog>
   <dialog id="feedback-dialog" aria-labelledby="feedback-title">
@@ -291,6 +297,72 @@
       <div class="dialog-actions">
         <button id="invite-link-close" class="secondary" type="button">关闭</button>
         <button id="invite-link-copy" class="primary" type="button">复制链接</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="abandon-dialog" class="abandon-dialog" aria-labelledby="abandon-title">
+    <form method="dialog" class="dialog-body">
+      <h2 id="abandon-title">放弃这一局？</h2>
+      <p id="abandon-copy">当前进度不会保留，也不会计入胜负。想稍后接着玩，可以先回「更多」里选择「暂停」。</p>
+      <div class="dialog-actions">
+        <button class="secondary" value="cancel" autofocus>继续本局</button>
+        <button class="primary abandon-confirm" value="abandon">放弃本局</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
+    <div class="help-body">
+      <header class="help-head">
+        <div class="help-heading">
+          <span id="help-icon" class="help-icon" aria-hidden="true">✦</span>
+          <div class="help-title-copy">
+            <p class="help-eyebrow">How to play</p>
+            <h2 id="help-title">玩法说明</h2>
+          </div>
+        </div>
+        <button id="help-close" class="help-close" type="button" aria-label="关闭玩法说明"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+      </header>
+      <div class="help-scroll">
+        <p id="help-description" class="help-description"></p>
+        <div id="help-meta" class="help-meta"></div>
+        <div id="help-notes" class="help-notes"></div>
+        <section id="help-rules-wrap" class="help-rules-wrap" hidden>
+          <h3>本局规则</h3>
+          <div id="help-rules" class="help-rules"></div>
+        </section>
+      </div>
+      <footer class="help-foot">
+        <span>对局中可随时从「更多 → 玩法说明」回来查看。</span>
+        <button id="help-done" class="primary" type="button">知道了</button>
+      </footer>
+    </div>
+  </dialog>
+  <dialog id="experience-dialog" class="experience-dialog" aria-labelledby="experience-title">
+    <div class="experience-body">
+      <header class="experience-head">
+        <div>
+          <p class="experience-eyebrow">Cabin Feel</p>
+          <h2 id="experience-title">声音与触感</h2>
+        </div>
+        <button id="experience-close" class="experience-close" type="button" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+      </header>
+      <p class="experience-intro">给对局添一点轻轻的声响与触感。音效由浏览器现场合成，不上传内容；设置只保存在当前浏览器。</p>
+      <div class="experience-options">
+        <label class="experience-row">
+          <input id="experience-sound" type="checkbox" role="switch" aria-describedby="experience-sound-desc">
+          <span class="experience-row-copy"><strong>游戏音效</strong><small id="experience-sound-desc">落子、出招与终局的提示音</small></span>
+          <span class="experience-switch" aria-hidden="true"></span>
+        </label>
+        <label class="experience-row">
+          <input id="experience-haptics" type="checkbox" role="switch" aria-describedby="experience-haptics-desc">
+          <span class="experience-row-copy"><strong>触感反馈</strong><small id="experience-haptics-desc">支持的手机在落子与胜利时轻震动</small></span>
+          <span class="experience-switch" aria-hidden="true"></span>
+        </label>
+      </div>
+      <p id="experience-note" class="experience-note" role="status"></p>
+      <div class="experience-foot">
+        <small>可随时回来调整</small>
+        <button id="experience-done" class="primary experience-done" type="button">完成</button>
       </div>
     </div>
   </dialog>

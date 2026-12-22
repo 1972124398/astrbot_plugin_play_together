@@ -1,10 +1,10 @@
-# 多人大桌 / 好友对战（0.30.0；0.31.0 起 7 款，0.32.0 起 8 款 PvP 玩法；0.33.0 仍 8 款，新增从游戏库开桌与活跃桌邀请朋友）
+# 多人大桌 / 好友对战（0.30.0；0.31.0 起 7 款，0.32.0 起 8 款，0.34.0 起 9 款 PvP 玩法）
 
 多人大桌让两位真人共用一张桌子、通过同一条共享链接对弈；打开链接的第三位及之后的朋友进入只读旁观席。
 单人 AI 模式（`/play`、`/play_web`、游戏库）完全保持原样。
 
-支持的玩法（0.32.0 共 8 款）：五子棋 `gomoku`、中国象棋 `xiangqi`、四子棋 `connect_four`、黑白棋 `reversi`、斗兽棋 `jungle_chess`、数字炸弹 `number_bomb`、记忆对决 `memory_duel`（0.31.0 新增），以及 0.32.0 新增的点格棋 `dots_boxes`（`framework.PVP_GAMES`；`pvp_games()` 只列出已注册且已启用的玩法，未注册/停用时自动跳过）。
-只有已启用且属于以上列表的游戏可以开多人大桌；其他游戏不能选入多人大桌。
+支持的玩法（0.34.0 共 **9 款**）：五子棋 `gomoku`、中国象棋 `xiangqi`、四子棋 `connect_four`、黑白棋 `reversi`、斗兽棋 `jungle_chess`、数字炸弹 `number_bomb`、记忆对决 `memory_duel`（0.31.0 新增）、点格棋 `dots_boxes`（0.32.0 新增），以及 0.34.0 新增的西洋跳棋 `checkers`（`framework.PVP_GAMES`；`pvp_games()` 只列出已注册且已启用的玩法，未注册/停用时自动跳过）。
+只有已启用且属于以上列表的游戏可以开多人大桌；其他游戏不能选入多人大桌（数织 `nonogram` 仅支持单人与多人同乐，不在 PvP 名单中）。
 想和 2–4 位朋友一起玩**任意已启用玩法**（共用人方/同一队），请看 [多人同乐 / 好友协作](PARTY.md)（`/play_party`，与多人大桌互斥、不共用房间）。
 
 ## 怎么玩
@@ -16,9 +16,9 @@
    - 第三位及之后打开链接的浏览器自动进入旁观席（`旁观者`，只读）。
    - 链接在有效期内可重复打开；同一浏览器重开不会重复占座。
 3. 两位都入座后，任意一席在页面上点“开始游戏”。（大厅隐藏游戏库，开局前不能换成其他玩法。）
-4. 对局中：轮到哪一席就只有那一席能落子/提示/认输；任一席都可以暂停、继续、收起这局；两席都可以在“桌边聊天”里和伙伴聊天。
+4. 对局中：轮到哪一席就只有那一席能落子/提示/认输；任一席都可以暂停、继续或放弃本局（界面「放弃本局」需在弹窗中二次确认，提交 `stop`）；两席都可以在“桌边聊天”里和伙伴聊天。
 5. 结束后双方都会看到结果（各自视角的结果条）和“再来一局”：任一席都可以点，新局沿用同样两席、同样玩法和同一条共享票；多出的旁观者继续观战。
-6. 想再拉一桌新的人：等旧桌结束/收起后重新发 `/play_multi`，会得到新的共享链接和新的票。
+6. 想再拉一桌新的人：等旧桌结束/放弃本局后重新发 `/play_multi`，会得到新的共享链接和新的票。
 
 同一会话里已有单人/其他玩法正在进行时，`/play_multi` 会友好提示先收尾；已有 PvP 桌时，`/play`（单人）也会被提示去大桌。
 
@@ -31,7 +31,7 @@
 - `Room.ticket`: 共享票的“血统”标识，创建大厅时等于大厅 `uid`，跨开局和“再来一局”保留。`/play_multi` 重发链接、老成员继续入座都靠它判断是不是同一张桌子；旧桌的共享票不能进入后来新开的另一张桌。
 - `room.player_id` / `room.player_name` 保持等于席位 0 的玩家，兼容旧的单人字段（`target.last_player` 等同理）。
 - `WebAccess.multi`: 共享票本身，`player_id=""`、`invitation=<lobby/ticket uid>`。它只在 `POST /api/session` 里被兑换，**不能**作为 cookie 调 `/api/state`、`/api/action`（会 403）。
-- `WebAccess.spectator`: 旁观 access（自动名 `旁观者`，`invitation=<ticket>`，仅能读状态）。旁观者在所有写操作（含聊天、清除战绩、暂停、收起、再来一局）上一律 403“这桌正在对战，先观战吧。”。
+- `WebAccess.spectator`: 旁观 access（自动名 `旁观者`，`invitation=<ticket>`，仅能读状态）。旁观者在所有写操作（含聊天、清除战绩、暂停、放弃本局、再来一局）上一律 403“这桌正在对战，先观战吧。”。
 - `session` 兑换共享票时总是新建 per-browser access（`web:<hex>`，`multi=False`、成员 `invitation=""`），cookie 指向新 access；共享票本身不消耗，可被多人反复打开。
 
 ### 防止同一浏览器重复占座
@@ -59,7 +59,7 @@
 | 大厅 `start` / `switch` | 任一已入座席位，且两席都在 |
 | 对局 `move` / `hint` / `concede` | 仅当前行动席位（`playing` 且未终局时 `view.next == "human"` → 席 0，`"ai"` → 席 1） |
 | `pause` / `resume` | 任一已入座席位 |
-| `stop` | 任一已入座席位 |
+| `stop`（界面「放弃本局」，二次确认后提交） | 任一已入座席位 |
 | `chat` | 任一已入座席位（旁观者 403） |
 | `again` / `start`（已结束的 PvP 桌） | 两位席位都可以；新局沿用同两席、同玩法、同 ticket |
 | 旁观者 / 共享票 / 同会话未入座的其他 access | 全部写操作 403；不会看到 PvP 房间、消息或结果 |
@@ -92,13 +92,13 @@ PvP 房间对象（`room` 或 `previous`）在公共投影上按访问者追加�
 - 大厅显示两个座位槽（先手/后手、名字、“你”）、状态文案（等朋友/已到齐）与“开始游戏”按钮（仅两席入座且是成员时可点）；**0.32.0 起“复制邀请链接”对大厅成员常显**（刷新后页面不再记得原共享票时自动调用 `invite_link` 让服务端签发新共享票，不再消失；非成员/旁观不显示）；自己的座位旁有“改名”按钮（✎，`#multi-rename`），仅大厅内可改自己的昵称；大厅隐藏游戏库。
 - 对局页在标题下显示“多人大桌 · 好友对战”条：两个席名、当前行动席位高亮、旁观徽标与状态（轮到你 / 等待 XX / 观战中 / 已暂停 / 本局结束·胜者）。
 - 旁观者没有“更多”菜单、没有输入框/“再来一局”按钮，游戏渲染器读取 `room.spectator`/`room.my_turn` 并保持棋盘只读；成员在非自己回合时“提示/认输”呈禁用态（服务端仍会兜底拒绝）。
-- 结果条：PvP 用中性/视角文案（“你赢了这局。”/“「玩家 2」拿下了这局。”/“这局打成平手。”/“这局已收起。”），旁观者看到“「胜者名」拿下了这局。”；`data-tone` 按 `winner_seat` 与 `my_seat` 计算（旁观者 `done`）。
-- 游戏库入口在 PvP 桌（大厅/对局/已结束）隐藏；`canChooseGame()` 也会拒绝；只有新开单人桌才显示。
+- 结果条：PvP 用中性/视角文案（“你赢了这局。”/“「玩家 2」拿下了这局。”/“这局打成平手。”/“这局已放弃，未计入胜负。”），旁观者看到“「胜者名」拿下了这局。”；`data-tone` 按 `winner_seat` 与 `my_seat` 计算（旁观者 `done`）。停局（`stopped`）时重开按钮统一显示「开新一局」。
+- 游戏库入口在**活跃**的 PvP 桌（大厅/对局/暂停）隐藏；`canChooseGame()` 也会拒绝；结束后（`previous`）恢复可见，只有新开单人桌或结束后的选新游戏才显示。
 - 矮屏（`max-height: 640px`，如 844×390、320×568）的 PvP/party 大厅使用紧凑版式（隐藏大图标与提示行、压缩座位/按钮），保证“复制邀请链接”和“开始游戏”都在首屏内且无需滚动；该规则只作用于 `welcome-stage[data-mode="lobby"]`，单人 welcome 与 390×844、1366×768 等视口不受影响。
 
 ## 命令与模型工具
 
-- `/play_multi [game]`（`priority=1000`）：`game` 可用中文名/别名（`五子棋`、`象棋`、`四子棋`、`黑白棋`、`斗兽棋`、`数字炸弹`、`记忆对决`、`点格棋` 或 key）。
+- `/play_multi [game]`（`priority=1000`）：`game` 可用中文名/别名（`五子棋`、`象棋`、`四子棋`、`黑白棋`、`斗兽棋`、`点格棋`、`西洋跳棋`、`数字炸弹`、`记忆对决` 或 key）。
   - 缺省或无效：列出当前启用的多人玩法与用法；没有任何可用玩法时说明需要启用哪些游戏。
   - 当前会话已有 PvP 桌（大厅/对局/暂停）：为同一桌再发一张共享票并返回链接，不新建房间。
   - 当前会话已有单人桌：友好错误，先收尾。
@@ -142,6 +142,11 @@ PvP 房间对象（`room` 或 `previous`）在公共投影上按访问者追加�
 - 两席都能 `again`/`start`；席 1 `again` 新局保留 seats/game/ticket；席 0 的旧 `again` 幂等成功不建第二局；重复请求/再次对局中 `again` 被拒；旧桌/旧旁观者不能读新桌；lobby 续期与聊天继承。
 - 双席聊天均 200、消息带 seat/name、seat 1 使用自己的 view；旁观者聊天 403；棋步归属/规则叙述 role=system；无 AI/voice 调用。
 - `/play_multi` 命令、`play_together_turn` `multi` 工具、缺省/非法玩法列表、已有 PvP 桌复用、solo 桌互斥；持久化往返/重载后继续；旧存档默认 solo；PvP 空闲过期/收桌不编造赢家；`committed_scene`/`normal_request` 双真人语义；`model_game` 剥离内部席位 id。
+
+0.34.0 的新增与调整：
+
+- `tests/test_checkers.py`（**100 项**）：西洋跳棋的规则、AI、PvP 与投影契约——初始局面/红先/深色格、兵斜走、必吃、前后跳吃、连跳锁定同一子、升王即停、短王走法、吃光/无合法步判负、连续 40 个半回合判和与计数清零；非法/错席输入零改动；`public` 白名单不泄漏搜索状态；单人/多人同乐/双人 PvP 的开场、提示、认输、记录与 `seat_names`；连跳期间 `next` 保持在同一席位、PvP `pvp_turn_state` 契约。`tests/test_nonogram.py`（**151 项**）：唯一解题库、公共投影、计时/暂停冻结、各档最佳、撤销/重来/提示与 PvP 不支持。两套测试均为纯标准库，可直接 `python -m unittest tests.test_checkers tests.test_nonogram -v`。
+- `tests/test_library_tables.py` 仍为 6 项，其中 `snapshot.games[].pvp` 断言更新为 **9 款**（新增 `checkers`；`nonogram.pvp` 为 false）；`tests/test_party.py` 17 项中的 PvP 名单与 `/play_multi` 非法列表断言更新为 9 款（含 `西洋跳棋` 可开 party）；`tests/test_web.py` 83 项更新 catalog=29、新别名/分类、静态资源与 stage 16/17 迁移；`tests/test_games.py` 28 项补充两个新名的 `game_key` 断言。最终全量数字以发布时的 QA 报告为准。
 
 运行（两套 SDK venv 均可；`ASTRBOT_ROOT`、`TEMP`/`TMP` 指向可写目录，见插件开发说明）：
 
@@ -206,13 +211,13 @@ python -m unittest discover -s tests -p "test_games.py" -q
 - 新 action `create_table`（Web 游戏库专用；旧 `/play_multi`、`/play_party` 与工具路径不变）：
   - `value` 为 `{"mode":"pvp"|"party","game":"<key>"}`，**JSON 字符串或 dict 都接受**；`room_id/revision` 不参与校验（body 里传什么都被忽略，服务端不依赖旧桌）。
   - 仅**个人 access**（`access.player_id` 非空）；共享票（`access.multi`）、旁观 `access.spectator`、无 `player_id` → 403。仅当 `state.rooms[scope]` **无任何活跃房**（无 room 或只有已完成 `previous`）可开；已有活跃 solo/pvp/party（任意 phase，含 lobby/ending）→ 409“这张小桌现在有一局…在进行…”。不开新桌、不改现有房。
-  - `mode` 必须精确 `pvp`/`party`（未知 → 400）；`game` 用 `game_key` 解析（key/中文名/别名均可）且必须已启用：`pvp` 还须属于 `PVP_GAMES`（8 款，否则 400 并提示）；`party` 任意已启用玩法；未知/空/非字符串/禁用 → 400，不建房、不发票、不写记录。坏 JSON / 数组 / 数字 / bool / 缺字段 → 400。
+  - `mode` 必须精确 `pvp`/`party`（未知 → 400）；`game` 用 `game_key` 解析（key/中文名/别名均可）且必须已启用：`pvp` 还须属于 `PVP_GAMES`（0.33.0 时 8 款；0.34.0 起 **9 款**，新增 `checkers`，否则 400 并提示）；`party` 任意已启用玩法；未知/空/非字符串/禁用 → 400，不建房、不发票、不写记录。坏 JSON / 数组 / 数字 / bool / 缺字段 → 400。
   - 建房：新 uid/ticket、`phase="invite"`、`mode`、`game`、`player_id=creator`、`player_name="玩家 1"`，**creator 即 seat 0**（`seats=[{seat:0, player_id:access.player_id, name:"玩家 1"}]`，可大厅 `rename_seat` 改名；`ticket = room.uid` 沿用 multi lobby ticket 血统）。用 `web.issue(scope, origin, invitation=room.uid, game=key, multi=True)` 生成共享票并持久化；`access.invite_urls[action id]` 记录 URL（与 invite_link 同样的 40 条/持久化），响应 = 正常 snapshot + 顶层 **`invite_url`**。
   - **幂等/并发**：`create_table` 用独立 pending lane `"table"`；同 action id 并发只建一房、返回同一 URL；同 action id 重放（含响应丢失后、start 后、rematch 后）只回当前 snapshot + 同 `invite_url`（同 ticket 血统，不重复建房/发新票；旧桌已结束无 room 或已换新 ticket 则不回旧 URL，也不同时建新房）；同 id 不同 payload 仍走 receipt、不建新房/不改当前房。不同 action id 并发：第一个建房，第二个 409（“还在接上一步”或“已有活跃房”）。`_action_response` 对 `create_table`/`invite_link` 都附 `invite_url`（仅成员）。
   - **旧 previous 处理**：成功建房时清 `target.last_room / last_room_id / last_player / last_result / last_game`（并 `ignored=False`），**不清** `game_records`/`game_bests`/`recent`/聊天。这样从已结束结果页开新桌时旧结果立即隐藏；若新大厅过期/被替换，旧 `previous` **不会复活**（回到普通欢迎页，可重新开桌）。新桌 `start` 后与 `/play_multi`/`/play_party` 开出的房间完全一致：2 席 PvP / 4 席 party、共享票可入座/补席/旁观、`rename_seat`、`invite_link`、`again`/`stop`、记录/成就、AI、语音、旁观 inert 等全部沿用。
   - 不产生 `game_records`/`best`，不调度 AI；`target.last_room` 只在结束时由正常 `finish` 写入。
   - 测试：`tests/test_library_tables.py`（6 项）覆盖 pvp 全流程（create_table→1 席 start 409→rename→新浏览器入座/旁观→start→走子/认输→双方记录新字段→again 保席/改名/ticket→stop 不加记录）、party 全流程（dict value→3 席补满→第 5 旁观→非 seat0 start→任意成员猜中→4 席 party_* 同记→again 4 席→再认输 party 计数→stop 不计）、非法 mode/game/坏值/禁用/无 player_id/共享票/旁观/已有 solo·pvp·party 冲突、幂等/并发同·不同 id/start 后 replay/结束后 replay/新桌旧票隔离/旧旁观旧席隔离、`previous` 清理与过期不复活、旧 `/play_multi`/`/play_party` 回归、`snapshot.games[].pvp`。
-- `snapshot.games[]`：每项新增布尔 **`"pvp"`**（true ⇔ key 在当前 `PVP_GAMES` 且已启用；0.33.0 仍 8 款：五子棋、中国象棋、四子棋、黑白棋、斗兽棋、数字炸弹、记忆对决、点格棋）。**只在 Web snapshot 的 catalog 副本附加**；`framework.catalog()`（其他调用方）不变、无该键；禁用/未注册的 PvP 不会为 true。`app.js` 把整个 `games` 原样传给 `gamePicker`。
+- `snapshot.games[]`：每项新增布尔 **`"pvp"`**（true ⇔ key 在当前 `PVP_GAMES` 且已启用；0.33.0 时为 8 款，0.34.0 起为 **9 款**：五子棋、中国象棋、四子棋、黑白棋、斗兽棋、点格棋、西洋跳棋、数字炸弹、记忆对决；`nonogram` 等其余玩法为 false）。**只在 Web snapshot 的 catalog 副本附加**；`framework.catalog()`（其他调用方）不变、无该键；禁用/未注册的 PvP 不会为 true。`app.js` 把整个 `games` 原样传给 `gamePicker`。
 - 前端：`gamePicker($, selectGame, canChooseGame, { clearRecords, createTable })`，`createTable(mode, key)` 为固定回调（library-ui-dev 的 `web/game-picker.js` 负责“单人 / 双人对战 / 多人同乐”模式切换；core 不改该文件）。`app.js` 的 `createTable(mode,key)`：仅当无 `current.room`、非 occupied、无 `sending/pending`、非 busy 才发（`creatingTable` 防重入）；body `{action:"create_table", value: JSON.stringify({mode, game:key}), room_id:null, revision:null}`；成功 → `sharedLink = invite_url || ""`（不保留旧桌链接）、关闭 `#library-dialog`（`dialog.close("create")`）、`notice("")`、`apply(snapshot)`、**`revealGame()`**（若聊天抽屉/面板遮住游戏则切回游戏）；返回 `true`。失败 → `notice(error.message, true)`，游戏库保持打开，返回 `false`；若 409 会先拉一次 state，若已出现 pvp/party 房（响应丢失/另一席刚开）则按成功 apply+close+reveal 返回 `true`，否则保留原错误。成功/失败后 library 自行恢复卡片可点。
 - 旧路径回归：`/play_multi`、`/play_party` 与 `play_together_turn(multi/party)` 行为不变（仍由命令创建空座 lobby、首次打开链接者入座 seat 0；`test_multi` 28、`test_party` 17 全绿）。
 
@@ -222,14 +227,44 @@ python -m unittest discover -s tests -p "test_games.py" -q
 - 点击复用大厅邀请逻辑：若本页内存有 `sharedLink` 直接复制（不再调用 `invite_link`）；刷新/无内存链接时调 app.js `inviteLink()` → `invite_link`（409 自动刷新重试一次）→ 得到 URL 写入 `sharedLink`；`navigator.clipboard` 失败先用 textarea `execCommand` 兜底，仍失败则打开既有 **`#invite-link-dialog`**（只读 `#invite-link-url` 自动聚焦全选 + “复制链接” + 关闭），不会静默失败；成功后按钮短暂显示“已复制”（2.6s 后回“邀请朋友”），剪贴板失败显示“请手动复制链接”；`invite_link` 失败（如 ending 409/网络）→ `#multi-invite-error` 可见提示 + 按钮“获取链接失败”，不改棋局/revision/AI。对话框关闭时焦点回到可见的触发按钮（playing 时 `#multi-share` 处于隐藏 lobby 内，会回到 `#multi-invite`）。
 - 行为：party 未满 4 席时新打开链接的浏览器补进空席（playing/paused 均可，见 0.32 入座规则），满 4 席 / PvP 两位已满 → 新浏览器旁观；`invite_link` 在 playing/paused 可用、不延长 idle/retention、不 bump revision、不写记录（0.32 语义），`ending` 收尾窗口 409。
 - 布局：按钮紧凑（min-height 26px、圆角、`margin-left:auto` 贴 head 右侧），`#multi-bar` 既有 badge/席位/status 布局与 4 席响应式不变；844×390、320×568、390×844、1366×768 实测按钮在 bar/视口内、游戏区仍可见、无横向溢出（`v3_ui_check.mjs`）。
-- 测试：`v3_ui_check.mjs`（真实 Edge + 后端，5 个隔离浏览器 context）覆盖：从 `/play` 欢迎页开库 → 双人对战模式（8 张 PvP 卡可点、非 PvP 禁用）→ 点五子棋真实 `create_table` → 大厅 creator 玩家 1 → 复制邀请链接 → 新浏览器 seat1 → start；playing 中成员看到 `#multi-invite`；剪贴板失败弹 dialog（URL 选中/聚焦），关闭回焦 `#multi-invite`；新浏览器开该 URL 成为 PvP 旁观且无邀请按钮；剪贴板可用时二次点击复用内存 URL（“已复制”）；刷新后 `#multi-invite` 重新调 `invite_link` 发票且新 URL 可旁观；认输结束 → 结果页 `#multi-invite` 隐藏、`#open-library` 可见；从结束页开库 → 多人同乐模式（全部卡片可点）→ 猜数字 `create_table` → 2 席 start → 刷新后邀请朋友 → 新浏览器补席 seat2/seat3（玩家 3/玩家 4）、第 5 位旁观且无邀请；暂停时邀请仍可见、继续恢复；party 4 席 + 按钮在 844×390/320×568/1366×768 布局；收起结束 → 邀请隐藏、party 计数不增、库再次可开；0 console error。
-- 测试计数：`tests/test_library_tables.py` 6 项（新）；`test_web` 82、`test_multi` 28、`test_party` 17、`test_multi_records` 18 保持全绿（两套 SDK venv）；0.33.0 新增 `idiom_wordle`（GAMES 26→27，PVP 仍 8）：state/main 迁移 stage 15 `idiom_wordle_games_config_migrated`（旧默认在 `dots_boxes` 后追加；`test_web` catalog=27/别名/迁移、`test_multi_records`/`test_party` 不把 wordle 当 PvP）。
+- 测试：`v3_ui_check.mjs`（真实 Edge + 后端，5 个隔离浏览器 context）覆盖（0.33.0 时）：从 `/play` 欢迎页开库 → 双人对战模式（8 张 PvP 卡可点、非 PvP 禁用）→ 点五子棋真实 `create_table` → 大厅 creator 玩家 1 → 复制邀请链接 → 新浏览器 seat1 → start；playing 中成员看到 `#multi-invite`；剪贴板失败弹 dialog（URL 选中/聚焦），关闭回焦 `#multi-invite`；新浏览器开该 URL 成为 PvP 旁观且无邀请按钮；剪贴板可用时二次点击复用内存 URL（“已复制”）；刷新后 `#multi-invite` 重新调 `invite_link` 发票且新 URL 可旁观；认输结束 → 结果页 `#multi-invite` 隐藏、`#open-library` 可见；从结束页开库 → 多人同乐模式（全部卡片可点）→ 猜数字 `create_table` → 2 席 start → 刷新后邀请朋友 → 新浏览器补席 seat2/seat3（玩家 3/玩家 4）、第 5 位旁观且无邀请；暂停时邀请仍可见、继续恢复；party 4 席 + 按钮在 844×390/320×568/1366×768 布局；收起结束 → 邀请隐藏、party 计数不增、库再次可开；0 console error。
+- 测试计数（0.33.0 发布时）：`tests/test_library_tables.py` 6 项（新）；`test_web` 82、`test_multi` 28、`test_party` 17、`test_multi_records` 18 保持全绿（两套 SDK venv）；0.33.0 新增 `idiom_wordle`（GAMES 26→27，PVP 仍 8）：state/main 迁移 stage 15 `idiom_wordle_games_config_migrated`（旧默认在 `dots_boxes` 后追加；`test_web` catalog=27/别名/迁移、`test_multi_records`/`test_party` 不把 wordle 当 PvP）。
+
+## 0.34.0：PvP 9 款（新增西洋跳棋）、游戏库 PvP 默认筛选与整体体验
+
+### A. PvP 第 9 款：西洋跳棋（`checkers`）
+
+- 注册与配置：`framework.PVP_GAMES` 追加 `checkers`（9 款 = 原 8 款 + checkers）；`games.py` 注册 `CheckersGame`、`CHECKERS_KEYS=("checkers",)`；`_conf_schema.json` 的 `games.default/options/labels` 末尾按序新增 `nonogram`、`checkers`（共 29 项，均为默认启用）。`main.py` / `state.py` 新增 stage 16 `nonogram_games_config_migrated` 与 stage 17 `checkers_games_config_migrated`：旧默认（到 0.33 的 `idiom_wordle` 为止）升级时按 schema 顺序追加 `nonogram, checkers`，自定义玩法选择保持不动。`game_key("数织") → "nonogram"`、`game_key("西洋跳棋") → "checkers"`。
+- 能力标记：`snapshot.games[].pvp` 现在有 **9 款**为 true（旧 8 款 + `checkers`），`nonogram` 为 false；只有 Web snapshot 的 catalog 副本带 `pvp` 字段，`framework.catalog()` 不变。
+- 规则侧契约（`checkers.py`，详细规则见 [游戏手册](GAMES.md#西洋跳棋checkers)）：8×8 只有深色格可走；席位 0 / `human` 执红方（下方）先手，席位 1 / `ai` 执黑方（上方）后手；兵斜前走一格，吃子可向前向后；有吃必吃；连跳必须同一枚棋子走完；兵到最底线立即升王且这一手结束；王为短王；吃光对方或对方无合法着法即胜；连续 40 个半回合无吃子、无升王判和（`no_progress` 在吃子/升王时清零）。`legal_moves` 只列当前合法步（含 `capture/captured/promoted/seat`）；非法、错席、乱序等输入被拒绝且不改状态。
+- PvP 回合：两位真人都可能走子，但 `next` 仍沿用全仓规则侧约定（`"human"`=席 0 红方，`"ai"`=席 1 黑方）。**连跳期间 `next` 保持在正在连跳的同一席位**，`chain` 指明必须继续跳的棋子，`turn_seat`/`my_turn` 也继续指向该席位；走完连跳或升王后才切换 `next`。`pvp_turn_state`/共享房间壳层不需要特判，按 `view.next` 把回合交给同一席（PvP 下两席都是真人，不调度 AI）。
+- 提示、认输、停局：`hint` 由本地搜索给当前行动席位一步建议（文字含行/列与 a1–h8 坐标、吃子/连跳/升王说明），**只读、不改棋盘**；非当前席位/结束/暂停由壳层禁用 + 服务端拒绝。`concede` 在 PvP 由**当前行动席位**认输、对方胜（`user_won` 席 0 胜、`bot_won` 席 1 胜），单人/多人同乐沿用 solo 语义（`bot_won`，计负）。`stop`（界面「放弃本局」）任一席位可提交，结果 `stopped` 不计记录。没有计时、最佳成绩或撤销/重置；PvP 不写 `game_bests`。
+- 记录：`user_won`/`bot_won`/`draw` 按既有 PvP 规则镜像计入两席旧总字段与 `pvp_played` + `pvp_wins/pvp_losses/pvp_draws`；`stopped` 不计；旁观不计；`again` 保留两席、玩法、ticket，新局重新摆盘。`scene_details` 输出 `move_count`、`last_move`/`recent_moves`、`pieces`、`end_reason`（`captured_all/no_moves/forty_moves/resigned`）与合计摘要；`seats`/`seat_names` 沿用 0.32/0.33 契约。
+- 命令与建桌：`/play_multi 西洋跳棋`、`play_together_turn(action="multi", value="西洋跳棋")`、`create_table` 的 `mode="pvp"` 都按更新后的 `PVP_GAMES` 校验并接受 `checkers`；`/play_multi` 缺省/非法列表动态列出全部 9 款（含 `西洋跳棋`）。`nonogram` 不属于 `PVP_GAMES`，`create_table` 以 pvp 开数织仍 400，但 `/play_party 数织`、`create_table` 的 `mode="party"` 可开。
+- 测试：`tests/test_checkers.py` **100 项**（规则/AI/连跳/PvP/提示/认输/记录/投影白名单）；`tests/test_library_tables.py`、`tests/test_party.py`、`tests/test_web.py`、`tests/test_games.py` 的 PvP 数量与目录断言已改为 9 / 29（见上文「测试」）。
+
+### B. 游戏库「双人对战」默认只展示可开桌（只影响 UI）
+
+- `web/game-picker.js` 新增 `onlyEligible`：切到 `mode === "pvp"` 时默认 `true`，`filteredGames()` 只保留 `modeAllows(game)` 的卡片（当前为 9 张，全部可点）；`recentGames` 同样只在可开桌池里展示；`renderChips()` 的「全部」、收藏与各分类计数改用 PvP 合格池（当前 9 款 = 棋类对弈 7 + 轻松互动 1 + 益智挑战 1；没有可开桌玩法的分类 chip 隐藏，当前选中分类仍保留）；统计行显示「共 9 款可开双人桌」。
+- 摘要行新增 `#library-eligible-toggle`：默认显示「显示全部 29 款」，点击后 `onlyEligible=false`，列出全部 29 张卡并把不可开桌的 20 张置灰（`data-table-blocked="true"`，仍写明「仅单人 / 多人同乐」），按钮变为「仅看可开桌 9 款」，统计变为「共 29 款游戏 · 可开双人桌 9 款」；再点切回。切模式、重新打开/关闭游戏库都会把 `onlyEligible` 复位为 `true`。
+- 空态：搜索、收藏或分类筛选后没有可开桌玩法时，说明原因并提供「查看全部玩法」（`setEligible(false)`）与「清除筛选，重新逛逛」；当 `onlyEligible=false` 且当前筛选全为不可开桌玩法时，仍走原有「看全部可对战」空态，点击后回到可开桌视图并清筛选。「随机挑一款」只从当前可见、可开桌的池子里抽取。
+- **这不是服务端能力变化**：`onlyEligible` 只是游戏库前端的展示与统计默认值；`/play_multi`、`create_table` 仍按 `PVP_GAMES`（9 款）校验/开桌，`snapshot.games[].pvp` 仍只有那 9 款为 true；「显示全部」只是把其余玩法以灰卡展示，不能借它开 PvP；多人同乐（party）仍可选任意已启用玩法。`tests/test_library_tables.py` / `v3` 等测试中由「点 PvP 模式后 8 张可点 + 19 张灰卡」的断言，0.34 起改为默认 9 张可开桌 + 切换显示全部 29 张（20 张置灰）；lead 的 `lead_034/check_lead.mjs` 与 QA 浏览器脚本覆盖了计数、切换、空态与无 console error。
+
+### C. 房间壳层与全局体验（0.34.0）
+
+- **玩法说明**：进行中的房间（含准备/暂停）`更多` 菜单最上方新增 `#room-help`「玩法说明」；`#help-dialog` 只读展示简介、模式（当前房间为双人/多人同乐/单人）、分类、预计时长、手写要点与本局规则（优先 `view.rules`，否则取本局最长规则消息 ≤2400 字）。不发送任何 action，不 bump revision；旁观者无菜单；Esc/「知道了」/遮罩关闭并回焦「更多」。详见 [WEB.md](WEB.md#玩法说明)。
+- **声音与触感**：`web/feedback.js` 全局 WebAudio 合成音效（开新局/轻点/落子/吃子/提示/轮到你/胜/负/和/错误）与可选震动；默认开，`localStorage["play-together-experience"]` 只存当前浏览器；顶栏 `#experience-toggle` 与游戏库 `#library-experience` 打开 `#experience-dialog`；无音频资源、无上传、被拦截时静默降级；独立语音页隐藏入口。详见 [WEB.md](WEB.md#声音与触感)。
+- **放弃本局**：原「收起这局」菜单项改名「放弃本局」（`#room-abandon`），点击先弹 `#abandon-dialog`（「放弃这一局？」/「继续本局」/「放弃本局」）；取消、Esc 不发请求；确认后才 `send("stop")`，结果 `stopped`。公共结果条文案改为「这局已放弃，未计入胜负。」（含 PvP/旁观），停局后重开按钮统一为「开新一局」；「暂停」仍是可继续的保留态。确认框由前端壳层提供；服务端 `stop` 的席位权限不变（任一成员可提交），即直接调用 API 仍会按原契约停局。后端给模型上下文的 `committed_scene` 结果字符串仍保留旧文案「这局已收起」（`framework.py` 未改），玩家可见界面与记录口径以公共结果条为准。
+- **切换玩法确认**：`#switch-dialog` 标题改为点明当前与目标玩法（形如 `从「五子棋」换到「猜数字」？`）；正文「当前这局会结束，且不会保存进度（不计胜负）。」；按钮「继续当前这局」/「确认切换」。取消不变。
+- **移动端与可访问性**：按真实浏览器实测落地的条目更新——五子棋等 `.board-container` 棋盘类在 844×390 的四人多人条不再挤在右栏、改为 2×2（四席昵称可读到约 6 个汉字并保留「邀请朋友」）；320×568 压缩重复 chrome、五子棋棋盘由约 130px 放大到 258px（约 17px/格）；≤720 游戏库 chips 单行横滑、首屏密度提升（320×568 首屏可见 2 张完整卡片、844×390 可见完整首卡）；焦点环改为高对比双环、小字与灰卡解释文字对比度提升；320/390 棋盘房间重复的回合状态只保留棋盘内一处；rename 输入 16px、短横屏触控高度提升。这些均为浏览器视口与真实 Edge 检查，不代表微信真机验收；西洋跳棋采用自己的 `.checkers` 布局（见 `web/games-checkers.css`），其四人横屏表现以 QA 实测为准。
+- **计数与测试**：内置游戏 27 → **29**；PvP 8 → **9**；多人同乐仍支持全部 29 款；成就仍为 **18 枚**（未新增，PvP/party 字段不变）。已知计数：`test_nonogram.py` 151、`test_checkers.py` 100、`test_web.py` 83、`test_multi.py` 28、`test_party.py` 17、`test_multi_records.py` 18、`test_library_tables.py` 6、`test_games.py` 28；最终全量以 QA 报告为准。
+
 ## 已知边界
 - 没有“踢人/换座/中途加入”：两席一旦占定，旁观者不会自动补位；想换人请等本桌结束后重新 `/play_multi`。
 - 共享链接过期后需重新发 `/play_multi`；同一会话已有 PvP 桌时重发只会续发链接，不会另开一桌。
 - 并发占座幂等依赖浏览器发送稳定的 `client`（`web/app.js` 已带）；不执行 JS 的裸 HTTP 客户端请自行带同一个 `client` 才能表达“同一浏览器”。
 - 客户端缺少 `client`/`localStorage` 且禁用 cookie 时退化为每次新 id，这与“不同朋友”无法区分，属浏览器能力边界。
 - PvP 没有语音聊天/语音棋盘；桌边聊天仍是文字（可调用伙伴模型），规则事实不经过模型改写。
-- 旧的单人 `previous` 语义、游戏库排序、`game_records` 上限等均未改动。
+- 旧的单人 `previous` 语义、游戏库排序、`game_records` 上限等均未改动；0.34.0 只把游戏库「双人对战」的**默认展示**收窄到可开桌的 9 款（可切「显示全部 29 款」），不改变 `/play_multi`/`create_table` 的 9 款 PvP 能力。
 - 0.32.0 为按 action id 重放不重复发票，WebAccess.invite_urls 会把最近 40 条已签发的共享票 URL（含随机 token）明文存进本机 play.json；这是本机状态文件、与现有 access/ticket 同级的低安全面。旧桌结束/新桌换 ticket 后不再返回旧 URL；如介意可减少 invite_urls 保留数或重放时改为只回 200 无 URL（当前为体验保留）。
 - 结束后游戏库入口只在 previous 展示时可见，活跃大桌（大厅/进行中/暂停）仍隐藏；旁观结束后可开库看 18 成就但卡片禁用（不能代开新局）。

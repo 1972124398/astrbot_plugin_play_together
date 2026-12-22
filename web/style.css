@@ -49,7 +49,21 @@ button, textarea, input, select { font: inherit; }
 button, summary { cursor: pointer; touch-action: manipulation; }
 button { color: inherit; }
 button:disabled { cursor: default; opacity: .5; }
-:where(button, a, summary, textarea, input, select):focus-visible { outline: 2px solid #367761; outline-offset: -2px; }
+:where(button, a, summary, textarea, input, select):focus-visible { outline: 2px solid #1f5f4a; outline-offset: 2px; }
+/* Text controls sit inside bordered fields: keep their ring tight (1px) so it
+   never looks detached from the field, but still outside the border. */
+:where(input, textarea, select):focus-visible { outline-offset: 1px; }
+/* .primary is a dark-green fill (#27614d → #1e5040): a green ring disappears
+   on it (1.74:1 before).  Use a light-gold outer ring plus a dark inner ring
+   so the focus state reads on the green fill (7.4:1) AND on paper/dialogs
+   (#1e5040 on #fbf7ee ≈ 8.6:1).  The 2px offset keeps the old inset clipping
+   away from rounded corners / overflow: clip containers. */
+.primary:focus-visible,
+.primary.primary:focus-visible {
+  outline: 2px solid #f6e6b4;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #1e5040, 0 0 0 4px #f6e6b4;
+}
 h1, h2, p { margin: 0; }
 
 .shell {
@@ -356,9 +370,14 @@ dialog[open]::backdrop { animation: backdrop-fade .3s ease both; }
   .brand-mark { width: 28px; font-size: 16px; border-radius: 8px; }
   .brand-mark::after { inset: 3px; border-radius: 7px; }
   .presence { padding: 1px 7px 1px 6px; font-size: 10.5px; }
-  .primary, .secondary, .disclosure > summary { min-height: 31px; }
+  .primary, .secondary, .disclosure > summary { min-height: 34px; }
+  /* P2-2: the in-room "更多" trigger is the only way to pause / concede /
+     give up in short landscape, so give it the full 36px target.  Other
+     compact controls get a more modest bump to 34px so the board keeps its
+     height (844×390 layout is verified in ui_polish_034). */
+  .room-tools .disclosure > summary { min-height: 36px; }
   .game-form :is(input, textarea), .chat-form textarea { min-height: 34px; padding-block: 5px; }
-  .room-footer button { min-height: 29px; }
+  .room-footer button { min-height: 32px; }
   .room-card, .conversation { padding: 8px; gap: 5px; }
   .room-heading { padding-bottom: 5px; }
   .room-icon { width: 29px; font-size: 16px; border-radius: 8px; }

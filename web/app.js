@@ -1,14 +1,63 @@
-import { button } from "./ui.js";
+import { button, el } from "./ui.js";
 import { gamePicker } from "./game-picker.js";
 import { gameRoom } from "./game-room.js";
 import { createReader } from "./text-reader.js";
 import { createChatFeed } from "./chat-feed.js";
 import { voiceChat } from "./voice-chat.js";
 import { novelReader } from "./novel.js";
+import { createFeedback } from "./feedback.js";
 
 const $ = (id) => document.getElementById(id);
 const standalone = new URLSearchParams(location.search).get("mode") === "voice";
+const feedback = createFeedback({ get: $, standalone });
+feedback.attachUI();
 let fallbackClientId = "";
+
+// Short, action-oriented notes for games whose rules deserve more than the
+// one-line card description.  Every game still gets the full opening/rules
+// message from the live room; these are the hand-written highlights.
+const HELP_NOTES = {
+  nonogram: {
+    goal: "按每行每列的数字涂出正确的格子，还原一幅像素小画。",
+    steps: [
+      "数字表示这一行/列里连续涂色的格数；多个数字之间至少空一格。",
+      "点格子填色；切到「标 ×」或右键/长按可标记确定空白的格子。",
+      "需要涂色的格子全部填对就完成；轻松 5×5 与经典 10×10 各记最佳用时。",
+    ],
+    controls: "在「填色 / 标 ×」间切换后点格子；右键或长按标 ×；「撤销」「重来」「提示」在棋盘旁。方向键移动，Enter 落笔，X 标 ×，U 撤销。",
+    tip: "先找 0、满行满列和数字特别大的线索，它们最容易确定。",
+  },
+  checkers: {
+    goal: "把对方棋子吃光，或让轮到的对方无子可走。",
+    steps: [
+      "点自己的棋子，再点高亮的落点；兵只能斜向前走一格。",
+      "有吃子机会必须吃；连跳时同一枚棋子会锁定，继续点落点把路走完。",
+      "兵到最底线立刻升王（这步结束）；王可向四个斜方向各走一步。",
+      "连续 40 个半回合无吃子、无升王判和；红方先手。",
+    ],
+    controls: "先点棋子再点落点；双人对战时两席各在自己回合操作，多人同乐全队执红。",
+    tip: "先数清必须吃的路线，再比较哪条路能留下更稳的阵型。",
+  },
+  gomoku: {
+    goal: "在 15×15 棋盘上先连成横、竖或斜向的五子。",
+    steps: [
+      "点交叉点落子；单人时你执黑先手，伙伴执白。",
+      "多人大桌两人各执一色；多人同乐全队一起执黑对伙伴。",
+    ],
+    controls: "点选空交叉点落子；对局中可随时在聊天栏说话。",
+    tip: "多找活二、活三和双三，别只顾着连一条线。",
+  },
+  idiom_wordle: {
+    goal: "在 6 次机会内猜出隐藏的四字成语。",
+    steps: [
+      "绿色＝字和位置都对；黄色＝字在答案里但位置不对；灰色＝答案里没有。",
+      "重复字按剩余数量判定；非法、非词库或重复猜不扣次数。",
+      "「提示」会揭示第 2 个字，不扣次数。",
+    ],
+    controls: "输入四字成语后点「提交」或回车；多人同乐共用输入框。",
+    tip: "先用两个不重复的成语探出哪些字存在，再收窄位置。",
+  },
+};
 
 // Stable random per-browser id used only to make shared-ticket joins
 // idempotent: a double click or two tabs must claim the same seat instead of
@@ -67,6 +116,7 @@ const gameTable = gameRoom($, {
   shareLink: () => sharedLink,
   inviteLink: () => inviteLink(),
   renameSeat: name => renameSeat(name),
+  openHelp: () => openHelp(),
 });
 const chatFeed = createChatFeed($("messages"), $("chat-messages"), $("chat-empty"), $("chat-latest"), clearUnread);
 const feedbackReader = createReader($("feedback-reader"), "还没有对局消息。");
@@ -86,6 +136,7 @@ if (standalone) {
   $("voice-back").hidden = false;
   $("chat-title").textContent = "语音对话";
   $("entry-text").textContent = "在原聊天发送 /play_voice，打开伙伴发来的链接。";
+  $("experience-toggle").hidden = true;
 }
 
 class RequestError extends Error {
@@ -197,6 +248,73 @@ function canChooseGame() {
   return Boolean(current?.can_start && !current.occupied && !sending && !current.busy && !table);
 }
 
+function helpRuleText(room) {
+  const direct = room?.view?.rules;
+  if (typeof direct === "string" && direct.trim().length >= 24) return direct.trim().slice(0, 2400);
+  const messages = (room?.messages || [])
+    .filter(item => item && item.kind === "game" && item.role !== "human"
+      && typeof item.text === "string" && item.text.trim())
+    .map(item => item.text.trim());
+  // The opening/rules narration is nearly always the longest game message;
+  // choosing it by length avoids picking up an earlier lobby notice.
+  const longest = messages.sort((a, b) => b.length - a.length)[0] || "";
+  return longest.slice(0, 2400);
+}
+
+function fillHelpNotes(key) {
+  const host = $("help-notes");
+  if (!host) return;
+  host.replaceChildren();
+  const notes = HELP_NOTES[key];
+  if (!notes) return;
+  const grid = el("div", "help-note-grid");
+  const addRow = (label, copy) => {
+    if (!copy) return;
+    grid.append(el("span", "help-note-label", label), copy);
+  };
+  if (notes.goal) addRow("目标", el("div", "help-note-copy", notes.goal));
+  if (Array.isArray(notes.steps) && notes.steps.length) {
+    const list = el("ol", "help-note-steps");
+    for (const step of notes.steps) list.append(el("li", "", step));
+    const copy = el("div", "help-note-copy");
+    copy.append(list);
+    addRow("玩法", copy);
+  }
+  if (notes.controls) addRow("操作", el("div", "help-note-copy", notes.controls));
+  if (notes.tip) addRow("小贴士", el("div", "help-note-copy", notes.tip));
+  if (grid.childElementCount) host.append(grid);
+}
+
+// Read-only rule sheet: it reads the current room's public description/rules
+// and never sends an action or reveals hidden state.
+function openHelp() {
+  const dialog = $("help-dialog");
+  const table = current?.room && current.room.phase !== "invite" ? current.room : current?.previous;
+  const game = current?.games?.find(item => item.key === table?.game);
+  if (!dialog || !table || !game) return;
+  $("help-icon").textContent = game.icon || "✦";
+  $("help-title").textContent = `${game.name} · 玩法说明`;
+  $("help-description").textContent = game.description || "一起玩一小会儿。";
+  const meta = $("help-meta");
+  meta.replaceChildren();
+  const modeName = table.pvp ? "双人对战" : table.party ? "多人同乐" : "单人";
+  const chips = [[modeName, "mode"]];
+  if (game.category) chips.push([game.category, "category"]);
+  if (game.duration) chips.push([`约 ${game.duration}`, "time"]);
+  for (const [label, kind] of chips) {
+    const chip = el("span", "help-chip", label);
+    chip.dataset.kind = kind;
+    meta.append(chip);
+  }
+  fillHelpNotes(game.key);
+  const ruleText = helpRuleText(table);
+  $("help-rules").textContent = ruleText;
+  $("help-rules-wrap").hidden = !ruleText;
+  const scroll = dialog.querySelector(".help-scroll");
+  dialog.showModal();
+  if (scroll) scroll.scrollTop = 0;
+}
+
 async function selectGame(key) {
   if (!canChooseGame()) return;
   const room = current.room;
@@ -212,7 +330,8 @@ async function selectGame(key) {
   const game = current.games.find(item => item.key === key);
   if (game) {
     switchRequest = { roomId: room.id, key };
-    $("switch-title").textContent = `切换到${game.name}？`;
+    const currentName = current.games.find(item => item.key === room.game)?.name || "当前玩法";
+    $("switch-title").textContent = `从「${currentName}」换到「${game.name}」？`;
     $("switch-dialog").returnValue = "cancel";
     $("switch-dialog").showModal();
   }
@@ -324,6 +443,8 @@ function renderPlay(value) {
     value.games.find(item => item.key === (room?.game || value.suggested_game));
   const finished = Boolean(result);
   const occupied = value.occupied && !finished;
+  if (occupied) feedback.resetRoom();
+  else feedback.onRoom(room, { finished });
   const tableShown = Boolean(room?.pvp || room?.party);
   $("chat-title").textContent = tableShown ? "桌边聊天" : "与伙伴聊天";
   $("chat-text").placeholder = tableShown ? "和桌边的伙伴聊两句…" : "说点什么…";
@@ -498,6 +619,7 @@ async function createTable(mode, key) {
         }
       } catch { /* fall through to the original friendly error */ }
     }
+    feedback.error();
     notice(error?.message || "开桌没有成功，请稍后再试。", true);
     return false;
   } finally {
@@ -571,6 +693,7 @@ async function submitPending() {
   } catch (error) {
     if (conversationId !== owner) return false;
     if (error.status && error.status < 500) { pending = null; storage("clear"); }
+    feedback.error();
     notice(error.message, Boolean(pending));
     if (error.status === 409) {
       try { apply(await request("state")); } catch { /* retry on the next poll */ }
@@ -625,6 +748,17 @@ $("switch-dialog").addEventListener("close", () => {
     revealGame();
     send("switch", request.key);
   }
+});
+$("help-close")?.addEventListener("click", () => $("help-dialog").close("done"));
+$("help-done")?.addEventListener("click", () => $("help-dialog").close("done"));
+$("help-dialog")?.addEventListener("click", event => {
+  if (event.target === $("help-dialog")) $("help-dialog").close("done");
+});
+$("help-dialog")?.addEventListener("close", () => {
+  // The opener lives in the "更多" disclosure, which closed itself on click.
+  // Return focus to its visible summary rather than to a hidden menu item.
+  const summary = $("room-actions")?.querySelector("summary");
+  if (summary && !$("room-actions").hidden) summary.focus({ preventScroll: true });
 });
 document.addEventListener("click", event => {
   if (event.target.closest("dialog")) return;
