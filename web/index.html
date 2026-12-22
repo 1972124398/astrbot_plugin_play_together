@@ -3,12 +3,39 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f0f1eb">
+  <meta name="theme-color" content="#f1ede2">
   <meta name="color-scheme" content="light">
+  <meta name="application-name" content="陪它玩">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="陪它玩">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>陪它玩 · 游戏小屋</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
+  <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48 64x64" href="./assets/favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+  <link rel="manifest" href="./assets/manifest.webmanifest">
   <link rel="stylesheet" href="./assets/style.css">
   <link rel="stylesheet" href="./assets/games.css">
+  <link rel="stylesheet" href="./assets/library.css">
+  <link rel="stylesheet" href="./assets/games-merge2048.css">
+  <link rel="stylesheet" href="./assets/games-memory-match.css">
+  <link rel="stylesheet" href="./assets/games-minesweeper.css">
+  <link rel="stylesheet" href="./assets/games-connect-four.css">
+  <link rel="stylesheet" href="./assets/games-sokoban.css">
+  <link rel="stylesheet" href="./assets/games-slide-puzzle.css">
+  <link rel="stylesheet" href="./assets/games-twentyfour.css">
+  <link rel="stylesheet" href="./assets/games-sudoku.css">
+  <link rel="stylesheet" href="./assets/games-link-match.css">
+  <link rel="stylesheet" href="./assets/games-jungle-chess.css">
+  <link rel="stylesheet" href="./assets/games-reversi.css">
+  <link rel="stylesheet" href="./assets/games-blackjack.css">
+  <link rel="stylesheet" href="./assets/games-hanoi.css">
+  <link rel="stylesheet" href="./assets/games-number-bomb.css">
+  <link rel="stylesheet" href="./assets/games-memory-duel.css">
+  <link rel="stylesheet" href="./assets/games-dots-boxes.css">
+  <link rel="stylesheet" href="./assets/games-idiom-wordle.css">
   <script type="module" src="./assets/app.js"></script>
 </head>
 <body>
@@ -17,7 +44,7 @@
       <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">✦</span><span>陪它玩</span></a>
       <div class="presence" id="presence"><span class="presence-dot" aria-hidden="true"></span><span id="connection" role="status">正在连接</span><span id="voice-status" role="status"></span></div>
       <div class="topbar-actions">
-        <button id="open-library" class="secondary" type="button" aria-haspopup="dialog" aria-controls="library-dialog" hidden>游戏库<span class="chevron" aria-hidden="true"></span></button>
+        <button id="open-library" class="secondary" type="button" aria-haspopup="dialog" aria-controls="library-dialog" hidden><span class="library-launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4.5 5.5A1.5 1.5 0 0 1 6 4h4v15H6a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M19.5 5.5A1.5 1.5 0 0 0 18 4h-4v15h4a1.5 1.5 0 0 0 1.5-1.5z"/><path d="M12 4v15"/></svg></span>游戏库<span class="chevron" aria-hidden="true"></span></button>
         <button id="voice-toggle" class="secondary voice-toggle" type="button" aria-pressed="false" hidden>语音</button>
         <button id="chat-toggle" class="secondary chat-toggle" type="button" aria-expanded="false" aria-controls="chat-pane" hidden>
           <span id="chat-label">聊天</span><span id="unread" class="unread" hidden></span>
@@ -39,6 +66,12 @@
               <h1 id="welcome-title" tabindex="-1"></h1>
               <p id="welcome-description"></p>
             </div>
+            <div id="multi-lobby" class="multi-lobby" hidden>
+              <ul id="multi-lobby-seats" class="multi-seats" aria-label="大桌座位"></ul>
+            <p id="multi-lobby-status" class="multi-lobby-status" role="status"></p>
+            <button id="multi-share" class="multi-share secondary" type="button" hidden>复制邀请链接</button>
+            <p id="multi-share-error" class="multi-share-error" role="alert" hidden></p>
+          </div>
             <div class="welcome-actions">
               <button id="welcome-start" class="primary" type="button" hidden>开始游戏</button>
               <button id="welcome-library" class="secondary" type="button" aria-haspopup="dialog" aria-controls="library-dialog">挑个游戏</button>
@@ -57,6 +90,17 @@
               </details>
             </div>
           </header>
+          <div id="multi-bar" class="multi-bar" hidden>
+            <div class="multi-bar-head">
+              <span id="multi-badge" class="multi-badge">多人大桌</span>
+              <span id="multi-tag" class="multi-tag">好友对战</span>
+              <span id="multi-spectator" class="multi-spectator" hidden>旁观中 · 只读</span>
+              <button id="multi-invite" class="multi-invite" type="button" hidden>邀请朋友</button>
+            </div>
+            <ol id="multi-bar-seats" class="multi-seats multi-bar-seats" aria-label="对战双方"></ol>
+            <p id="multi-bar-status" class="multi-bar-status" role="status"></p>
+            <p id="multi-invite-error" class="multi-invite-error" role="alert" hidden></p>
+          </div>
           <div id="game-view" class="game-view" hidden></div>
           <div id="game-controls" class="game-controls" hidden>
             <p id="result" class="result" role="status" hidden></p>
@@ -97,21 +141,37 @@
     </main>
   </div>
   <dialog id="library-dialog" aria-labelledby="library-title">
-    <div class="dialog-body library-body">
-      <header class="chat-heading"><h2 id="library-title">游戏库</h2><form method="dialog"><button class="secondary" autofocus>关闭</button></form></header>
+    <div class="library-body">
+      <header class="library-header">
+        <span class="library-emblem" aria-hidden="true"><span class="library-emblem-star">✦</span></span>
+        <div class="library-heading">
+          <p class="library-eyebrow"><span class="library-eyebrow-en">Game Shelf</span><span class="library-eyebrow-rule" aria-hidden="true"></span><span class="library-eyebrow-cn">小屋收藏</span></p>
+          <h2 id="library-title">游戏库</h2>
+          <p class="library-subtitle">挑一款想玩的，和伙伴推门入座。</p>
+        </div>
+        <form method="dialog" class="library-close-form">
+          <button class="library-close" type="submit" autofocus title="关闭（Esc）"><span class="sr-only">关闭游戏库</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+        </form>
+      </header>
       <div class="library-filters">
-        <label class="sr-only" for="library-search">搜索游戏</label>
-        <input id="library-search" type="search" enterkeyhint="search" placeholder="搜索名称或别名">
+        <div class="library-search">
+          <svg class="library-search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.6 15.6 4.3 4.3"/></svg>
+          <label class="sr-only" for="library-search">搜索游戏</label>
+          <input id="library-search" type="search" enterkeyhint="search" placeholder="搜索名称、简称或别名…" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button id="library-search-clear" class="library-search-clear" type="button" aria-label="清空搜索" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+        </div>
         <label class="sr-only" for="library-category">游戏分类</label>
-        <select id="library-category"></select>
+        <select id="library-category" tabindex="-1" aria-hidden="true" hidden></select>
       </div>
+      <div id="library-categories" class="library-chips" role="radiogroup" aria-label="游戏分类" hidden></div>
       <div class="library-summary">
         <p id="library-count" class="library-count" role="status"></p>
-        <button id="library-clear" class="secondary" type="button" hidden>清除筛选</button>
+        <span id="library-hint" class="library-hint" hidden><kbd>Enter</kbd><span>直接进入</span></span>
+        <button id="library-clear" class="library-clear" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 7h14M10 7V5.5A1.5 1.5 0 0 1 11.5 4h1A1.5 1.5 0 0 1 14 5.5V7m-7 0 .7 11a1.6 1.6 0 0 0 1.6 1.5h5.4a1.6 1.6 0 0 0 1.6-1.5L17 7M10 11v5M14 11v5"/></svg><span>清除筛选</span></button>
       </div>
       <p id="library-status" class="library-status" role="status" hidden></p>
       <div class="library-content" id="library-content">
-        <p id="library-empty" role="status" hidden></p>
+        <div id="library-empty" class="library-empty" role="status" hidden></div>
         <div id="library-results" class="library-results" aria-label="游戏列表"></div>
       </div>
     </div>
@@ -207,6 +267,31 @@
           <button id="novel-cancel" class="secondary" type="button" hidden>返回当前章节</button>
         </div>
       </form>
+    </div>
+  </dialog>
+  <dialog id="rename-dialog" class="rename-dialog" aria-labelledby="rename-title">
+    <form id="rename-form" class="dialog-body" novalidate>
+      <h2 id="rename-title">修改我的昵称</h2>
+      <p class="rename-hint">大厅里其他朋友和开局后的座位都会用这个昵称（1–16 个字）。</p>
+      <label class="sr-only" for="rename-input">昵称</label>
+      <input id="rename-input" class="rename-input" type="text" maxlength="16" autocomplete="off" enterkeyhint="done" placeholder="例如：阿青" aria-describedby="rename-error">
+      <p id="rename-error" class="rename-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="rename-cancel" class="secondary" type="button">取消</button>
+        <button id="rename-save" class="primary" type="submit">保存昵称</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="invite-link-dialog" class="invite-link-dialog" aria-labelledby="invite-link-title">
+    <div class="dialog-body">
+      <h2 id="invite-link-title">邀请链接</h2>
+      <p id="invite-link-hint" class="rename-hint">自动复制没有成功，请手动复制下面的链接发给朋友。</p>
+      <label class="sr-only" for="invite-link-url">邀请链接</label>
+      <input id="invite-link-url" class="rename-input invite-link-url" type="text" readonly aria-describedby="invite-link-hint">
+      <div class="dialog-actions">
+        <button id="invite-link-close" class="secondary" type="button">关闭</button>
+        <button id="invite-link-copy" class="primary" type="button">复制链接</button>
+      </div>
     </div>
   </dialog>
 </body>

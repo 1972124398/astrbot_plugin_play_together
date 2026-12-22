@@ -1,0 +1,828 @@
+/* 成语密语 (Idiom Wordle) — standalone stylesheet.  Every rule is scoped under
+   .iw-stage / .iw-*; no external fonts, images or CDNs.  Palette: warm ivory
+   paper, lacquer green, honey gold and sage grey.  Layout: a 6-row × 4-column
+   Wordle board with a side "clue slip" (progress, hint, error, answer, real
+   input); it collapses to one column on narrow phones and to a compact
+   two-column board on short landscape windows. */
+
+/* The stage itself is the query container so the layout can size tiles from
+   both the available width and height (the room shell has a fixed viewport and
+   no page scrolling). */
+.iw-stage {
+  --iw-ink: #1d3a31;
+  --iw-green: #1e5040;
+  --iw-green-deep: #143a2f;
+  --iw-gold: #b8893a;
+  --iw-gold-ink: #6d4d18;
+  --iw-muted: #5b6b63;
+  --iw-line: #dfdcc9;
+  --iw-exact-bg: linear-gradient(155deg, #3a7c63 0%, #245b47 55%, #194536 100%);
+  --iw-present-bg: linear-gradient(155deg, #e5b95e 0%, #cf9d40 55%, #b3812c 100%);
+  --iw-absent-bg: linear-gradient(155deg, #8f9c94 0%, #75847a 60%, #66756c 100%);
+  position: relative;
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: size;
+  container-name: iw-stage;
+  color: var(--iw-ink);
+  isolation: isolate;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.iw-stage *,
+.iw-stage *::before,
+.iw-stage *::after {
+  box-sizing: border-box;
+}
+
+.iw-stage [hidden] {
+  display: none !important;
+}
+
+.iw-stage button,
+.iw-stage input {
+  font: inherit;
+}
+
+/* --------------------------------------------------------------- layout */
+.iw-layout {
+  --iw-cell: clamp(26px, min(16.5cqw, 7.5cqh), 56px);
+  --iw-tile-gap: clamp(4px, 1.5cqw, 8px);
+  position: relative;
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(5px, 1.15cqh, 12px);
+  padding: clamp(8px, 2cqh, 18px) clamp(10px, 2.8cqw, 24px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  border: 1px solid #e4dfca;
+  border-radius: 18px;
+  background:
+    radial-gradient(92% 120% at 94% -14%, rgba(214, 180, 112, 0.28), transparent 56%),
+    radial-gradient(82% 104% at 2% 114%, rgba(72, 130, 111, 0.18), transparent 58%),
+    radial-gradient(60% 72% at 50% 40%, rgba(255, 253, 244, 0.94), transparent 74%),
+    repeating-linear-gradient(45deg, rgba(123, 103, 63, 0.035) 0 1px, transparent 1px 14px),
+    linear-gradient(155deg, #faf6eb 0%, #f2f2e4 56%, #e9eddd 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 252, 0.94),
+    inset 0 0 0 6px rgba(255, 253, 245, 0.30),
+    0 6px 22px rgba(43, 58, 42, 0.08);
+}
+
+.iw-layout::-webkit-scrollbar {
+  display: none;
+}
+
+.iw-layout::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 0;
+  border-radius: 13px;
+  border: 1px solid rgba(166, 139, 81, 0.20);
+  pointer-events: none;
+}
+
+.iw-layout::after {
+  content: "谜";
+  position: absolute;
+  right: clamp(6px, 2cqw, 26px);
+  bottom: clamp(2px, 1cqh, 12px);
+  z-index: 0;
+  font-family: var(--display, "Iowan Old Style", "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  font-size: clamp(88px, 24cqh, 184px);
+  font-weight: 700;
+  line-height: 0.8;
+  color: rgba(57, 92, 73, 0.065);
+  pointer-events: none;
+  user-select: none;
+  /* The watermark glyph's ink can extend past its line box; isolate it so it
+     never creates scrollable overflow in the layout container. */
+  contain: paint;
+}
+
+.iw-hero,
+.iw-main {
+  position: relative;
+  z-index: 1;
+}
+
+/* ----------------------------------------------------------------- hero */
+.iw-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  min-width: 0;
+}
+
+.iw-heading {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.iw-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #92722f;
+  font-size: clamp(10px, 1.5cqw, 12px);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.iw-eyebrow-cn {
+  color: #6d5220;
+  letter-spacing: 0.18em;
+}
+
+.iw-eyebrow-dot {
+  color: #b49a64;
+}
+
+.iw-eyebrow-en {
+  color: #9a8b6a;
+  font-size: 0.9em;
+}
+
+.iw-title {
+  margin: 0;
+  color: #183b2f;
+  font-family: var(--display, "Iowan Old Style", "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  font-size: clamp(19px, 2.9cqw + 1.2cqh, 30px);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.15;
+}
+
+.iw-rule {
+  margin: 0;
+  color: var(--iw-muted);
+  font-size: clamp(11.5px, 1.15cqw + 0.25cqh, 13.5px);
+  line-height: 1.45;
+}
+
+.iw-stats {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: clamp(4px, 0.7cqw, 8px);
+}
+
+.iw-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: clamp(3px, 0.7cqh, 6px) clamp(6px, 0.9cqw, 11px);
+  border: 1px solid #ded7c2;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #fffef8, #f5f1e2);
+  box-shadow: inset 0 1px 0 #fff, 0 2px 6px -5px #2a3e2f80;
+  white-space: nowrap;
+}
+
+.iw-stat-label {
+  color: var(--iw-muted);
+  font-size: clamp(10px, 1.15cqw, 11.5px);
+  letter-spacing: 0.06em;
+}
+
+.iw-stat-value {
+  color: var(--iw-green);
+  font-family: var(--display, "Iowan Old Style", "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  font-size: clamp(16px, 2.6cqh, 22px);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.iw-stat-unit {
+  color: #7a877f;
+  font-size: clamp(9.5px, 1cqw, 11px);
+}
+
+.iw-stat-left .iw-stat-value {
+  color: #a5762f;
+}
+
+.iw-stat-left.is-low .iw-stat-value {
+  color: #a54a38;
+}
+
+.iw-stat-attempts.is-done .iw-stat-value {
+  color: #879189;
+}
+
+/* ----------------------------------------------------------------- main */
+.iw-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: stretch;
+  gap: clamp(4px, 1.1cqh, 10px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.iw-board-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.iw-grid {
+  display: grid;
+  gap: var(--iw-tile-gap);
+  width: max-content;
+  max-width: 100%;
+}
+
+.iw-row {
+  display: grid;
+  grid-template-columns: repeat(4, var(--iw-cell));
+  gap: var(--iw-tile-gap);
+}
+
+.iw-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--iw-cell);
+  height: var(--iw-cell);
+  min-width: 0;
+  border: 1px solid #d9d5c1;
+  border-radius: calc(var(--iw-cell) * 0.2);
+  background: linear-gradient(180deg, #fffef9 0%, #f7f3e6 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 2px 5px -4px rgba(35, 55, 44, 0.55);
+  color: var(--iw-ink);
+  font-family: "KaiTi", "STKaiti", "Songti SC", "Noto Serif SC", "Microsoft YaHei", serif;
+  font-size: calc(var(--iw-cell) * 0.5);
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+
+.iw-cell[data-state="empty"] {
+  color: transparent;
+}
+
+.iw-cell[data-state="typing"] {
+  border-color: #9db29f;
+  background: linear-gradient(180deg, #fffef9 0%, #fbf8ee 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 2px rgba(54, 119, 97, 0.16), 0 2px 5px -4px rgba(35, 55, 44, 0.5);
+  color: #1b3d31;
+  transform: translateY(-1px);
+}
+
+.iw-cell[data-state="exact"] {
+  border-color: #194536;
+  background: var(--iw-exact-bg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 4px 9px -5px rgba(22, 64, 51, 0.68);
+  color: #fffaf0;
+  text-shadow: 0 1px 1px rgba(11, 37, 28, 0.42);
+}
+
+.iw-cell[data-state="present"] {
+  border-color: #a67926;
+  background: var(--iw-present-bg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 4px 9px -5px rgba(122, 86, 27, 0.56);
+  color: #33230a;
+  text-shadow: 0 1px 0 rgba(255, 244, 210, 0.4);
+}
+
+.iw-cell[data-state="absent"] {
+  border-color: #5f6f65;
+  background: var(--iw-absent-bg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 9px -5px rgba(43, 58, 50, 0.52);
+  color: #fbf8ee;
+  text-shadow: 0 1px 1px rgba(24, 38, 30, 0.45);
+}
+
+/* Flip-reveal for a freshly accepted row (staggered left to right). */
+@keyframes iw-flip {
+  0% { transform: rotateX(0deg); }
+  42% { transform: rotateX(88deg); }
+  58% { transform: rotateX(-88deg); }
+  100% { transform: rotateX(0deg); }
+}
+
+.iw-row.is-new .iw-cell {
+  animation: iw-flip 0.56s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+  animation-delay: calc(var(--iw-col, 0) * 110ms);
+}
+
+/* Textual history for assistive tech; the board is the visible record. */
+.iw-history {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.iw-history-item {
+  font-size: 12px;
+}
+
+/* ----------------------------------------------------------------- side */
+.iw-side {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 0.9cqh, 8px);
+  width: 100%;
+  max-width: 390px;
+  min-width: 0;
+  margin-inline: auto;
+}
+
+.iw-progress {
+  margin: 0;
+  color: var(--iw-green);
+  font-size: clamp(11.5px, 0.8cqw + 0.9cqh, 14px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+}
+
+.iw-feedback {
+  margin: 0;
+  padding: clamp(4px, 0.7cqh, 7px) clamp(7px, 0.9cqw, 10px);
+  border-radius: 9px;
+  background: #eef3e9;
+  border-left: 3px solid #6f9b83;
+  color: #33483d;
+  font-size: clamp(11.5px, 0.7cqw + 0.7cqh, 13px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.iw-feedback[data-tone="reply"] {
+  background: #eaf1e4;
+  border-left-color: #3d7c64;
+}
+
+.iw-hint {
+  margin: 0;
+  padding: clamp(4px, 0.7cqh, 7px) clamp(7px, 0.9cqw, 10px);
+  border: 1px solid #ecd9a8;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #fdf5e0, #f9efd4);
+  color: #6f5017;
+  font-size: clamp(11.5px, 0.7cqw + 0.7cqh, 13px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.iw-error {
+  margin: 0;
+  padding: clamp(4px, 0.7cqh, 7px) clamp(7px, 0.9cqw, 10px);
+  border: 1px solid #ecc7bf;
+  border-radius: 9px;
+  background: #fbece8;
+  color: #8c332c;
+  font-size: clamp(11.5px, 0.7cqw + 0.7cqh, 13px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.iw-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 8px;
+  padding: clamp(4px, 0.8cqh, 8px) clamp(8px, 1cqw, 12px);
+  border: 1px solid #e4d19d;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #fff9e8 0%, #f8efd5 100%);
+  box-shadow: inset 0 1px 0 #fff;
+  color: #473411;
+  outline: none;
+}
+
+.iw-answer[data-state="lost"] {
+  border-color: #e2c9ad;
+  background: linear-gradient(180deg, #fdf4e6 0%, #f6e9d5 100%);
+}
+
+.iw-answer-label {
+  color: #8a6a2d;
+  font-size: clamp(10px, 1.05cqw, 11.5px);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.iw-answer-word {
+  color: #1e5040;
+  font-family: "KaiTi", "STKaiti", "Songti SC", "Noto Serif SC", "Microsoft YaHei", serif;
+  font-size: clamp(19px, 3.4cqh, 26px);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+}
+
+.iw-answer-note {
+  color: #7b6a48;
+  font-size: clamp(10px, 1.05cqw, 11.5px);
+}
+
+/* ----------------------------------------------------------------- form */
+.iw-form {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.iw-label {
+  color: var(--iw-muted);
+  font-size: clamp(10px, 1.05cqw, 11.5px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+}
+
+.iw-field {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(5px, 0.7cqw, 8px);
+  min-width: 0;
+}
+
+.iw-input {
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+  min-height: 40px;
+  padding: 7px 11px;
+  border: 1px solid #cfd5c8;
+  border-radius: 10px;
+  background: #fffef9;
+  color: var(--iw-ink);
+  font-size: 16px;
+  line-height: 1.3;
+  letter-spacing: 0.16em;
+  box-shadow: inset 0 1px 2px rgba(37, 55, 44, 0.06);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.iw-input::placeholder {
+  color: #8a968d;
+  letter-spacing: 0.02em;
+  opacity: 1;
+}
+
+.iw-input:focus {
+  outline: none;
+  border-color: #367761;
+  background: #fffefb;
+  box-shadow: 0 0 0 3px rgba(54, 119, 97, 0.18);
+}
+
+.iw-input:focus-visible {
+  outline: 2px solid #367761;
+  outline-offset: 1px;
+}
+
+.iw-input[aria-invalid="true"] {
+  border-color: #c17368;
+  box-shadow: 0 0 0 3px rgba(193, 115, 104, 0.14);
+}
+
+.iw-input:disabled {
+  opacity: 0.62;
+  background: #f2f1e7;
+  cursor: default;
+}
+
+.iw-submit {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 6px 16px;
+  border: 1px solid #1a4738;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #2d6a55 0%, #1e5040 100%);
+  color: #fffdf4;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 10px -6px rgba(24, 72, 56, 0.72);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
+  touch-action: manipulation;
+}
+
+.iw-submit:not(:disabled):hover {
+  background: linear-gradient(180deg, #337460 0%, #225845 100%);
+  border-color: #173f31;
+}
+
+.iw-submit:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.iw-submit:disabled {
+  opacity: 0.5;
+  cursor: default;
+  box-shadow: none;
+}
+
+.iw-submit:focus-visible {
+  outline: 2px solid #367761;
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------- legend */
+.iw-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 10px;
+  color: var(--iw-muted);
+  font-size: clamp(10px, 1.05cqw, 11.5px);
+  line-height: 1.4;
+}
+
+.iw-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.iw-legend-text {
+  letter-spacing: 0.01em;
+}
+
+.iw-swatch {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.iw-legend-item[data-state="exact"] .iw-swatch {
+  background: #2c6a54;
+}
+
+.iw-legend-item[data-state="present"] .iw-swatch {
+  background: #cf9d40;
+}
+
+.iw-legend-item[data-state="absent"] .iw-swatch {
+  background: #75847a;
+}
+
+.iw-help {
+  margin: 0;
+  color: #77837b;
+  font-size: clamp(10px, 1.02cqw, 11.5px);
+  line-height: 1.5;
+}
+
+/* ============================================================= responsive */
+
+/* ---- wide stage (landscape phones, tablets, desktop): board + clue slip */
+@container iw-stage (min-width: 600px) {
+  .iw-layout {
+    --iw-cell: clamp(30px, min(8.6cqw, 11cqh), 58px);
+    --iw-tile-gap: clamp(5px, 0.9cqw, 9px);
+    gap: clamp(6px, 1.5cqh, 13px);
+    padding: clamp(10px, 2.4cqh, 20px) clamp(14px, 2.6cqw, 30px);
+  }
+
+  .iw-main {
+    grid-template-columns: auto minmax(230px, 340px);
+    justify-content: center;
+    align-items: center;
+    align-content: center;
+    gap: clamp(14px, 3.4cqw, 46px);
+    min-height: 0;
+  }
+
+  .iw-board-col {
+    justify-self: center;
+  }
+
+  .iw-side {
+    align-self: center;
+    max-width: none;
+    margin: 0;
+    gap: clamp(5px, 1cqh, 9px);
+    padding: clamp(8px, 1.5cqh, 14px) clamp(10px, 1.3cqw, 16px);
+    border: 1px solid #e5dfcc;
+    border-radius: 14px;
+    background: rgba(255, 253, 247, 0.74);
+    box-shadow: inset 0 1px 0 #fff, 0 8px 22px -18px rgba(42, 62, 47, 0.55);
+  }
+}
+
+/* Finished stopped rounds reveal no answer, so the clue slip has nothing left
+   to show: drop the empty card and let the board take the full width. */
+@container iw-stage (min-width: 600px) {
+  .iw-stage.is-finished .iw-main:not(:has(.iw-answer:not([hidden]))) {
+    grid-template-columns: auto;
+  }
+
+  .iw-stage.is-finished .iw-main:not(:has(.iw-answer:not([hidden]))) .iw-side {
+    display: none;
+  }
+}
+
+/* ---- narrow screens: hide the longest helper line to keep the board large */
+@container iw-stage (max-width: 599px) {
+  .iw-help {
+    display: none;
+  }
+
+  .iw-side {
+    gap: clamp(4px, 0.9cqh, 8px);
+  }
+}
+
+/* ---- narrow and short (320×568, etc.): stat-only compact stack */
+@container iw-stage (max-width: 599px) and (max-height: 520px) {
+  .iw-layout {
+    --iw-cell: clamp(20px, min(16.4cqw, 11.8cqh), 46px);
+    --iw-tile-gap: clamp(3px, 1cqw, 5px);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0;
+    padding: 7px 9px;
+  }
+
+  .iw-hero {
+    display: none;
+  }
+
+  .iw-main {
+    align-content: center;
+    gap: 4px;
+  }
+
+  .iw-side {
+    gap: 4px;
+    max-width: 420px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .iw-label,
+  .iw-legend,
+  .iw-help,
+  .iw-feedback {
+    display: none;
+  }
+
+  .iw-form {
+    gap: 0;
+  }
+
+  .iw-input {
+    min-height: 36px;
+    padding: 4px 9px;
+  }
+
+  .iw-submit {
+    min-height: 36px;
+    padding: 4px 14px;
+    font-size: 13.5px;
+  }
+
+  .iw-progress {
+    font-size: 11.5px;
+  }
+
+  .iw-answer {
+    padding: 4px 8px;
+  }
+
+  .iw-layout::after {
+    display: none;
+  }
+
+  .iw-stage.is-finished .iw-progress {
+    display: none;
+  }
+}
+
+/* ---- short landscape (844×390 solo / party): drop the masthead, keep the
+   board and the clue slip side by side at the height that is available */
+@container iw-stage (min-width: 600px) and (max-height: 430px) {
+  .iw-layout {
+    --iw-cell: clamp(14px, min(8.6cqw, 12.4cqh), 48px);
+    --iw-tile-gap: clamp(3px, 0.55cqh, 6px);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0;
+    padding: 6px clamp(8px, 1.8cqw, 16px);
+  }
+
+  .iw-hero {
+    display: none;
+  }
+
+  .iw-main {
+    grid-template-columns: auto minmax(210px, 310px);
+    align-content: center;
+    align-items: center;
+    gap: clamp(12px, 3.4cqw, 34px);
+    min-height: 0;
+  }
+
+  .iw-side {
+    gap: 4px;
+    padding: 6px 10px;
+  }
+
+  .iw-label,
+  .iw-legend,
+  .iw-help {
+    display: none;
+  }
+
+  .iw-form {
+    gap: 0;
+  }
+
+  .iw-input {
+    min-height: 34px;
+    padding: 4px 8px;
+  }
+
+  .iw-submit {
+    min-height: 34px;
+    padding: 4px 12px;
+    font-size: 13px;
+  }
+
+  .iw-progress {
+    font-size: 11.5px;
+  }
+
+  .iw-feedback {
+    padding: 3px 6px;
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+
+  .iw-answer {
+    padding: 4px 8px;
+  }
+
+  .iw-answer-word {
+    font-size: clamp(17px, 4.6cqh, 23px);
+  }
+
+  .iw-layout::after {
+    display: none;
+  }
+
+  .iw-stage.is-finished .iw-progress {
+    display: none;
+  }
+}
+
+/* ---- very tight heights (party bar + finished result bar at 844×390):
+   drop the wrong-guess paragraph so the board and input still fit */
+@container iw-stage (max-height: 190px) {
+  .iw-feedback {
+    display: none;
+  }
+}
+
+/* ---- reduced motion: no flip, no decorative transitions */
+@media (prefers-reduced-motion: reduce) {
+  .iw-row.is-new .iw-cell {
+    animation: none !important;
+  }
+
+  .iw-cell,
+  .iw-input,
+  .iw-submit {
+    transition: none !important;
+  }
+}

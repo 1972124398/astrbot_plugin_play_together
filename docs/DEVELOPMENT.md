@@ -26,7 +26,7 @@
 | `name` / `aliases` / `description` / `icon` | 名称、聊天邀请中的别名、目录介绍与图标 |
 | `short_name` / `quick_messages` | 可选。游戏库的搜索别名与快捷聊天按钮。快捷消息用 `(按钮名, 发送内容)` 表示 |
 | `duration` | 可选。显示在游戏库条目中的预计时长 |
-| `category` | 游戏库的分组。可使用 `CASUAL_GAMES`、`BOARD_GAMES`、`STORY_GAMES`，或定义并共享 `GameCategory(key, label, order)`。`key` 保持稳定，同一组的定义应一致 |
+| `category` | 游戏库的分组。可使用 `CASUAL_GAMES`、`WORD_GAMES`、`BOARD_GAMES`、`PUZZLE_GAMES`、`STORY_GAMES`、`DIVINATION`，或定义并共享 `GameCategory(key, label, order)`。`key` 保持稳定，同一组的定义应一致 |
 | `start(config,rng)` | 返回可 JSON 序列化的私有规则状态 |
 | `restart(config,rng,previous_view)` | 可选。同一玩家再次选择同一玩法时，可用上一局公开视图避开刚出的题 |
 | `opening(data)` | 返回开场 Turn |
@@ -38,7 +38,7 @@
 | `describe_action(data,text)` | 可选；把棋盘 JSON 等操作变成聊天记录中可读的描述，默认原文字 |
 | `scene_details(view)` | 可选。从公开视图提取本局已提交的事实，供聊天衔接使用。五子棋通过此方法提供步数、最近着法和胜利连线 |
 
-`Turn(facts,feeling="playful",finished=False,outcome="")` 记录规则确定的公开结果。常用 outcome 为 user_won、bot_won、story_finished、stopped，也可自定义。`generated=True` 表示正文已由游戏生成，无须再让模型改写。规则仍由服务端验证，前端与模型不决定合法性。
+`Turn(facts,feeling="playful",finished=False,outcome="")` 记录规则确定的公开结果。常用 outcome 为 user_won、bot_won、story_finished、stopped，也可自定义；若希望新玩法的结果计入个人对局足迹，还需把它的 outcome 加入 `state.RECORD_OUTCOMES`（未知 outcome 会正常结束但不计数）。`generated=True` 表示正文已由游戏生成，无须再让模型改写。规则仍由服务端验证，前端与模型不决定合法性。
 
 ## AI 参与
 

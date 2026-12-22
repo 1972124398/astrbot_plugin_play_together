@@ -6,8 +6,12 @@ export function render(root, room, api) {
   const stage = el("div", "word-stage picture-stage");
   const figure = el("figure", "idiom-figure");
   const placeholder = el("div", "puzzle-placeholder");
+  const placeholderLead = el("p", "puzzle-placeholder-lead");
+  placeholderLead.hidden = true;
   const placeholderText = el("p", "", "题图尚未生成");
-  placeholder.append(placeholderText);
+  const placeholderNote = el("p", "puzzle-placeholder-note");
+  placeholderNote.hidden = true;
+  placeholder.append(placeholderLead, placeholderText, placeholderNote);
   const image = el("img");
   image.alt = "本题生成的成语线索插画";
   image.hidden = true;
@@ -52,19 +56,36 @@ export function render(root, room, api) {
     const playing = phase === "playing";
     const problem = view.picture_problem || "";
     const finished = phase === "finished";
+    // Only an explicit false means there is no image backend at all. A missing
+    // flag keeps the original wait-for-picture behavior, and picture_problem
+    // with can_illustrate=true still shows the problem/retry path.
+    const degraded = view.can_illustrate === false;
+    const fallback = degraded && !painted && !finished && !loading && !error;
+    const chanceText = view.chances_left === undefined || view.chances_left === null
+      ? "" : `还有 ${view.chances_left} 次机会`;
     placeholder.hidden = painted;
     figure.dataset.loading = String(Boolean(loading));
+    figure.dataset.state = painted ? "ready" : loading ? "loading" : error ? "error"
+      : finished ? "finished" : degraded ? "no-backend" : "waiting";
     figure.setAttribute("aria-busy", String(Boolean(loading)));
-    placeholderText.textContent = loading || (finished ? "当前没有可查看的题图" : "题图尚未生成");
+    placeholderLead.hidden = !fallback;
+    placeholderLead.textContent = fallback ? "先不用等图" : "";
+    placeholderText.textContent = loading || (finished ? "当前没有可查看的题图"
+      : fallback ? "当前未配置生图后端；可以直接猜四字成语，也可以点“更多”里的提示或揭晓答案，结束后换一题。"
+      : "题图尚未生成");
+    placeholderNote.textContent = fallback && problem ? `想看图？${problem}` : "";
+    placeholderNote.hidden = !placeholderNote.textContent;
     progress.textContent = view.answer ? "本题答案" : phase === "paused" ? "已暂停" :
-      finished ? "本题已收起" : painted ? `还有 ${view.chances_left} 次机会` : "生成后开始答题";
+      finished ? "本题已收起" : loading ? "题图读取中" : error ? "题图暂不可用" :
+      painted ? chanceText || "可以继续猜"
+      : fallback ? ["没有题图也能猜", chanceText].filter(Boolean).join(" · ") : "生成后开始答题";
     headline.textContent = view.answer || "猜一个四字成语";
-    chances.hidden = !painted || !playing;
+    chances.hidden = (!painted && !fallback) || !playing;
     markers.forEach((marker, index) => marker.classList.toggle("is-used", index >= view.chances_left));
     hint.textContent = [view.hint, view.first && `首字是「${view.first}」。`].filter(Boolean).join(" ");
     hint.hidden = !hint.textContent;
     attempts.textContent = view.guesses?.length ? `已猜过 · ${view.guesses.join("、")}` : "";
-    mediaStatus.textContent = error || (!painted && playing && !loading ? problem : "");
+    mediaStatus.textContent = error || (!painted && playing && !loading && !degraded ? problem : "");
     makeImage.hidden = painted || (view.picture_ready ? !error : !playing || !view.can_illustrate);
     enlarge.hidden = !painted;
     makeImage.textContent = view.picture_ready ? "重新读取题图" : error ? "重新生图" : "生成题图";

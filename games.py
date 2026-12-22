@@ -4,13 +4,46 @@ import random
 import re
 
 from .board_games import GomokuGame
+from .blackjack import BlackjackGame
+from .bomb_game import NumberBombGame
+from .connect_four import ConnectFourGame
 from .divination import ThreeCoinGame
+from .dots_boxes import DotsBoxesGame
 from .game_api import BOARD_GAMES, CASUAL_GAMES, STORY_GAMES, Game, GameCategory, Turn
 from .interactive_story import RoleplayGame, SerialStoryGame
+from .idiom_wordle import IdiomWordleGame
+from .jungle_chess import JungleChessGame
+from .link_game import LinkMatchGame
+from .memory_duel import MemoryDuelGame
+from .memory_game import MemoryMatchGame
+from .merge_game import Merge2048Game
+from .minesweeper import MinesweeperGame
+from .hanoi import HanoiGame
 from .prompts import STORY_OPEN_SYSTEM, STORY_SYSTEM
+from .reversi import ReversiGame
+from .slide_puzzle import SlidePuzzleGame
+from .sokoban import SokobanGame
+from .sudoku import SudokuGame
 from .tarot import TarotGame
+from .twentyfour import TwentyFourGame
 from .word_games import IdiomChain, IdiomPicture
 from .xiangqi import XiangqiGame
+
+PUZZLE_KEYS = ("merge_2048", "memory_match")
+EXPANSION_KEYS = ("minesweeper", "connect_four")
+SOKOBAN_KEYS = ("sokoban",)
+REVERSI_KEYS = ("reversi",)
+SLIDE_KEYS = ("slide_puzzle",)
+TWENTYFOUR_KEYS = ("twentyfour",)
+SUDOKU_KEYS = ("sudoku",)
+LINK_KEYS = ("link_match",)
+JUNGLE_KEYS = ("jungle_chess",)
+BLACKJACK_KEYS = ("blackjack",)
+HANOI_KEYS = ("hanoi",)
+NUMBER_BOMB_KEYS = ("number_bomb",)
+MEMORY_DUEL_KEYS = ("memory_duel",)
+DOTS_BOXES_KEYS = ("dots_boxes",)
+IDIOM_WORDLE_KEYS = ("idiom_wordle",)
 
 
 class NumberGame(Game):
@@ -108,7 +141,10 @@ class StoryGame(Game):
         return Turn("", "curious", True, "story_finished", True)
 
     async def prepare_start(self, data, job, speak):
-        data["lines"][0] = job.get("story_line") or await speak(
+        if job.get("story_line") or data.get("authored_starter"):
+            data["lines"][0] = job.get("story_line") or data["lines"][0]
+            return
+        data["lines"][0] = await speak(
             STORY_OPEN_SYSTEM, {"previous_start": data["lines"][0]}, data["lines"][0])
 
     async def complete(self, data, turn, job, speak):
@@ -123,7 +159,9 @@ class StoryGame(Game):
         return turn
 
     def start(self, config, rng):
-        return {"lines": [rng.choice(STARTERS)], "rounds": 0, "total": int(config.get("story_rounds", 4))}
+        starters = config.get("story_starters")
+        return {"lines": [rng.choice(starters or STARTERS)], "rounds": 0, "total": int(config.get("story_rounds", 4)),
+                "authored_starter": bool(starters)}
 
     def opening(self, data):
         return Turn(f"""一起编个小故事，每人一句，先大概接 {data['total']} 轮。
@@ -185,15 +223,15 @@ def register_game(key, game):
     GAMES[key] = game
 
 
-def game_key(value):
-    for key, game in GAMES.items():
+def game_key(value, registry=GAMES):
+    for key, game in registry.items():
         if value.strip().casefold() in game_terms(key, game):
             return key
     return None
 
 
-def choose_game(enabled, previous="", rng=random):
-    choices = [key for key in enabled if key in GAMES]
+def choose_game(enabled, previous="", rng=random, *, registry=GAMES):
+    choices = [key for key in enabled if key in registry]
     choices = [key for key in choices if key != previous] or choices
     return rng.choice(choices) if choices else None
 
@@ -204,7 +242,24 @@ register_game("idiom_picture", IdiomPicture())
 register_game("story", StoryGame())
 register_game("serial_story", SerialStoryGame())
 register_game("roleplay", RoleplayGame())
+register_game("merge_2048", Merge2048Game())
+register_game("memory_match", MemoryMatchGame())
+register_game("minesweeper", MinesweeperGame())
+register_game("sokoban", SokobanGame())
+register_game("slide_puzzle", SlidePuzzleGame())
+register_game("twentyfour", TwentyFourGame())
+register_game("sudoku", SudokuGame())
+register_game("link_match", LinkMatchGame())
+register_game("jungle_chess", JungleChessGame())
 register_game("gomoku", GomokuGame())
 register_game("xiangqi", XiangqiGame())
+register_game("connect_four", ConnectFourGame())
+register_game("reversi", ReversiGame())
 register_game("coin_cast", ThreeCoinGame())
 register_game("fortune", TarotGame())
+register_game("blackjack", BlackjackGame())
+register_game("hanoi", HanoiGame())
+register_game("number_bomb", NumberBombGame())
+register_game("memory_duel", MemoryDuelGame())
+register_game("dots_boxes", DotsBoxesGame())
+register_game("idiom_wordle", IdiomWordleGame())

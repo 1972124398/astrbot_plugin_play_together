@@ -61,6 +61,8 @@ async def main():
     assert "rps" not in json.loads(config_file.read_text(encoding="utf-8-sig"))["games"]
     tool = core.star_context.get_llm_tool_manager().get_func("play_together_turn")
     assert tool is not None and "action" in tool.parameters["properties"]
+    workshop = core.star_context.get_llm_tool_manager().get_func("play_together_workshop")
+    assert workshop is not None and "value" in workshop.parameters["properties"]
     handlers = star_handlers_registry.get_handlers_by_module_name(metadata.module_path)
     assert not any(item.handler_name in {"game_input", "observe_input"} for item in handlers)
     instance.config["model_voice"] = False

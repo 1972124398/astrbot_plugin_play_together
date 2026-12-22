@@ -8,8 +8,35 @@ import { novelReader } from "./novel.js";
 
 const $ = (id) => document.getElementById(id);
 const standalone = new URLSearchParams(location.search).get("mode") === "voice";
+let fallbackClientId = "";
+
+// Stable random per-browser id used only to make shared-ticket joins
+// idempotent: a double click or two tabs must claim the same seat instead of
+// burning both seats before the httpOnly seat cookie is written. No personal
+// data is involved and the server hashes it with the table's ticket lineage.
+function browserClientId() {
+  const key = "play-together-client";
+  const make = () => globalThis.crypto?.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}-${Math.random().toString(36).slice(2, 12)}`;
+  try {
+    const stored = localStorage.getItem(key);
+    if (stored && /^[A-Za-z0-9_-]{8,80}$/.test(stored)) return stored;
+    const created = make();
+    localStorage.setItem(key, created);
+    return created;
+  } catch { /* private mode / embedded browser: fall through to cookie */ }
+  const match = document.cookie.match(/(?:^|;\s*)play_client=([A-Za-z0-9_-]{8,80})/);
+  if (match) return match[1];
+  if (!fallbackClientId) {
+    fallbackClientId = make();
+    try { document.cookie = `play_client=${fallbackClientId}; path=/; max-age=31536000; SameSite=Lax`; } catch { /* optional */ }
+  }
+  return fallbackClientId;
+}
 let current = null;
 let sending = false;
+let creatingTable = false;
 let connected = false;
 let appliedStamp = 0;
 let stateId = "";
@@ -27,10 +54,20 @@ let gameEvents = [];
 let switchRequest = null;
 let quickGame = "";
 let invitationToken = "";
+let sharedLink = "";
 let preferInvitation = false;
 let resultBeforeInvitation;
-const library = gamePicker($, selectGame, canChooseGame);
-const gameTable = gameRoom($, { send, request, getDraft, saveDraft, afterRender: setDisabled });
+let lastPlayedRoomId = "";
+const library = gamePicker($, selectGame, canChooseGame, {
+  clearRecords: clearGameRecords,
+  createTable: (mode, key) => createTable(mode, key),
+});
+const gameTable = gameRoom($, {
+  send, request, getDraft, saveDraft, afterRender: setDisabled,
+  shareLink: () => sharedLink,
+  inviteLink: () => inviteLink(),
+  renameSeat: name => renameSeat(name),
+});
 const chatFeed = createChatFeed($("messages"), $("chat-messages"), $("chat-empty"), $("chat-latest"), clearUnread);
 const feedbackReader = createReader($("feedback-reader"), "还没有对局消息。");
 const voicePath = "games/chat/voice";
@@ -136,7 +173,9 @@ function clearUnread() {
 function setDisabled() {
   gameTable.syncAvailability(current, sending);
   library.syncAvailability(current?.occupied ? "这张桌正在使用，可以先浏览游戏。" :
-    current?.busy || sending ? "这一步完成后可以切换游戏。" : "");
+    current?.busy || sending ? "这一步完成后可以切换游戏。" :
+    (!current?.room && (current?.previous?.pvp || current?.previous?.party) && !current?.can_start)
+      ? "旁观不能开始新游戏；回聊天自己开一桌吧。" : "");
   $("chat-text").disabled = !current?.can_chat;
   $("chat-form").querySelector("button").disabled = chatSending || !current?.can_chat;
   document.querySelectorAll(".quick-message").forEach(node => { node.disabled = chatSending || !current?.can_chat; });
@@ -149,7 +188,13 @@ function setDisabled() {
 }
 
 function canChooseGame() {
-  return Boolean(current?.can_start && !current.occupied && !sending && !current.busy);
+  // Only a LIVE table (lobby/playing/paused) refuses library selection.  Once
+  // a PvP/party table has finished (shown via `previous`), seat members may pick
+  // any enabled game from the library: selecting it leaves the table and starts
+  // a fresh solo round for that member (server: finished-table `start` with an
+  // explicit game key).  Spectators keep can_start=false and stay read-only.
+  const table = Boolean(current?.room?.pvp || current?.room?.party);
+  return Boolean(current?.can_start && !current.occupied && !sending && !current.busy && !table);
 }
 
 async function selectGame(key) {
@@ -173,8 +218,18 @@ async function selectGame(key) {
   }
 }
 
+function tableMySeat() {
+  const table = current?.room || current?.previous;
+  return Number.isInteger(table?.my_seat) ? table.my_seat : null;
+}
+
 function readerEntry(message) {
-  const author = message.role === "human" ? "你" : message.role === "ai" ? "伙伴" : "对局";
+  // PvP table chat is shared by both seats: `seat` (and the seat name) decides
+  // who said it. Solo chat and companion replies keep the original labels.
+  let author;
+  if (Number.isInteger(message.seat)) {
+    author = tableMySeat() === message.seat ? "你" : message.name || `玩家 ${message.seat + 1}`;
+  } else author = message.role === "human" ? "你" : message.role === "ai" ? "伙伴" : "对局";
   const time = message.time ? new Date(message.time * 1000).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) : "";
   return { id: message.id, label: [author, message.voice && "语音", time].filter(Boolean).join(" · "), text: message.text };
 }
@@ -184,7 +239,8 @@ function renderMessages(messages = []) {
     messages = [...messages, { id: `pending:${chatPending.id}`, role: "human", kind: "chat", text: chatPending.value }];
   }
   const chat = messages.filter(message => message.kind !== "game" && message.role !== "system");
-  const signature = JSON.stringify(chat);
+  const mySeat = tableMySeat();
+  const signature = JSON.stringify([chat, mySeat]);
   if (signature === renderedMessages) return;
   renderedMessages = signature;
   if (knownMessageIds) unreadCount += chat.filter(message => message.role === "ai" && !knownMessageIds.has(message.id)).length;
@@ -194,7 +250,10 @@ function renderMessages(messages = []) {
   $("preview-text").textContent = previewMessage?.text || "";
   $("unread").textContent = String(unreadCount);
   $("unread").hidden = !unreadCount;
-  chatFeed.update(chat.map(message => ({ ...readerEntry(message), own: message.role === "human" })));
+  chatFeed.update(chat.map(message => ({
+    ...readerEntry(message),
+    own: Number.isInteger(message.seat) ? message.seat === mySeat : message.role === "human",
+  })));
 }
 
 function apply(value) {
@@ -221,12 +280,16 @@ function apply(value) {
   $("entry").hidden = modeAvailable;
   $("space").hidden = !modeAvailable;
   $("chat-toggle").hidden = standalone;
-  $("open-library").hidden = standalone;
+  // 0.32.0: the library (multi-player records, 18 achievements and the
+  // clear-records UI) must stay reachable after a PvP/party table ENDS: only a
+  // LIVE table hides the entry.  Finished tables are shown via `previous`.
+  $("open-library").hidden = standalone || Boolean(value.room?.pvp || value.room?.party);
   $("voice-entry").hidden = standalone || !value.can_dialogue;
   if (standalone) {
     $("chat-pane").hidden = !modeAvailable;
     if (!modeAvailable) $("entry-text").textContent = "独立语音对话暂未开放，可以回到游戏小屋。";
   } else renderPlay(value);
+  notePlayedRoom(value);
   renderMessages(value.messages || []);
   if (lastBusy && !value.busy && !sending && !pending && !chatPending) notice("");
   if (changedConversation) pendingNotice();
@@ -234,17 +297,36 @@ function apply(value) {
   setDisabled();
 }
 
+// "Recently played" only follows the real room projection. A cancelled switch
+// never produces a new room, polling the same room keeps its id, and `previous`
+// (the finished snapshot) is intentionally ignored. Invite seats and occupied
+// tables are not games played yet, so they wait for the playing room.
+function notePlayedRoom(value) {
+  const room = value.room;
+  if (!room || value.occupied || room.phase === "invite" || room.pvp || room.party || room.spectator) return;
+  if (typeof room.id !== "string" || !room.id || room.id === lastPlayedRoomId) return;
+  if (!Array.isArray(value.games) || !value.games.some(game => game.key === room.game)) return;
+  lastPlayedRoomId = room.id;
+  library.remember(room.game);
+}
+
 function renderPlay(value) {
   const recommended = value.games.find(item => item.key === value.suggested_game);
   const active = value.room && value.room.phase !== "invite";
-  if (active || !recommended || value.previous?.id !== resultBeforeInvitation) preferInvitation = false;
-  const result = !active && !preferInvitation ? value.previous : null;
+  // A PvP/party lobby is a live table too: always show its seats/start state
+  // instead of an older finished result (a reload has no ticket hash to prefer).
+  const tableLobby = Boolean(value.room && value.room.phase === "invite" && (value.room.pvp || value.room.party));
+  if (active || tableLobby || !recommended || value.previous?.id !== resultBeforeInvitation) preferInvitation = false;
+  const result = !active && !tableLobby && !preferInvitation ? value.previous : null;
   const room = result || value.room;
-  library.update(value.games, value.room, recommended?.key);
+  library.update(value.games, value.room, recommended?.key, value.game_records || {});
   const definition = room?.phase === "invite" && recommended ? recommended :
     value.games.find(item => item.key === (room?.game || value.suggested_game));
   const finished = Boolean(result);
   const occupied = value.occupied && !finished;
+  const tableShown = Boolean(room?.pvp || room?.party);
+  $("chat-title").textContent = tableShown ? "桌边聊天" : "与伙伴聊天";
+  $("chat-text").placeholder = tableShown ? "和桌边的伙伴聊两句…" : "说点什么…";
   gameEvents = (occupied ? [] : room?.messages || []).filter(item => item.kind === "game" || item.role === "system");
   const event = [...gameEvents].reverse().find(item => item.role !== "human");
   $("game-moment").hidden = !event;
@@ -281,6 +363,9 @@ async function refresh() {
 
 async function send(action, value = "") {
   if (action === "chat") return sendChat(value);
+  // Watchers of a table are read-only at the shared shell level too: game
+  // renderers that don't know about `spectator` can't submit through us.
+  if ((current?.room || current?.previous)?.spectator) return false;
   if (!current || sending || (current.busy && action !== "pause" && action !== "stop")) return false;
   if (pending) { notice("刚才那一步还没有确认，接上后就能继续。", true); return false; }
   const room = current.room || current.previous;
@@ -288,6 +373,136 @@ async function send(action, value = "") {
   pending = { id, action, value, room_id: room?.id || null, revision: current.room?.revision ?? null };
   storage("set", pending);
   return await submitPending();
+}
+
+// "Clear my records" is its own confirmed action: it never enters the pending
+// move queue, never carries a room revision, and applies the returned snapshot
+// immediately so the library pills disappear in the same interaction.
+async function clearGameRecords() {
+  const owner = conversationId;
+  const id = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const value = await request("action", { id, action: "clear_records", value: "", room_id: null, revision: null });
+  if (conversationId !== owner) throw new RequestError("会话已经切换，请重新打开游戏库。", 409);
+  apply(value);
+  return value;
+}
+
+function actionId() {
+  return globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+// 0.32.0: after a reload the page no longer knows the shared link (the #token
+// was consumed by /api/session), so lobby members ask the server to mint a
+// fresh shared ticket on the current table's lineage and return its invite_url.
+async function inviteLink() {
+  const owner = conversationId;
+  const room = current?.room;
+  if (!room || !(room.pvp || room.party) || room.spectator || !Number.isInteger(room.my_seat)) {
+    throw new RequestError("只有已入座的朋友才能重新获取邀请链接。", 403);
+  }
+  let value;
+  try {
+    value = await request("action", { id: actionId(), action: "invite_link", value: "", room_id: room.id, revision: room.revision });
+  } catch (error) {
+    if (error.status !== 409) throw error;
+    // A friend joined / renamed while the link was requested: refresh once and
+    // retry with the current revision (the table is still the same).
+    const fresh = await request("state");
+    if (conversationId !== owner) throw new RequestError("会话已经切换，请重新打开。", 409);
+    apply(fresh);
+    const again = current?.room;
+    if (!again || !(again.pvp || again.party) || again.spectator) throw new RequestError("这一桌已经结束了。", 409);
+    value = await request("action", { id: actionId(), action: "invite_link", value: "", room_id: again.id, revision: again.revision });
+  }
+  if (conversationId !== owner) throw new RequestError("会话已经切换，请重新打开。", 409);
+  if (value.invite_url) sharedLink = value.invite_url;
+  apply(value);
+  return sharedLink;
+}
+
+// 0.32.0 lobby nickname: only the caller's own seat can be renamed (the server
+// resolves it from the authenticated access, never from the body).
+async function renameSeat(name) {
+  const owner = conversationId;
+  const room = current?.room;
+  if (!room || !(room.pvp || room.party) || room.spectator || !Number.isInteger(room.my_seat)) {
+    throw new RequestError("这一桌现在不能改名。", 403);
+  }
+  let value;
+  try {
+    value = await request("action", { id: actionId(), action: "rename_seat", value: name, room_id: room.id, revision: room.revision });
+  } catch (error) {
+    if (error.status === 409) {
+      try {
+        const fresh = await request("state");
+        if (conversationId === owner) apply(fresh);
+      } catch { /* keep the original friendly error */ }
+    }
+    throw error;
+  }
+  if (conversationId !== owner) throw new RequestError("会话已经切换，请重新打开。", 409);
+  apply(value);
+  return value;
+}
+
+// 0.33.0: open a PvP / party lobby straight from the game library.  The server
+// creates the lobby with the caller as seat 0 and returns snapshot + invite_url;
+// we remember that URL (so the lobby's 复制邀请链接 and the in-table 邀请朋友
+// button can copy it directly) and switch the page to the new lobby.
+async function createTable(mode, key) {
+  if (creatingTable) return false;
+  const room = current?.room;
+  if (!current || room || current.occupied || sending || pending || current.busy) {
+    notice(room ? "这一桌还在，先收尾再开新桌。" : "现在还不能开新桌，稍等一下再试。", true);
+    return false;
+  }
+  if (mode !== "pvp" && mode !== "party") return false;
+  const id = actionId();
+  creatingTable = true;
+  try {
+    const value = await request("action", {
+      id, action: "create_table", value: JSON.stringify({ mode, game: key }),
+      room_id: null, revision: null,
+    });
+    const opened = Boolean(value.room && (value.room.pvp || value.room.party));
+    if (!opened) {
+      notice("没有开出新桌，请再试一次。", true);
+      return false;
+    }
+    // Always follow the new table's link: never keep a stale URL from an old
+    // table if the response somehow lacked invite_url (the lobby button would
+    // then call invite_link itself).
+    sharedLink = value.invite_url || "";
+    const dialog = $("library-dialog");
+    if (dialog?.open) dialog.close("create");
+    notice("");
+    apply(value);
+    // Like selectGame(): if the chat drawer/pane is covering the game, reveal
+    // the freshly opened lobby immediately.
+    revealGame();
+    return true;
+  } catch (error) {
+    // A lost response: the lobby may already exist.  On a 409, refresh once and
+    // treat an existing PvP/party room as the successful result of this click.
+    if (error?.status === 409) {
+      try {
+        const fresh = await request("state");
+        if (fresh.room && (fresh.room.pvp || fresh.room.party)) {
+          sharedLink = "";
+          const dialog = $("library-dialog");
+          if (dialog?.open) dialog.close("create");
+          notice("");
+          apply(fresh);
+          revealGame();
+          return true;
+        }
+      } catch { /* fall through to the original friendly error */ }
+    }
+    notice(error?.message || "开桌没有成功，请稍后再试。", true);
+    return false;
+  } finally {
+    creatingTable = false;
+  }
 }
 
 async function sendChat(value = "") {
@@ -424,6 +639,21 @@ $("novel-dialog").addEventListener("close", () => {
     tools.querySelector("summary").focus();
   }
 });
+// Generic keyboard shield for watchers of a table (PvP / party): some game
+// renderers listen for keys on document/window (e.g. number-bomb's digit keys)
+// and would still receive them while #game-view is inert.  Intercept in the
+// capture phase so those game-level handlers never run for a spectator; Tab's
+// default focus movement is kept (we only stop propagation) and dialogs are
+// left alone.  `send()` and the server's 403 remain the final guards.
+for (const type of ["keydown", "keyup"]) {
+  document.addEventListener(type, event => {
+    const table = current?.room || current?.previous;
+    if (!table || !table.spectator || !(table.pvp || table.party)) return;
+    if (event.target instanceof Element && event.target.closest("dialog")) return;
+    event.stopImmediatePropagation();
+  }, true);
+}
+
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
   const actions = document.querySelector(".disclosure[open]");
@@ -472,11 +702,15 @@ async function boot() {
   const token = location.hash.slice(1) || invitationToken;
   if (token) {
     invitationToken = token;
+    const linkWithToken = location.href;
     // Remove the invitation from visible history before starting network I/O.
     history.replaceState(null, "", location.pathname + location.search);
     try {
-      const state = await request("session", { token });
+      const state = await request("session", { token, client: browserClientId() });
       invitationToken = "";
+      // Keep the shared link in memory so a seated player can forward it to
+      // another friend from the lobby; a personal /play link is never shared.
+      if (state.room?.pvp || state.room?.party) sharedLink = linkWithToken;
       preferInvitation = Boolean(state.suggested_game && (!state.room || state.room.phase === "invite"));
       resultBeforeInvitation = state.previous?.id;
       appliedStamp = 0; apply(state); pendingNotice();

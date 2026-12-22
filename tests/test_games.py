@@ -1,3 +1,5 @@
+import copy
+import json
 import random
 import sys
 import tempfile
@@ -10,7 +12,30 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from astrbot_plugin_play_together.divination import cast_result, hexagram
 from astrbot_plugin_play_together.games import GAMES, choose_game, game_key
 from astrbot_plugin_play_together.idioms import WORDS
-from astrbot_plugin_play_together.state import PlayState, Room, Store
+from astrbot_plugin_play_together.state import RECORD_OUTCOMES, PlayState, Room, Store, Target
+
+
+class _ViewGame:
+    """Minimal game handler that publishes a fixed view for finish() tests."""
+
+    name = "测试玩法"
+    web_script = ""
+
+    def __init__(self, view):
+        self.view = view
+
+    def public(self, data, viewer="human"):
+        return copy.deepcopy(self.view)
+
+    def controls(self, data):
+        return {}
+
+
+class _BrokenGame(_ViewGame):
+    """Game handler whose public view blows up, like a damaged old room."""
+
+    def public(self, data, viewer="human"):
+        raise ValueError("corrupt view")
 
 
 class GameTests(unittest.TestCase):
@@ -104,6 +129,21 @@ class GameTests(unittest.TestCase):
         self.assertEqual(game_key("问卦"), "coin_cast")
         self.assertEqual(game_key("算命占卜"), "fortune")
         self.assertEqual(game_key("故事接龙"), "story")
+        self.assertEqual(game_key("2048"), "merge_2048")
+        self.assertEqual(game_key("翻翻乐"), "memory_match")
+        self.assertEqual(game_key("扫雷"), "minesweeper")
+        self.assertEqual(game_key("四连棋"), "connect_four")
+        self.assertEqual(game_key("推箱子"), "sokoban")
+        self.assertEqual(game_key("黑白棋"), "reversi")
+        self.assertEqual(game_key("数字华容道"), "slide_puzzle")
+        self.assertEqual(game_key("24点"), "twentyfour")
+        self.assertEqual(game_key("数独"), "sudoku")
+        self.assertEqual(game_key("连连看"), "link_match")
+        self.assertEqual(game_key("斗兽棋"), "jungle_chess")
+        self.assertEqual(game_key("blackjack"), "blackjack")
+        self.assertEqual(game_key("hanoi"), "hanoi")
+        self.assertEqual(game_key("数字炸弹"), "number_bomb")
+        self.assertEqual(game_key("记忆对决"), "memory_duel")
         self.assertEqual(choose_game(["number", "fortune"], "number"), "fortune")
 
     def test_idiom_chain_enforces_exact_tail_membership_and_no_reuse(self):
@@ -197,3 +237,341 @@ class GameTests(unittest.TestCase):
             backups = list(Path(folder).glob("play.invalid-*.json"))
             self.assertEqual(len(backups), 1)
             self.assertEqual(backups[0].read_text(encoding="utf-8"), original)
+
+    def test_finish_records_each_outcome_in_the_right_bucket(self):
+        buckets = {
+            "user_won": "wins", "puzzle_win": "wins", "chain_complete": "wins",
+            "bot_won": "losses", "puzzle_over": "losses", "adventure_loss": "losses",
+            "draw": "draws",
+            "story_finished": "completed", "adventure_end": "completed", "web_finished": "completed",
+            "divination_finished": "completed", "tarot_finished": "completed",
+        }
+        self.assertEqual(set(RECORD_OUTCOMES), set(buckets))
+        for outcome, bucket in buckets.items():
+            with self.subTest(outcome=outcome):
+                state = PlayState()
+                room = Room("scope", "origin", "number", "ending", 100, 200,
+                            player_id="p1", outcome=outcome, data=GAMES["number"].start({}, random.Random(1)))
+                state.finish(room, "结果", 150, GAMES)
+                record = state.targets["origin"].game_records["p1"]["number"]
+                expected = {key: int(key == bucket) for key in ("wins", "losses", "draws", "completed")}
+                expected["played"] = 1
+                self.assertEqual(record, expected)
+
+    def test_finish_ignores_stopped_empty_and_unknown_outcomes(self):
+        for outcome in ("stopped", "", "future_unknown", None):
+            with self.subTest(outcome=outcome):
+                state = PlayState()
+                room = Room("scope", "origin", "number", "ending", 100, 200, player_id="p1", outcome=outcome)
+                state.finish(room, "先收好", 150, GAMES)
+                self.assertTrue(room.recorded)
+                self.assertEqual(state.targets["origin"].game_records, {})
+                room.outcome = "user_won"
+                state.finish(room, "迟到的结果", 160, GAMES)  # already settled
+                self.assertEqual(state.targets["origin"].game_records, {})
+
+    def test_repeated_finish_counts_once(self):
+        state = PlayState()
+        room = Room("scope", "origin", "number", "ending", 100, 200, player_id="p1", outcome="user_won")
+        state.finish(room, "赢", 100, GAMES)
+        state.finish(room, "赢", 101, GAMES)
+        self.assertEqual(state.targets["origin"].game_records["p1"]["number"],
+                         {"played": 1, "wins": 1, "losses": 0, "draws": 0, "completed": 0})
+
+    def test_records_are_isolated_by_player_and_game(self):
+        state = PlayState()
+
+        def finished(player, game, outcome):
+            room = Room("scope-" + player + game, "origin", game, "ending", 100, 200,
+                        player_id=player, outcome=outcome)
+            state.finish(room, "结果", 100, GAMES)
+
+        finished("p1", "number", "user_won")
+        finished("p1", "number", "bot_won")
+        finished("p2", "number", "draw")
+        finished("p1", "story", "story_finished")
+        finished("", "number", "user_won")  # an unclaimed invite never counts
+        records = state.targets["origin"].game_records
+        self.assertEqual(set(records), {"p1", "p2"})
+        self.assertEqual(records["p1"]["number"],
+                         {"played": 2, "wins": 1, "losses": 1, "draws": 0, "completed": 0})
+        self.assertEqual(records["p1"]["story"],
+                         {"played": 1, "wins": 0, "losses": 0, "draws": 0, "completed": 1})
+        self.assertEqual(records["p2"]["number"],
+                         {"played": 1, "wins": 0, "losses": 0, "draws": 1, "completed": 0})
+        self.assertNotIn("story", records["p2"])
+
+    def test_paused_invite_and_recovered_ending_rooms_never_double_count(self):
+        state = PlayState()
+        paused = Room("paused", "origin", "number", "paused", 100, 200, player_id="p1")
+        invite = Room("invite", "origin", "number", "invite", 100, 200)
+        state.rooms = {"paused": paused, "invite": invite}
+        state.expire(201)
+        self.assertEqual(state.targets["origin"].game_records, {})
+        self.assertTrue(state.targets["origin"].ignored)
+        # A recovered "ending" room is counted when an older save never got to finish().
+        ending = Room("ending", "origin", "number", "ending", 100, 200, player_id="p1", outcome="user_won")
+        state.rooms["ending"] = ending
+        state.expire(201)
+        state.finish(ending, "收好", 202, GAMES)
+        self.assertEqual(state.targets["origin"].game_records["p1"]["number"]["played"], 1)
+
+    def test_records_round_trip_and_legacy_saves_load_empty(self):
+        state = PlayState()
+        room = Room("scope", "origin", "number", "ending", 100, 200, player_id="p1", outcome="user_won")
+        state.rooms["scope"] = room
+        state.finish(room, "赢", 150, GAMES)
+        payload = json.loads(json.dumps(asdict(state), ensure_ascii=False))
+        self.assertIn("game_records", payload["targets"]["origin"])
+        self.assertTrue(payload["rooms"]["scope"]["recorded"])
+        restored = PlayState.from_dict(payload)
+        self.assertEqual(restored.targets["origin"].game_records["p1"]["number"],
+                         {"played": 1, "wins": 1, "losses": 0, "draws": 0, "completed": 0})
+        restored.finish(restored.rooms["scope"], "重试", 160, GAMES)  # crash retry after reload
+        self.assertEqual(restored.targets["origin"].game_records["p1"]["number"]["played"], 1)
+        legacy = PlayState.from_dict({
+            "targets": {"origin": {"last_game": "number"}},
+            "rooms": {"scope": {"scope": "scope", "origin": "origin", "game": "number",
+                                "phase": "paused", "updated": 1, "expires": 2, "player_id": "p1"}},
+        })
+        self.assertEqual(legacy.targets["origin"].game_records, {})
+        self.assertFalse(legacy.rooms["scope"].recorded)
+        legacy.rooms["scope"].phase = "ending"
+        legacy.rooms["scope"].outcome = "draw"
+        legacy.finish(legacy.rooms["scope"], "和棋", 3, GAMES)
+        self.assertEqual(legacy.targets["origin"].game_records["p1"]["number"],
+                         {"played": 1, "wins": 0, "losses": 0, "draws": 1, "completed": 0})
+
+    def test_corrupt_record_counters_are_repaired_instead_of_breaking_finish(self):
+        target = Target(game_records={"p1": {"number": {"wins": "x", "losses": -2, "draws": True,
+                                                        "completed": 1, "played": 99}}})
+        state = PlayState(targets={"origin": target})
+        room = Room("scope", "origin", "number", "ending", 100, 200, player_id="p1", outcome="user_won")
+        state.finish(room, "赢", 100, GAMES)
+        self.assertEqual(target.game_records["p1"]["number"],
+                         {"played": 2, "wins": 1, "losses": 0, "draws": 0, "completed": 1})
+        target.game_records = None
+        room = Room("scope2", "origin", "number", "ending", 100, 200, player_id="p1", outcome="user_won")
+        state.finish(room, "赢", 100, GAMES)
+        self.assertEqual(target.game_records["p1"]["number"]["wins"], 1)
+
+
+class GameBestsTests(unittest.TestCase):
+    def test_finish_persists_only_whitelisted_json_safe_best_fields(self):
+        view = {
+            "game_name": "测试玩法",
+            "difficulty": "expert",
+            "best_score": 512,
+            "best_moves": 30,
+            "best_attempts": 2,
+            "best_time": 45,
+            "best_times": {"easy": 12, "expert": 45},
+            "best_moves_by_difficulty": {"easy": 18, "expert": 30},
+            "difficulties": [{"id": "expert", "best_time": 45, "best_moves": 30}],
+            # Private or transient fields a view must never leak into the save.
+            "board": [[2, 4], [8, 16]],
+            "answer": "secret",
+            "cards": [1, 2, 3, 4],
+            "status": "won",
+            "attempts": 2,
+            "score": 512,
+        }
+        registry = {"view_game": _ViewGame(view)}
+        state = PlayState()
+        room = Room("scope", "origin", "view_game", "ending", 100, 200,
+                    player_id="p1", outcome="puzzle_win", data={"state": "done"})
+        state.finish(room, "赢", 150, registry)
+        target = state.targets["origin"]
+        expected = {key: view[key] for key in (
+            "difficulty", "best_score", "best_moves", "best_attempts", "best_time",
+            "best_times", "best_moves_by_difficulty", "difficulties")}
+        self.assertEqual(target.game_bests, {"p1": {"view_game": expected}})
+        self.assertEqual(set(target.game_bests["p1"]["view_game"]), set(expected))
+        json.dumps(target.game_bests, allow_nan=False)  # must stay saveable
+
+        # The saved bests and the finished snapshot are independent copies.
+        target.game_bests["p1"]["view_game"]["best_times"]["easy"] = 999
+        target.game_bests["p1"]["view_game"]["difficulties"][0]["best_time"] = 999
+        self.assertEqual(target.last_room["view"]["best_times"]["easy"], 12)
+        self.assertEqual(target.last_room["view"]["difficulties"][0]["best_time"], 45)
+        # Nor can mutating the source view reach the saved bests.
+        view["best_times"]["expert"] = 1
+        view["difficulties"][0]["best_time"] = 1
+        self.assertEqual(target.game_bests["p1"]["view_game"]["best_times"]["expert"], 45)
+        self.assertEqual(target.game_bests["p1"]["view_game"]["best_times"]["easy"], 999)
+        self.assertEqual(target.game_bests["p1"]["view_game"]["difficulties"][0]["best_time"], 999)
+        self.assertEqual(target.last_room["view"]["best_times"]["expert"], 45)
+        self.assertEqual(target.last_room["view"]["difficulties"][0]["best_time"], 45)
+
+    def test_finish_of_a_real_game_saves_the_record_restart_reads(self):
+        from astrbot_plugin_play_together.twentyfour import solve_24
+
+        game = GAMES["twentyfour"]
+        data = game.start({}, random.Random(9))
+        solution = solve_24(data["cards"], limit=1)[0]
+        turn = game.advance(data, solution, random.Random(1))
+        self.assertTrue(turn.finished)
+        self.assertEqual(turn.outcome, "puzzle_win")
+        self.assertEqual(data["best_attempts"], 0)
+        state = PlayState()
+        room = Room("scope", "origin", "twentyfour", "ending", 100, 200,
+                    player_id="p1", outcome="puzzle_win", data=data)
+        state.finish(room, turn.facts, 150, GAMES)
+        target = state.targets["origin"]
+        bests = target.game_bests["p1"]["twentyfour"]
+        self.assertEqual(bests, {"best_attempts": 0})
+        # The saved field is exactly what a fresh restart consumes.
+        fresh = game.restart({}, random.Random(10), bests)
+        self.assertEqual(fresh["best_attempts"], 0)
+        self.assertEqual(fresh["attempts"], 0)
+
+    def test_record_bests_sanitizes_unsafe_values_and_repairs_corrupt_shapes(self):
+        state = PlayState()
+        target = Target()
+        room = Room("scope", "origin", "minesweeper", "ending", 100, 200,
+                    player_id="p1", outcome="stopped", data={"x": 1})
+        unsafe = object()
+        view = {
+            "difficulty": unsafe,               # arbitrary object: dropped
+            "best_score": float("inf"),         # non-finite float: dropped
+            "best_moves": {1, 2},               # set: dropped
+            "best_attempts": True,              # booleans stay booleans
+            "best_time": 3.5,                   # finite floats stay
+            "best_times": {"easy": 12, "bad": float("nan"), 7: 3, "obj": unsafe},
+            "best_moves_by_difficulty": [12, unsafe, 30],
+            "difficulties": [{"id": "easy", "best_time": 12, "junk": unsafe}, object()],
+            "board": [[1, 2]],                  # not whitelisted
+        }
+        self.assertTrue(state.record_bests(target, room, view))
+        saved = target.game_bests["p1"]["minesweeper"]
+        self.assertEqual(set(saved), {"best_attempts", "best_time", "best_times",
+                                      "best_moves_by_difficulty", "difficulties"})
+        self.assertIs(saved["best_attempts"], True)
+        self.assertEqual(saved["best_time"], 3.5)
+        self.assertEqual(saved["best_times"], {"easy": 12})
+        self.assertEqual(saved["best_moves_by_difficulty"], [12, 30])
+        self.assertEqual(saved["difficulties"], [{"id": "easy", "best_time": 12}])
+        json.dumps(saved, allow_nan=False)
+
+        # A cyclic view must not recurse forever or smuggle itself into the save.
+        cyclic = {"difficulty": "easy"}
+        cyclic["best_times"] = cyclic
+        self.assertTrue(state.record_bests(target, room, cyclic))
+        saved = target.game_bests["p1"]["minesweeper"]
+        self.assertEqual(saved["difficulty"], "easy")
+        self.assertEqual(saved["best_times"], {"difficulty": "easy"})
+        json.dumps(target.game_bests, allow_nan=False)
+
+        # Hand-edited saves can corrupt the bests mapping itself; repair and
+        # keep going instead of raising or dropping the valid new record.
+        target.game_bests = []
+        self.assertTrue(state.record_bests(target, room, {"difficulty": "expert"}))
+        self.assertEqual(target.game_bests, {"p1": {"minesweeper": {"difficulty": "expert"}}})
+        target.game_bests = {"p1": []}
+        self.assertTrue(state.record_bests(target, room, {"best_times": {"easy": 7}}))
+        self.assertEqual(target.game_bests, {"p1": {"minesweeper": {"best_times": {"easy": 7}}}})
+        target.game_bests = {"p1": {"minesweeper": "broken"}}
+        self.assertTrue(state.record_bests(target, room, {"best_moves": 9}))
+        self.assertEqual(target.game_bests, {"p1": {"minesweeper": {"best_moves": 9}}})
+
+        # Existing saved fields survive a later partial view (merge, not replace).
+        target.game_bests = {"p1": {"minesweeper": {"difficulty": "expert", "best_times": {"easy": 7}}}}
+        self.assertTrue(state.record_bests(target, room, {"best_time": 11}))
+        self.assertEqual(target.game_bests["p1"]["minesweeper"],
+                         {"difficulty": "expert", "best_times": {"easy": 7}, "best_time": 11})
+
+        # Bad view containers and non-string identifiers are ignored safely.
+        for bad_view in (None, [], "text", 24):
+            self.assertFalse(state.record_bests(target, room, bad_view))
+        bad_room = Room("scope2", "origin", "minesweeper", "ending", 100, 200,
+                        player_id=["p1"], data={"x": 1})
+        self.assertFalse(state.record_bests(target, bad_room, {"difficulty": "easy"}))
+        bad_room.player_id = "p1"
+        bad_room.game = []
+        self.assertFalse(state.record_bests(target, bad_room, {"difficulty": "easy"}))
+        self.assertEqual(target.game_bests["p1"]["minesweeper"]["difficulty"], "expert")
+
+    def test_finish_tolerates_a_broken_view_and_a_removed_game(self):
+        state = PlayState()
+        room = Room("scope", "origin", "removed_game", "ending", 100, 200,
+                    player_id="p1", outcome="user_won", data={"x": 1})
+        state.finish(room, "赢", 150, GAMES)
+        target = state.targets["origin"]
+        self.assertEqual(target.last_room["view"], {})
+        self.assertEqual(target.game_bests, {})
+
+        state = PlayState()
+        room = Room("scope", "origin", "view_game", "ending", 100, 200,
+                    player_id="p1", outcome="user_won", data={"state": "x"})
+        state.finish(room, "赢", 150, {"view_game": _BrokenGame({})})
+        target = state.targets["origin"]
+        self.assertEqual(target.last_room["view"], {})
+        self.assertEqual(target.game_bests, {})
+
+        registry = {"view_game": _ViewGame({"best_attempts": object(), "difficulty": "classic",
+                                            "board": [[1]]})}
+        state = PlayState()
+        room = Room("scope", "origin", "view_game", "ending", 100, 200,
+                    player_id="p1", outcome="stopped", data={"state": "x"})
+        state.finish(room, "收好", 150, registry)
+        expected = {"p1": {"view_game": {"difficulty": "classic"}}}
+        self.assertEqual(state.targets["origin"].game_bests, expected)
+        # A crash-retry of the same finish is harmless and never loses bests.
+        state.finish(room, "重试", 160, registry)
+        self.assertEqual(state.targets["origin"].game_bests, expected)
+
+    def test_game_bests_round_trip_and_legacy_targets_default_to_empty(self):
+        state = PlayState()
+        room = Room("scope", "origin", "number", "ending", 100, 200, player_id="p1", outcome="user_won")
+        state.finish(room, "赢", 150, GAMES)
+        target = state.targets["origin"]
+        target.game_bests = {"p1": {"twentyfour": {"best_attempts": 0, "best_times": {"classic": 12}}}}
+        payload = json.loads(json.dumps(asdict(state), ensure_ascii=False))
+        self.assertEqual(payload["targets"]["origin"]["game_bests"], target.game_bests)
+        restored = PlayState.from_dict(payload)
+        self.assertEqual(restored.targets["origin"].game_bests, target.game_bests)
+        self.assertEqual(restored.targets["origin"].game_records["p1"]["number"]["wins"], 1)
+
+        # Saves written before game_bests existed load with an empty mapping
+        # (no migration needed) and serialize it again on the next save.
+        legacy = PlayState.from_dict({
+            "targets": {"origin": {"last_game": "number", "last_room": {}}},
+            "rooms": {"scope": {"scope": "scope", "origin": "origin", "game": "number",
+                                "phase": "paused", "updated": 1, "expires": 2, "player_id": "p1"}},
+        })
+        self.assertEqual(legacy.targets["origin"].game_bests, {})
+        self.assertIn("game_bests", asdict(legacy.targets["origin"]))
+        self.assertIn("game_records", asdict(legacy.targets["origin"]))
+
+    def test_finish_settles_corrupt_outcome_without_counting_or_crashing(self):
+        for outcome in ([], {}, ["user_won"], {"outcome": "user_won"}):
+            with self.subTest(outcome=outcome):
+                state = PlayState()
+                room = Room("scope", "origin", "number", "ending", 100, 200,
+                            player_id="p1", outcome=outcome)
+                state.finish(room, "结果", 150, GAMES)
+                self.assertTrue(room.recorded)
+                self.assertEqual(state.targets["origin"].game_records, {})
+                # A later repaired outcome on an already-settled room never counts.
+                room.outcome = "user_won"
+                state.finish(room, "迟到的结果", 160, GAMES)
+                self.assertEqual(state.targets["origin"].game_records, {})
+
+    def test_finish_ignores_non_string_player_and_game_without_crashing(self):
+        for player in ([], {}, ["p1"], {"id": "p1"}, 42, None):
+            with self.subTest(player=player):
+                state = PlayState()
+                room = Room("scope", "origin", "number", "ending", 100, 200,
+                            player_id=player, outcome="user_won")
+                state.finish(room, "结果", 150, GAMES)
+                self.assertEqual(state.targets["origin"].game_records, {})
+                self.assertEqual(state.targets["origin"].game_bests, {})
+        for game in ([], {}, ["number"], 7, None):
+            with self.subTest(game=game):
+                state = PlayState()
+                room = Room("scope", "origin", game, "ending", 100, 200,
+                            player_id="p1", outcome="user_won")
+                state.finish(room, "结果", 150, GAMES)
+                self.assertTrue(room.recorded)
+                self.assertEqual(state.targets["origin"].game_records, {})
+                self.assertEqual(state.targets["origin"].game_bests, {})

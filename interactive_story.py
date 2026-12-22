@@ -59,6 +59,7 @@ class SerialStoryGame(Game):
     def start(self, config, rng):
         options = writing_options(config)
         return {"premise": "", "role": "", "choices_only": True, "chapters": [], "choices": [],
+                "default_premise": config.get("story_premise") or self.default_premise,
                 "limit": bounded_int(options.get("chapter_limit"), 48, 10, 100),
                 "chapter_chars": bounded_int(options.get("chapter_chars"), 600, 200, 1600),
                 "continuity": ""}
@@ -101,7 +102,7 @@ class SerialStoryGame(Game):
         if not data["chapters"]:
             if action.get("start") is not True:
                 return self.opening(data)
-            data["premise"] = trim(action.get("premise"), 500) or self.default_premise
+            data["premise"] = trim(action.get("premise"), 500) or data.get("default_premise", self.default_premise)
             data["role"] = (trim(action.get("role"), 100) or "故事的主角") if self.mode == "roleplay" else ""
             data["choices_only"] = action.get("input") != "mixed"
         else:

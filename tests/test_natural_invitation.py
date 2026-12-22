@@ -103,7 +103,8 @@ class NaturalInvitationTests(unittest.IsolatedAsyncioTestCase):
                     tools_call_args=[{"action": "web", "value": "gomoku"}], tools_call_ids=["invite-natural"])
             return LLMResponse(role="assistant", completion_text="来吧，小屋等你。\n" + results[-1].splitlines()[-1])
 
-        provider = SimpleNamespace(provider_config={"id": "natural-test", "max_context_tokens": 0}, text_chat=AsyncMock(side_effect=respond))
+        provider = SimpleNamespace(provider_config={"id": "natural-test", "max_context_tokens": 0},
+                                   get_model=lambda: "natural-test-model", text_chat=AsyncMock(side_effect=respond))
         runner = ToolLoopAgentRunner()
         await runner.reset(provider=provider, request=request, run_context=ContextWrapper(context=SimpleNamespace(event=event)),
                            tool_executor=Executor(), agent_hooks=BaseAgentRunHooks(), streaming=False)

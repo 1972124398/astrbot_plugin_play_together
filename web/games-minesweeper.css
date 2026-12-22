@@ -1,0 +1,1848 @@
+/* 扫雷 — standalone stylesheet. Every rule is scoped under .minesweeper-stage
+   or its .ms-* children; no external fonts, images or CDNs. */
+
+.game-view:has(.minesweeper-stage) {
+  container-type: inline-size;
+  container-name: ms-view;
+}
+
+.minesweeper-stage {
+  --ms-ink: #203b35;
+  --ms-deep: #173d36;
+  --ms-pine: #23584c;
+  --ms-moss: #4d7b68;
+  --ms-brass: #b78a43;
+  --ms-gold: #d9b56d;
+  --ms-paper: #fbf7eb;
+  --ms-cream: #f4eedb;
+  --ms-coral: #c35a43;
+  --ms-coral-deep: #9a3c2a;
+  --ms-board-max: clamp(292px, 53dvh, 430px);
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(190px, 232px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "side main";
+  align-items: center;
+  justify-content: center;
+  column-gap: clamp(14px, 2.3cqw, 30px);
+  row-gap: 8px;
+  padding: clamp(10px, 1.7cqw, 20px);
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid #ddd7c0;
+  border-radius: 21px;
+  color: var(--ms-ink);
+  background:
+    radial-gradient(90% 120% at 92% -14%, rgba(211, 172, 95, 0.30), transparent 58%),
+    radial-gradient(80% 110% at 0% 112%, rgba(38, 94, 80, 0.20), transparent 60%),
+    radial-gradient(60% 70% at 50% 40%, rgba(255, 253, 244, 0.95), transparent 72%),
+    repeating-linear-gradient(135deg, rgba(111, 92, 52, 0.045) 0 1px, transparent 1px 16px),
+    linear-gradient(155deg, #f9f4e4 0%, #f0f0e0 55%, #e5ebdb 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 252, 0.95),
+    inset 0 0 0 6px rgba(255, 253, 245, 0.30),
+    0 8px 24px rgba(33, 55, 42, 0.09);
+}
+
+.minesweeper-stage,
+.minesweeper-stage *,
+.minesweeper-stage *::before,
+.minesweeper-stage *::after {
+  box-sizing: border-box;
+}
+
+.minesweeper-stage [hidden] {
+  display: none !important;
+}
+
+.minesweeper-stage::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  z-index: 0;
+  border-radius: 15px;
+  border: 1px solid rgba(168, 144, 91, 0.22);
+  pointer-events: none;
+}
+
+/* Faint contour rings in the lower-right corner, like an old survey map. */
+.minesweeper-stage::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  width: min(56cqw, 540px);
+  aspect-ratio: 1;
+  right: -14%;
+  bottom: -40%;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at center, transparent 0 36%, rgba(45, 91, 76, 0.09) 36.3% 37.2%, transparent 37.5% 50%, rgba(45, 91, 76, 0.07) 50.3% 51.1%, transparent 51.4% 65%, rgba(45, 91, 76, 0.06) 65.3% 66%, transparent 66.3% 80%, rgba(183, 138, 67, 0.11) 80.3% 81.1%, transparent 81.4%);
+}
+
+.minesweeper-stage.is-won {
+  border-color: #dfcb98;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 252, 0.95),
+    inset 0 0 0 6px rgba(255, 253, 245, 0.30),
+    0 10px 28px rgba(107, 82, 34, 0.14);
+}
+
+.minesweeper-stage.is-lost {
+  border-color: #e0c3b4;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 252, 0.95),
+    inset 0 0 0 6px rgba(255, 253, 245, 0.30),
+    0 10px 28px rgba(130, 66, 45, 0.12);
+}
+
+/* ------------------------------------------------------------------ side */
+.ms-side {
+  grid-area: side;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(7px, 1.4cqw, 12px);
+}
+
+.ms-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 1px;
+}
+
+.ms-brand-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: clamp(36px, 3.6cqw, 44px);
+  aspect-ratio: 1;
+  border-radius: 13px;
+  color: #f4dda2;
+  font-size: clamp(19px, 2cqw, 23px);
+  line-height: 1;
+  background:
+    radial-gradient(120% 120% at 25% 12%, #3b7462, transparent 62%),
+    linear-gradient(158deg, #2c5d50 0%, #1b4b40 56%, #10352e 100%);
+  box-shadow:
+    0 7px 14px -7px rgba(15, 46, 38, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 0 0 1px rgba(244, 221, 162, 0.2);
+  text-shadow: 0 1px 2px rgba(8, 28, 22, 0.55);
+}
+
+.ms-brand-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ms-eyebrow {
+  margin: 0;
+  font-size: 9.5px;
+  font-weight: 750;
+  letter-spacing: 0.16em;
+  color: #7e7a61;
+  white-space: nowrap;
+}
+
+.ms-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(21px, 2.5cqw, 28px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  color: #183d35;
+}
+
+/* ------------------------------------------------------------------- HUD */
+.ms-hud {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.ms-stat {
+  position: relative;
+  min-width: 0;
+  padding: 7px 8px 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(184, 163, 115, 0.46);
+  background: linear-gradient(160deg, rgba(255, 253, 246, 0.96), rgba(248, 244, 232, 0.88));
+  box-shadow:
+    0 5px 14px -10px rgba(75, 62, 30, 0.35),
+    inset 0 1px 0 rgba(255, 255, 250, 0.9);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.ms-stat-label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: #74705a;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.ms-stat-mark {
+  flex: 0 0 auto;
+  color: var(--ms-brass);
+  font-size: 10.5px;
+  line-height: 1;
+}
+
+.ms-stat-value {
+  display: flex;
+  align-items: baseline;
+  gap: 1px;
+  margin-top: 3px;
+  color: #1b4239;
+  font-size: clamp(19px, 2.1cqw, 25px);
+  font-weight: 780;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ms-stat-mines .ms-stat-value {
+  color: #8f4a2b;
+}
+
+.ms-stat-mines.is-empty .ms-stat-value {
+  color: #2c6a54;
+}
+
+.ms-stat-mines.is-empty {
+  border-color: rgba(104, 143, 115, 0.55);
+  box-shadow:
+    0 5px 14px -10px rgba(41, 87, 62, 0.3),
+    inset 0 1px 0 rgba(255, 255, 250, 0.9);
+}
+
+.ms-stat-time .ms-stat-value {
+  font-size: clamp(17px, 1.9cqw, 22px);
+  letter-spacing: 0;
+  font-feature-settings: "tnum" 1;
+}
+
+.ms-stat-progress.is-complete .ms-stat-value {
+  color: #1d5b46;
+}
+
+.ms-progress-value {
+  display: inline-block;
+}
+
+.ms-progress-total {
+  font-size: 11px;
+  font-weight: 650;
+  color: #8b8974;
+  letter-spacing: 0;
+}
+
+.ms-progress-track {
+  position: relative;
+  height: 6px;
+  margin: 0;
+  border-radius: 99px;
+  overflow: hidden;
+  background: #e7e2cf;
+  box-shadow: inset 0 1px 2px rgba(86, 72, 38, 0.14);
+}
+
+.ms-progress-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2e6b59 0%, #6b9f7d 64%, #c6a054 100%);
+  box-shadow: 0 0 8px rgba(107, 156, 105, 0.35);
+  transition: width 0.45s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+/* ----------------------------------------------------------- difficulties */
+.ms-levels {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ms-levels-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.ms-levels-title {
+  color: #6f6c56;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+}
+
+.ms-levels-note {
+  color: #8a846b;
+  font-size: 9.5px;
+  font-weight: 620;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.ms-levels-note.is-locked {
+  color: #94662f;
+}
+
+.ms-levels-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.ms-level {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 7px 6px 8px;
+  border: 1px solid rgba(184, 163, 115, 0.52);
+  border-radius: 11px;
+  background: linear-gradient(160deg, rgba(255, 253, 246, 0.97), rgba(246, 242, 227, 0.9));
+  color: #2b493e;
+  text-align: left;
+  font-family: inherit;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 250, 0.95),
+    0 4px 10px -9px rgba(75, 62, 30, 0.4);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, filter 0.2s ease;
+}
+
+.ms-level:not(:disabled):not([aria-disabled="true"]):hover {
+  border-color: #c2a35f;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 8px 14px -10px rgba(64, 51, 20, 0.55);
+}
+
+.ms-level:not(:disabled):active {
+  transform: translateY(0) scale(0.985);
+}
+
+.ms-level:focus-visible {
+  outline: 2px solid #2f7560;
+  outline-offset: 2px;
+  z-index: 3;
+}
+
+.ms-level:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.ms-level[aria-disabled="true"] {
+  cursor: progress;
+}
+
+.ms-level:disabled[aria-disabled="true"] {
+  cursor: default;
+}
+
+.ms-level.is-selected {
+  color: #fbf3dd;
+  border-color: #1f4e42;
+  background:
+    radial-gradient(120% 130% at 16% 0%, rgba(255, 255, 255, 0.14), transparent 46%),
+    linear-gradient(155deg, #2f6656 0%, #1e4b40 58%, #143a32 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 1px rgba(244, 221, 162, 0.24),
+    0 8px 16px -10px rgba(15, 46, 38, 0.7);
+}
+
+.ms-level.is-selected:focus-visible {
+  outline-color: #ffe1a0;
+}
+
+.ms-level.is-selected:not(:disabled):hover {
+  border-color: #2c6354;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 0 0 1px rgba(244, 221, 162, 0.3),
+    0 11px 18px -11px rgba(15, 46, 38, 0.8);
+}
+
+.ms-level.is-selected.is-locked {
+  border-color: #3e6152;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 1px rgba(244, 221, 162, 0.18),
+    0 5px 12px -10px rgba(15, 46, 38, 0.55);
+}
+
+.ms-levels.is-locked .ms-level:not(.is-selected) {
+  opacity: 0.7;
+  filter: saturate(0.82);
+}
+
+.ms-level-top {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ms-level-name {
+  font-size: 12.5px;
+  font-weight: 760;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+}
+
+.ms-level-mines {
+  color: #946a2c;
+  font-size: 9.5px;
+  font-weight: 680;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.ms-level-best {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: #7b7a64;
+  font-size: 9px;
+  font-weight: 560;
+  line-height: 1.3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ms-level-best-label {
+  font-weight: 600;
+}
+
+.ms-level-best-time {
+  color: #3c5a4c;
+  font-weight: 720;
+  letter-spacing: 0.01em;
+}
+
+.ms-level-best-time.is-empty {
+  color: #9a9885;
+}
+
+.ms-level.is-selected .ms-level-mines {
+  color: #f0d18c;
+}
+
+.ms-level.is-selected .ms-level-best {
+  color: #c9d8c6;
+}
+
+.ms-level.is-selected .ms-level-best-time {
+  color: #f6d991;
+}
+
+.ms-level.is-selected .ms-level-best-time.is-empty {
+  color: #d8cfb2;
+}
+
+.ms-level-mark {
+  position: absolute;
+  z-index: 1;
+  top: -5px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  color: #3c2e0d;
+  font-size: 8px;
+  line-height: 1;
+  background: linear-gradient(160deg, #f9e6ad, #dcb566);
+  box-shadow:
+    0 2px 5px rgba(74, 54, 15, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+
+.ms-level.is-selected .ms-level-mark {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.ms-level.is-selected.is-locked .ms-level-mark {
+  color: #4a3b17;
+  background: linear-gradient(160deg, #e8dab0, #c8b077);
+}
+
+/* ------------------------------------------------ best time / new record */
+.ms-record {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 9px;
+  border: 1px dashed rgba(184, 158, 100, 0.58);
+  border-radius: 10px;
+  background: linear-gradient(160deg, rgba(255, 252, 240, 0.92), rgba(247, 240, 219, 0.72));
+  color: #6f6a51;
+  font-size: 10px;
+  font-weight: 620;
+  line-height: 1.3;
+  white-space: nowrap;
+  transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease, color 0.25s ease;
+}
+
+.ms-record-icon {
+  flex: 0 0 auto;
+  color: #b78a43;
+  font-size: 10.5px;
+  line-height: 1;
+  transition: color 0.25s ease, transform 0.25s ease;
+}
+
+.ms-record-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.02em;
+}
+
+.ms-record-value {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: #2a5548;
+  font-size: 12px;
+  font-weight: 780;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ms-record-value.is-empty {
+  color: #95917a;
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+.ms-record-badge {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 99px;
+  color: #4a3210;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  background: linear-gradient(160deg, #f8e2a4, #e7c273);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 2px 6px -3px rgba(120, 86, 22, 0.5);
+}
+
+.ms-record.is-new-best {
+  border-style: solid;
+  border-color: rgba(206, 166, 78, 0.82);
+  color: #6b4b16;
+  background:
+    radial-gradient(120% 150% at 8% 0%, rgba(255, 255, 255, 0.55), transparent 46%),
+    linear-gradient(155deg, #fff7dc 0%, #f8e8b8 55%, #efd48d 100%);
+  box-shadow:
+    0 6px 16px -11px rgba(112, 79, 20, 0.6),
+    inset 0 1px 0 rgba(255, 255, 250, 0.9);
+  animation: ms-record-glow 1.2s ease-out both;
+}
+
+.ms-record.is-new-best .ms-record-value {
+  color: #8a5312;
+  font-size: 13.5px;
+}
+
+.ms-record.is-new-best .ms-record-icon {
+  color: #b47819;
+  transform: rotate(-8deg) scale(1.12);
+}
+
+.minesweeper-stage.is-new-best {
+  border-color: #dfc27a;
+}
+
+.minesweeper-stage.is-new-best .ms-status {
+  border-color: rgba(201, 158, 66, 0.72);
+  box-shadow:
+    0 5px 14px -10px rgba(117, 82, 21, 0.45),
+    inset 0 1px 0 rgba(255, 255, 250, 0.85);
+}
+
+/* ------------------------------------------------------- flag mode toggle */
+.ms-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ms-flag-toggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 46px;
+  margin: 0;
+  padding: 6px 9px;
+  border: 1px solid #cfd4bf;
+  border-radius: 13px;
+  background: linear-gradient(160deg, #fffdf6 0%, #f4f1e1 100%);
+  color: #2b493e;
+  text-align: left;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 5px 12px -9px rgba(30, 60, 45, 0.4);
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.18s ease, box-shadow 0.2s ease;
+  cursor: pointer;
+}
+
+.ms-flag-toggle:not(:disabled):hover {
+  border-color: #b9c5af;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 8px 16px -10px rgba(30, 60, 45, 0.5);
+}
+
+.ms-flag-toggle:not(:disabled):active {
+  transform: translateY(0) scale(0.99);
+}
+
+.ms-flag-toggle:focus-visible {
+  outline: 2px solid #367761;
+  outline-offset: 2px;
+}
+
+.ms-toggle-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: #eef1e3;
+  color: #98602c;
+  font-size: 17px;
+  line-height: 1;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.ms-toggle-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ms-toggle-title {
+  font-size: 13px;
+  font-weight: 730;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+}
+
+.ms-toggle-hint {
+  font-size: 10px;
+  font-weight: 560;
+  color: #7e816d;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ms-toggle-state {
+  flex: 0 0 auto;
+  min-width: 28px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #e9eee0;
+  color: #4c6a59;
+  font-size: 10.5px;
+  font-weight: 720;
+  text-align: center;
+  line-height: 1.5;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.ms-flag-toggle.is-on {
+  background:
+    radial-gradient(120% 140% at 16% 0%, rgba(255, 255, 255, 0.10), transparent 48%),
+    linear-gradient(155deg, #2d6253 0%, #1b473d 65%, #143a32 100%);
+  border-color: #1c4b40;
+  color: #f8f0da;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 8px 16px -9px rgba(15, 46, 38, 0.65);
+}
+
+.ms-flag-toggle.is-on .ms-toggle-icon {
+  background: rgba(252, 235, 186, 0.14);
+  color: #f5d993;
+  transform: rotate(-7deg);
+}
+
+.ms-flag-toggle.is-on .ms-toggle-hint {
+  color: #c9d6c7;
+}
+
+.ms-flag-toggle.is-on .ms-toggle-state {
+  background: #e5c785;
+  color: #43330f;
+}
+
+.ms-tip {
+  margin: 0;
+  padding: 0 2px;
+  color: #777a64;
+  font-size: 10.5px;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+}
+
+/* ------------------------------------------------------------------ main */
+.ms-main {
+  grid-area: main;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 1.2cqw, 10px);
+}
+
+.ms-board-area {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.ms-board-area::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 2% 10%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(226, 202, 146, 0.3), transparent 76%);
+  filter: blur(4px);
+}
+
+.minesweeper-stage.is-won .ms-board-area::before {
+  background: radial-gradient(closest-side, rgba(238, 204, 132, 0.42), transparent 76%);
+}
+
+.minesweeper-stage.is-lost .ms-board-area::before {
+  background: radial-gradient(closest-side, rgba(216, 138, 106, 0.3), transparent 76%);
+}
+
+.ms-board-frame {
+  position: relative;
+  z-index: 1;
+  width: min(100%, var(--ms-board-max));
+  max-width: 100%;
+  padding: clamp(4px, 0.7cqw, 7px);
+  border-radius: clamp(12px, 1.6cqw, 17px);
+  background:
+    radial-gradient(120% 130% at 14% 0%, rgba(255, 255, 255, 0.12), transparent 42%),
+    linear-gradient(158deg, #2d5b4f 0%, #1d483f 42%, #143631 100%);
+  box-shadow:
+    0 22px 38px -24px rgba(13, 39, 32, 0.8),
+    0 7px 16px -10px rgba(20, 52, 43, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 0 0 1px rgba(230, 204, 146, 0.22),
+    0 0 0 1px rgba(17, 44, 37, 0.55);
+}
+
+.ms-board-frame::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  z-index: 2;
+  border-radius: calc(clamp(12px, 1.6cqw, 17px) - 3px);
+  border: 1px solid rgba(248, 228, 178, 0.16);
+  pointer-events: none;
+}
+
+.ms-board-frame::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  z-index: 3;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ms-board-frame.is-shaking {
+  animation: ms-board-shake 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.ms-board-frame.is-celebrating::after {
+  animation: ms-celebrate-glow 1s ease-out both;
+}
+
+.ms-board {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-rows: repeat(9, minmax(0, 1fr));
+  gap: clamp(2px, 0.55cqw, 4px);
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* ------------------------------------------------------------------ cells */
+.ms-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: clamp(4px, 0.95cqw, 8px);
+  overflow: hidden;
+  isolation: isolate;
+  font-family: "Avenir Next", "Trebuchet MS", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: clamp(16px, 2.1cqw, 22px);
+  font-weight: 800;
+  line-height: 1;
+  color: #f8f0d8;
+  background:
+    radial-gradient(120% 120% at 26% 14%, rgba(255, 255, 255, 0.18), transparent 42%),
+    linear-gradient(152deg, #5b8672 0%, #44725f 46%, #345f50 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.30),
+    inset 0 -2px 3px rgba(9, 34, 26, 0.30),
+    0 1px 2px rgba(9, 34, 26, 0.30);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, border-radius 0.18s ease;
+}
+
+.ms-cell:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .ms-cell:not(:disabled):not(.is-revealed):hover {
+    background:
+      radial-gradient(120% 120% at 26% 14%, rgba(255, 255, 255, 0.22), transparent 42%),
+      linear-gradient(152deg, #67947f 0%, #4c7d69 46%, #3a6a5a 100%);
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.34),
+      inset 0 -2px 3px rgba(9, 34, 26, 0.26),
+      0 4px 8px -4px rgba(9, 34, 26, 0.45);
+  }
+
+  .ms-cell:not(:disabled).is-revealed.has-count:hover {
+    background: linear-gradient(165deg, #fffaf0 0%, #f4eddb 100%);
+    box-shadow:
+      inset 0 0 0 1px rgba(197, 157, 82, 0.55),
+      inset 0 1px 2px rgba(70, 60, 32, 0.12);
+  }
+
+  .ms-cell.is-flagged:not(:disabled):not(.is-revealed):hover {
+    background:
+      radial-gradient(120% 120% at 26% 14%, rgba(255, 255, 255, 0.6), transparent 46%),
+      linear-gradient(152deg, #fbedc6 0%, #f0da9e 52%, #dfc380 100%);
+  }
+}
+
+.ms-cell:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+.ms-cell:focus-visible {
+  outline: 2px solid #ffe1a0;
+  outline-offset: 2px;
+  z-index: 4;
+}
+
+.ms-cell.is-revealed {
+  border-radius: clamp(3px, 0.7cqw, 5px);
+  color: #4c4a3f;
+  background:
+    radial-gradient(120% 120% at 30% 10%, rgba(255, 255, 255, 0.55), transparent 48%),
+    linear-gradient(165deg, #fbf6e7 0%, #f1ebd7 100%);
+  box-shadow:
+    inset 0 1px 2px rgba(83, 68, 32, 0.16),
+    inset 0 0 0 1px rgba(150, 131, 84, 0.20);
+  cursor: default;
+}
+
+.ms-cell.is-revealed.has-count {
+  cursor: pointer;
+}
+
+.ms-cell.is-flagged:not(.is-revealed) {
+  color: #a4422a;
+  background:
+    radial-gradient(120% 120% at 28% 14%, rgba(255, 255, 255, 0.60), transparent 46%),
+    linear-gradient(152deg, #f8eabf 0%, #edd695 52%, #dbbd79 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -2px 3px rgba(114, 78, 22, 0.22),
+    0 1px 2px rgba(66, 45, 12, 0.24);
+}
+
+.ms-cell.is-mine {
+  color: #85301f;
+  background:
+    radial-gradient(120% 120% at 28% 14%, rgba(255, 255, 255, 0.5), transparent 48%),
+    linear-gradient(152deg, #f1cebb 0%, #e4b19a 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -2px 3px rgba(119, 50, 25, 0.16),
+    0 1px 2px rgba(66, 35, 20, 0.2);
+}
+
+.ms-cell.is-mine.is-correct {
+  color: #f6df9f;
+  background:
+    radial-gradient(120% 120% at 28% 14%, rgba(255, 255, 255, 0.16), transparent 46%),
+    linear-gradient(152deg, #3a6f5c 0%, #204c40 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 0 0 1px rgba(245, 216, 148, 0.26),
+    0 2px 4px -2px rgba(8, 30, 24, 0.5);
+}
+
+.ms-cell.is-mine.is-missed {
+  color: #8f3222;
+  background:
+    radial-gradient(120% 120% at 30% 14%, rgba(255, 255, 255, 0.5), transparent 50%),
+    linear-gradient(152deg, #f4d8c7 0%, #e7b59e 100%);
+}
+
+.ms-cell.is-wrong {
+  color: #9c3f2b;
+  background:
+    radial-gradient(120% 120% at 30% 14%, rgba(255, 255, 255, 0.5), transparent 50%),
+    linear-gradient(152deg, #f7e0d0 0%, #efc5b3 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 0 0 1px rgba(170, 80, 52, 0.25);
+}
+
+.ms-cell.is-mine.is-exploded {
+  z-index: 2;
+  color: #fff5df;
+  background: radial-gradient(circle at 50% 44%, #ffe8a8 0%, #f49a5f 34%, #cd5034 70%, #98301f 100%);
+  box-shadow:
+    0 0 0 2px rgba(255, 220, 156, 0.55),
+    0 0 20px rgba(214, 88, 50, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  animation: ms-explode 0.62s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.ms-cell.is-exploded::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: -45%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 243, 195, 0.95) 0%, rgba(255, 190, 112, 0.55) 28%, rgba(224, 96, 56, 0.22) 52%, transparent 72%);
+  animation: ms-explode-flash 0.62s ease-out both;
+}
+
+.ms-cell.is-hint {
+  z-index: 2;
+  color: #5c3a0f;
+  background:
+    radial-gradient(120% 120% at 28% 14%, rgba(255, 255, 255, 0.62), transparent 46%),
+    linear-gradient(152deg, #f6e3a4 0%, #ebc979 52%, #d8b15b 100%);
+  box-shadow:
+    0 0 0 2px #f1c96f,
+    0 0 0 4px rgba(241, 201, 111, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 3px 9px rgba(90, 62, 16, 0.28);
+  animation: ms-hint-pulse 1.8s ease-in-out infinite;
+}
+
+.ms-cell-glyph {
+  position: relative;
+  z-index: 1;
+  display: block;
+  transform: translateY(0.02em);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.ms-cell.is-revealed .ms-cell-glyph {
+  font-size: clamp(16px, 2.15cqw, 22px);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.ms-cell.is-mine .ms-cell-glyph {
+  font-size: clamp(18px, 2.4cqw, 24px);
+}
+
+.ms-cell.is-flagged:not(.is-revealed):not(.is-mine) .ms-cell-glyph {
+  font-size: clamp(19px, 2.5cqw, 24px);
+  text-shadow: 0 1px 1px rgba(255, 250, 235, 0.55);
+  transform-origin: 50% 82%;
+  animation: ms-flag-plant 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.ms-cell.is-correct .ms-cell-glyph {
+  animation: ms-mark-pop 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Distinct number colours, tuned for the warm paper cells. */
+.ms-cell[data-count="1"] .ms-cell-glyph { color: #2d6aa6; }
+.ms-cell[data-count="2"] .ms-cell-glyph { color: #2b7a50; }
+.ms-cell[data-count="3"] .ms-cell-glyph { color: #b2443a; }
+.ms-cell[data-count="4"] .ms-cell-glyph { color: #594b9c; }
+.ms-cell[data-count="5"] .ms-cell-glyph { color: #9a5d1b; }
+.ms-cell[data-count="6"] .ms-cell-glyph { color: #1c7e86; }
+.ms-cell[data-count="7"] .ms-cell-glyph { color: #733b64; }
+.ms-cell[data-count="8"] .ms-cell-glyph { color: #4d5557; }
+
+.ms-cell-mark {
+  position: absolute;
+  z-index: 3;
+  top: 2px;
+  right: 2px;
+  display: none;
+  place-items: center;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 2px;
+  border-radius: 50%;
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.ms-cell.is-correct .ms-cell-mark,
+.ms-cell.is-wrong .ms-cell-mark {
+  display: grid;
+}
+
+.ms-cell.is-correct .ms-cell-mark {
+  color: #fff3c6;
+  background: rgba(12, 48, 38, 0.48);
+  box-shadow: inset 0 0 0 1px rgba(255, 228, 160, 0.38);
+}
+
+.ms-cell.is-wrong .ms-cell-mark {
+  color: #fff7ec;
+  background: #b24a34;
+  box-shadow: 0 1px 2px rgba(92, 33, 20, 0.35);
+}
+
+.ms-cell-spark {
+  position: absolute;
+  z-index: 2;
+  top: 2px;
+  right: 3px;
+  font-size: clamp(8px, 0.9cqw, 10px);
+  line-height: 1;
+  color: #ffe7ab;
+  text-shadow: 0 0 6px rgba(255, 208, 116, 0.9);
+  opacity: 0;
+  transform: scale(0.4) rotate(-20deg);
+  transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+
+.ms-cell.is-hint .ms-cell-spark {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+  color: #84530f;
+  text-shadow: none;
+}
+
+.ms-cell.is-fresh {
+  animation: ms-uncover 0.36s cubic-bezier(0.22, 0.8, 0.28, 1) both;
+  animation-delay: calc(var(--ms-order, 0) * 14ms);
+}
+
+/* ------------------------------------------------------------------ foot */
+.ms-foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(100%, var(--ms-board-max));
+  max-width: 100%;
+  min-width: 0;
+}
+
+.ms-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(184, 168, 130, 0.36);
+  background: linear-gradient(160deg, rgba(255, 253, 246, 0.82), rgba(250, 247, 236, 0.68));
+  color: #43564a;
+  font-size: 12px;
+  font-weight: 560;
+  line-height: 1.5;
+  text-align: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 250, 0.7);
+}
+
+.ms-status:focus-visible {
+  outline: 2px solid #32705b;
+  outline-offset: 2px;
+}
+
+.ms-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(201, 166, 89, 0.55);
+  background: linear-gradient(160deg, #fff8e2 0%, #f9ecd0 100%);
+  color: #6b4a17;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.45;
+  text-align: center;
+  box-shadow:
+    0 4px 12px -9px rgba(104, 74, 18, 0.45),
+    inset 0 1px 0 rgba(255, 255, 250, 0.8);
+  animation: ms-hint-in 0.28s ease both;
+}
+
+.ms-hint-icon {
+  flex: 0 0 auto;
+  color: #b8862f;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.minesweeper-stage.is-won .ms-status {
+  border-color: rgba(196, 157, 74, 0.55);
+  background: linear-gradient(160deg, #fff9e9 0%, #f9eed3 100%);
+  color: #6b4b16;
+}
+
+.minesweeper-stage.is-lost .ms-status {
+  border-color: rgba(190, 120, 95, 0.45);
+  background: linear-gradient(160deg, #fdf4ee 0%, #f8e8df 100%);
+  color: #794434;
+}
+
+.minesweeper-stage.is-stopped .ms-status {
+  border-color: rgba(150, 153, 140, 0.38);
+  background: linear-gradient(160deg, #f8f7f0 0%, #efeee5 100%);
+  color: #5e655e;
+}
+
+.minesweeper-stage.is-stopped .ms-board-frame {
+  filter: saturate(0.82);
+}
+
+/* The shared result card appears under the stage once a round finishes and
+   takes some of the room's height.  Step the finished board down so the board
+   and its status stay fully visible without scrolling on short desktop windows. */
+.minesweeper-stage[data-phase="finished"] {
+  --ms-board-max: clamp(232px, 37dvh, 360px);
+  padding-block: clamp(8px, 1.3cqw, 14px);
+}
+
+.minesweeper-stage[data-phase="finished"] .ms-foot {
+  width: min(100%, 430px);
+}
+
+.minesweeper-stage[data-phase="finished"] .ms-controls {
+  display: none;
+}
+
+.minesweeper-stage[data-phase="finished"] .ms-levels {
+  gap: 3px;
+}
+
+.minesweeper-stage[data-phase="finished"] .ms-level {
+  padding-block: 5px;
+}
+
+.minesweeper-stage[data-phase="finished"] .ms-record {
+  padding-block: 4px;
+}
+
+/* ------------------------------------------------------------- animations */
+@keyframes ms-flag-plant {
+  0% { opacity: 0; transform: scale(0.45) rotate(-18deg); }
+  62% { opacity: 1; transform: scale(1.12) rotate(3deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@keyframes ms-uncover {
+  0% { opacity: 0.35; transform: scale(0.84); filter: brightness(1.28); }
+  62% { opacity: 1; transform: scale(1.035); filter: brightness(1.08); }
+  100% { opacity: 1; transform: scale(1); filter: brightness(1); }
+}
+
+@keyframes ms-hint-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px #f1c96f, 0 0 0 4px rgba(241, 201, 111, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 3px 9px rgba(90, 62, 16, 0.26);
+  }
+  50% {
+    box-shadow: 0 0 0 2px #f6d78b, 0 0 0 6px rgba(241, 201, 111, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 4px 13px rgba(115, 79, 19, 0.34);
+  }
+}
+
+@keyframes ms-hint-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes ms-explode {
+  0% { opacity: 0.4; transform: scale(0.78); }
+  38% { opacity: 1; transform: scale(1.18); }
+  66% { transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ms-explode-flash {
+  0% { opacity: 0; transform: scale(0.5); }
+  30% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.35); }
+}
+
+@keyframes ms-mark-pop {
+  0% { opacity: 0.25; transform: scale(0.72); }
+  60% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes ms-board-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  15% { transform: translate3d(-3px, 1px, 0) rotate(-0.25deg); }
+  32% { transform: translate3d(3px, -1px, 0) rotate(0.25deg); }
+  50% { transform: translate3d(-2px, 0, 0); }
+  68% { transform: translate3d(2px, 1px, 0); }
+  84% { transform: translate3d(-1px, 0, 0); }
+}
+
+@keyframes ms-celebrate-glow {
+  0% { opacity: 0; box-shadow: 0 0 0 2px rgba(248, 225, 168, 0), 0 0 20px rgba(244, 211, 140, 0); }
+  35% { opacity: 1; box-shadow: 0 0 0 3px rgba(248, 225, 168, 0.7), 0 0 38px rgba(244, 211, 140, 0.5); }
+  100% { opacity: 0; box-shadow: 0 0 0 8px rgba(248, 225, 168, 0), 0 0 46px rgba(244, 211, 140, 0); }
+}
+
+@keyframes ms-record-glow {
+  0% {
+    opacity: 0.55;
+    transform: translateY(2px);
+    box-shadow: 0 0 0 0 rgba(226, 184, 94, 0), 0 6px 16px -11px rgba(112, 79, 20, 0.3);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(0);
+    box-shadow: 0 0 0 3px rgba(226, 184, 94, 0.28), 0 8px 20px -10px rgba(112, 79, 20, 0.65);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    box-shadow: 0 6px 16px -11px rgba(112, 79, 20, 0.6), inset 0 1px 0 rgba(255, 255, 250, 0.9);
+  }
+}
+
+/* ----------------------------------------------------------- narrow layout */
+@container ms-view (max-width: 760px) {
+  .minesweeper-stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "side" "main";
+    align-items: stretch;
+    justify-content: stretch;
+    column-gap: 0;
+    row-gap: 7px;
+    padding: clamp(7px, 2.4cqw, 11px) clamp(4px, 1.8cqw, 8px);
+    border-radius: 16px;
+  }
+
+  .minesweeper-stage::before {
+    inset: 4px;
+    border-radius: 12px;
+  }
+
+  .minesweeper-stage::after {
+    display: none;
+  }
+
+  .ms-side {
+    gap: 5px;
+    justify-content: flex-start;
+    width: 100%;
+    max-width: 430px;
+    margin-inline: auto;
+  }
+
+  .ms-brand {
+    display: none;
+  }
+
+  .ms-hud {
+    gap: 5px;
+  }
+
+  .ms-stat {
+    padding: 5px 7px;
+    border-radius: 10px;
+  }
+
+  .ms-stat-label {
+    gap: 2px;
+    font-size: 9.5px;
+  }
+
+  .ms-stat-value {
+    margin-top: 2px;
+    font-size: clamp(18px, 5.4cqw, 22px);
+  }
+
+  .ms-stat-time .ms-stat-value {
+    font-size: clamp(16px, 4.9cqw, 20px);
+  }
+
+  .ms-progress-total {
+    font-size: 10px;
+  }
+
+  .ms-progress-track {
+    height: 5px;
+  }
+
+  .ms-levels {
+    gap: 4px;
+  }
+
+  .ms-levels-head {
+    padding: 0 1px;
+  }
+
+  .ms-levels-list {
+    gap: 5px;
+  }
+
+  .ms-level {
+    padding: 6px 8px 6px 9px;
+  }
+
+  .ms-level-name {
+    font-size: 13px;
+  }
+
+  .ms-level-mines {
+    font-size: 10px;
+  }
+
+  .ms-level-best {
+    font-size: 10px;
+  }
+
+  .ms-record {
+    padding: 5px 9px;
+    font-size: 10.5px;
+  }
+
+  .ms-record-value {
+    font-size: 13px;
+  }
+
+  .ms-controls {
+    gap: 4px;
+  }
+
+  .ms-flag-toggle {
+    min-height: 40px;
+    padding: 4px 8px;
+    gap: 8px;
+    border-radius: 11px;
+  }
+
+  .ms-toggle-icon {
+    width: 27px;
+    height: 27px;
+    font-size: 15px;
+    border-radius: 8px;
+  }
+
+  .ms-toggle-title {
+    font-size: 12.5px;
+  }
+
+  .ms-toggle-hint {
+    font-size: 9.5px;
+  }
+
+  .ms-toggle-state {
+    min-width: 26px;
+    padding: 1px 6px;
+    font-size: 10px;
+  }
+
+  .ms-tip {
+    display: none;
+  }
+
+  .ms-main {
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .ms-board-frame {
+    padding: 3px;
+    border-radius: 13px;
+  }
+
+  .ms-board-frame::before {
+    inset: 2px;
+    border-radius: 11px;
+  }
+
+  .ms-board {
+    gap: clamp(1.5px, 0.55cqw, 2.5px);
+  }
+
+  .ms-cell {
+    border-radius: clamp(4px, 1.3cqw, 6px);
+    font-size: clamp(15px, 4.8cqw, 18px);
+  }
+
+  .ms-cell.is-revealed {
+    border-radius: 4px;
+  }
+
+  .ms-cell.is-revealed .ms-cell-glyph {
+    font-size: clamp(14.5px, 4.5cqw, 17px);
+  }
+
+  .ms-cell.is-mine .ms-cell-glyph {
+    font-size: clamp(16px, 5cqw, 19px);
+  }
+
+  .ms-cell.is-flagged:not(.is-revealed):not(.is-mine) .ms-cell-glyph {
+    font-size: clamp(17px, 5.2cqw, 20px);
+  }
+
+  .ms-cell-mark {
+    top: 1px;
+    right: 1px;
+    min-width: 11px;
+    height: 11px;
+    padding: 0 1px;
+    font-size: 8px;
+  }
+
+  .ms-foot {
+    width: 100%;
+    gap: 4px;
+  }
+
+  .ms-status {
+    min-height: 0;
+    padding: 5px 8px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    border-radius: 9px;
+  }
+
+  .ms-hint {
+    padding: 5px 8px;
+    font-size: 11.5px;
+    border-radius: 9px;
+  }
+}
+
+/* ---------------------------------------------------- shorter viewports */
+@media (max-height: 720px) {
+  .minesweeper-stage {
+    --ms-board-max: clamp(250px, 48dvh, 390px);
+  }
+
+  .minesweeper-stage[data-phase="finished"] {
+    --ms-board-max: clamp(190px, 31dvh, 360px);
+  }
+
+  .ms-tip {
+    display: none;
+  }
+
+  .ms-main {
+    gap: 6px;
+  }
+
+  .ms-side {
+    gap: 6px;
+  }
+
+  .ms-levels {
+    gap: 3px;
+  }
+
+  .ms-level {
+    gap: 1px;
+    padding: 4px 6px 4px 7px;
+    border-radius: 10px;
+  }
+
+  .ms-level-name {
+    font-size: 12px;
+  }
+
+  .ms-level-mines {
+    font-size: 9px;
+  }
+
+  .ms-level-best {
+    font-size: 8.5px;
+  }
+
+  .ms-level-mark {
+    top: -4px;
+    right: -3px;
+    width: 13px;
+    height: 13px;
+    font-size: 7px;
+  }
+
+  .ms-record {
+    padding: 3px 8px;
+    font-size: 9.5px;
+  }
+
+  .ms-record-value {
+    font-size: 11.5px;
+  }
+
+  .ms-record-badge {
+    padding: 1px 5px;
+    font-size: 8.5px;
+  }
+}
+
+@media (max-height: 560px) {
+  .minesweeper-stage {
+    --ms-board-max: clamp(210px, 46dvh, 330px);
+    padding: 6px 10px;
+    row-gap: 5px;
+  }
+
+  .ms-brand {
+    display: none;
+  }
+
+  .ms-side {
+    gap: 5px;
+  }
+
+  .ms-levels-head {
+    display: none;
+  }
+
+  .ms-levels,
+  .ms-levels-list {
+    gap: 0;
+  }
+
+  .ms-level {
+    gap: 0;
+    padding: 3px 6px;
+    border-radius: 9px;
+  }
+
+  .ms-level-mark {
+    top: -3px;
+    right: -3px;
+    width: 12px;
+    height: 12px;
+    font-size: 7px;
+  }
+
+  .ms-record {
+    gap: 4px;
+    padding: 2px 7px;
+    font-size: 9px;
+  }
+
+  .ms-record-value {
+    font-size: 11px;
+  }
+
+  .ms-stat {
+    padding: 4px 6px;
+  }
+
+  .ms-stat-value {
+    font-size: 18px;
+  }
+
+  .ms-stat-time .ms-stat-value {
+    font-size: 16px;
+  }
+
+  .ms-flag-toggle {
+    min-height: 36px;
+    padding: 3px 8px;
+  }
+
+  .ms-board-frame {
+    padding: 4px;
+  }
+
+  .ms-status {
+    min-height: 0;
+    padding: 4px 8px;
+    font-size: 10.5px;
+    line-height: 1.45;
+  }
+
+  .ms-foot {
+    gap: 4px;
+  }
+
+  .minesweeper-stage:not([data-phase="finished"]) .ms-foot {
+    width: min(100%, 300px);
+  }
+
+  /* Very short landscape windows: keep the finished board visible beside its
+     status note instead of stacking HUD, board and note vertically. */
+  .minesweeper-stage[data-phase="finished"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "main";
+    padding: 6px 10px;
+  }
+
+  .minesweeper-stage[data-phase="finished"] .ms-side {
+    display: none;
+  }
+
+  .minesweeper-stage[data-phase="finished"] .ms-main {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .minesweeper-stage[data-phase="finished"] .ms-board-frame {
+    width: min(100%, clamp(150px, 46dvh, 240px));
+  }
+
+  .minesweeper-stage[data-phase="finished"] .ms-foot {
+    width: min(100%, 260px);
+    gap: 4px;
+  }
+
+  .minesweeper-stage[data-phase="finished"] .ms-status {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+}
+
+/* Narrow layouts have the HUD above the board, so the board budget must also
+   respect viewport height.  This block intentionally comes last so it wins
+   over the generic short-viewport rules above. */
+@container ms-view (max-width: 760px) {
+  .minesweeper-stage {
+    --ms-board-max: clamp(220px, 42dvh, 360px);
+  }
+
+  .minesweeper-stage[data-phase="finished"] {
+    --ms-board-max: clamp(180px, 34dvh, 330px);
+  }
+}
+
+/* Short phones (e.g. 390x667): collapse the selector to one compact line per
+   level and tighten the side column so the HUD, board, status and best-time
+   strip still fit in a single screen without clipping. */
+@media (max-width: 760px) and (max-height: 700px) {
+  .minesweeper-stage {
+    --ms-board-max: clamp(190px, 38dvh, 360px);
+  }
+
+  .minesweeper-stage[data-phase="finished"] {
+    --ms-board-max: clamp(160px, 30dvh, 300px);
+  }
+
+  .ms-side {
+    gap: 4px;
+  }
+
+  .minesweeper-stage:not([data-phase="finished"]) .ms-levels-head {
+    display: none;
+  }
+
+  .ms-levels,
+  .ms-levels-list {
+    gap: 4px;
+  }
+
+  .ms-level {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 3px;
+    padding: 4px 5px;
+    border-radius: 9px;
+  }
+
+  .ms-level-top {
+    gap: 2px;
+    overflow: visible;
+  }
+
+  .ms-level-name {
+    font-size: 11.5px;
+  }
+
+  .ms-level-mines {
+    font-size: 8.5px;
+  }
+
+  .ms-level-best {
+    font-size: 8.5px;
+  }
+
+  .ms-level-best-label {
+    display: none;
+  }
+
+  .ms-level-mark {
+    top: -2px;
+    right: -1px;
+    width: 11px;
+    height: 11px;
+    font-size: 6px;
+  }
+
+  .ms-record {
+    padding: 3px 8px;
+    font-size: 9.5px;
+  }
+
+  .ms-record-value {
+    font-size: 11.5px;
+  }
+
+  .ms-stat {
+    padding: 4px 6px;
+  }
+
+  .ms-stat-value {
+    font-size: 18px;
+  }
+
+  .ms-stat-time .ms-stat-value {
+    font-size: 16px;
+  }
+
+  .ms-flag-toggle {
+    min-height: 36px;
+    padding: 3px 8px;
+  }
+
+  .ms-status {
+    padding: 5px 8px;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .minesweeper-stage[data-phase="finished"] .ms-levels {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------- reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .minesweeper-stage *,
+  .minesweeper-stage *::before,
+  .minesweeper-stage *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .ms-board-frame.is-shaking,
+  .ms-board-frame.is-celebrating,
+  .ms-board-frame.is-celebrating::after,
+  .ms-record.is-new-best,
+  .ms-cell.is-hint,
+  .ms-cell.is-exploded,
+  .ms-cell.is-exploded::after,
+  .ms-cell.is-fresh {
+    animation: none !important;
+  }
+}

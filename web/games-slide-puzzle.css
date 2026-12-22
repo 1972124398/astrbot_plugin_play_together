@@ -1,0 +1,1822 @@
+/* 数字华容道 — standalone stylesheet.  Every rule is scoped under
+   .slide-stage or the .room-card that hosts it; no external fonts, images,
+   URLs or CDNs are used.  The wooden tray, paper slots, numbered tiles,
+   coloured bands and the success pill are drawn with gradients, shadows and
+   typography only. */
+
+/* ------------------------------------------------------------------ shell */
+.game-view:has(.slide-stage) {
+  overflow: hidden;
+}
+
+.room-card:has(.slide-stage) .game-controls {
+  align-self: center;
+}
+
+.slide-stage {
+  --sl-ink: #382a1b;
+  --sl-ink-soft: #6f5d45;
+  --sl-muted: #8d7b60;
+  --sl-pine: #24503f;
+  --sl-pine-deep: #173a2e;
+  --sl-gold: #c9943f;
+  --sl-gold-deep: #9c6d25;
+  --sl-gold-light: #f2d79a;
+  --sl-clay: #b96a43;
+  --sl-paper: #fbf6e8;
+  --sl-line: #ddcfb0;
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--sl-ink);
+  border: 1px solid #ded1b2;
+  border-radius: clamp(16px, 2.4cqw, 22px);
+  background:
+    radial-gradient(120% 95% at 100% 0%, rgba(201, 148, 63, 0.22), transparent 56%),
+    radial-gradient(95% 90% at 0% 102%, rgba(36, 80, 63, 0.16), transparent 62%),
+    radial-gradient(72% 78% at 50% 44%, rgba(255, 253, 245, 0.92), transparent 76%),
+    repeating-linear-gradient(135deg, rgba(116, 86, 40, 0.045) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.22) 0 1px, transparent 1px 13px),
+    linear-gradient(152deg, #fbf5e6 0%, #f3ecd8 56%, #eae2cc 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 252, 0.96),
+    inset 0 0 0 6px rgba(255, 253, 245, 0.3),
+    0 10px 28px rgba(58, 41, 20, 0.12);
+  container-type: size;
+  container-name: slide-stage;
+}
+
+.slide-stage::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  z-index: 0;
+  pointer-events: none;
+  border: 1px solid rgba(172, 143, 86, 0.24);
+  border-radius: clamp(12px, 1.8cqw, 17px);
+}
+
+/* Faint concentric rings in the lower-right, like a wax seal imprint. */
+.slide-stage::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  right: -12%;
+  bottom: -34%;
+  width: min(46cqw, 430px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at center, transparent 0 38%, rgba(156, 109, 37, 0.1) 38.3% 39%, transparent 39.3% 53%,
+      rgba(156, 109, 37, 0.08) 53.3% 54%, transparent 54.3% 68%, rgba(36, 80, 63, 0.07) 68.3% 69%, transparent 69.3% 83%,
+      rgba(156, 109, 37, 0.09) 83.3% 84%, transparent 84.3%);
+}
+
+.slide-stage *,
+.slide-stage *::before,
+.slide-stage *::after {
+  box-sizing: border-box;
+}
+
+.slide-stage [hidden] {
+  display: none !important;
+}
+
+.slide-stage [role="status"] {
+  margin: 0;
+}
+
+/* ----------------------------------------------------------------- layout */
+.slide-layout {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head"
+    "hud"
+    "levels"
+    "main"
+    "controls";
+  gap: clamp(4px, 1.05cqh, 9px);
+  padding: clamp(7px, 1.5cqh, 14px) clamp(7px, 1.6cqw, 18px);
+  overflow: hidden;
+}
+
+.slide-head { grid-area: head; }
+.slide-hud { grid-area: hud; }
+.slide-levels { grid-area: levels; }
+.slide-main { grid-area: main; }
+.slide-controls { grid-area: controls; }
+
+/* ----------------------------------------------------------------- header */
+.slide-head {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1.2cqw, 11px);
+  min-width: 0;
+}
+
+.slide-mark {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: clamp(30px, 3.1cqw, 42px);
+  aspect-ratio: 1;
+  border-radius: clamp(9px, 1.1cqw, 13px);
+  color: #ffe8b4;
+  font-size: clamp(16px, 1.75cqw, 22px);
+  line-height: 1;
+  background:
+    radial-gradient(120% 120% at 24% 10%, rgba(255, 214, 150, 0.42), transparent 56%),
+    linear-gradient(155deg, #7b5631 0%, #5a3c1f 52%, #3a2511 100%);
+  box-shadow:
+    0 6px 12px -6px rgba(38, 22, 7, 0.78),
+    inset 0 1px 0 rgba(255, 235, 190, 0.38),
+    inset 0 0 0 1px rgba(244, 214, 150, 0.24);
+  text-shadow: 0 1px 2px rgba(22, 11, 2, 0.65);
+}
+
+.slide-heading {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.slide-eyebrow {
+  margin: 0;
+  color: #8c7650;
+  font-size: clamp(8px, 0.82cqw, 10px);
+  font-weight: 750;
+  letter-spacing: 0.15em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.slide-title {
+  margin: 0;
+  color: #33251a;
+  font-family: var(--display, "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  font-size: clamp(16px, 1.75cqw, 22px);
+  font-weight: 760;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.slide-badge {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  padding: 3px 9px;
+  color: #5f4a2a;
+  font-size: clamp(9.5px, 0.95cqw, 11.5px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.35;
+  white-space: nowrap;
+  border: 1px solid rgba(188, 160, 110, 0.6);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 253, 247, 0.95), rgba(247, 239, 221, 0.85));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 250, 0.9), 0 2px 6px -4px rgba(80, 58, 24, 0.5);
+}
+
+/* -------------------------------------------------------------------- HUD */
+.slide-hud {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(4px, 1.05cqw, 8px);
+  min-width: 0;
+}
+
+.slide-stat {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: clamp(5px, 1.05cqh, 9px) clamp(5px, 1.05cqw, 10px) clamp(4px, 0.9cqh, 8px);
+  overflow: hidden;
+  border: 1px solid rgba(196, 170, 120, 0.55);
+  border-radius: clamp(9px, 1.05cqw, 12px);
+  background: linear-gradient(165deg, rgba(255, 253, 246, 0.97), rgba(247, 241, 225, 0.88));
+  box-shadow:
+    0 5px 12px -9px rgba(80, 58, 24, 0.5),
+    inset 0 1px 0 rgba(255, 255, 250, 0.94);
+  transition: border-color 0.28s ease, box-shadow 0.28s ease;
+}
+
+.slide-stat-label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  color: #7f6f57;
+  font-size: clamp(8.5px, 0.9cqw, 10.5px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.slide-stat-mark {
+  flex: 0 0 auto;
+  color: var(--sl-gold);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.slide-stat-value {
+  display: block;
+  color: #33281a;
+  font-size: clamp(17px, 1.85cqw, 23px);
+  font-weight: 790;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.slide-stat-moves .slide-stat-value { color: #2a4a3e; }
+.slide-stat-time .slide-stat-value { color: #4a3823; font-size: clamp(16px, 1.75cqw, 22px); letter-spacing: 0; }
+
+.slide-stat-best .slide-stat-value {
+  color: var(--sl-gold-deep);
+  font-size: clamp(16px, 1.75cqw, 22px);
+  letter-spacing: 0;
+}
+
+.slide-stat-best.is-new-best {
+  border-color: rgba(201, 148, 63, 0.85);
+  background: linear-gradient(165deg, #fffdf4, #fbf0d0);
+  box-shadow:
+    0 6px 16px -9px rgba(150, 102, 34, 0.62),
+    inset 0 1px 0 rgba(255, 255, 250, 0.95),
+    inset 0 0 0 1px rgba(201, 148, 63, 0.35);
+}
+
+.slide-new-best {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  color: #b9822f;
+  font-size: 9px;
+  font-style: normal;
+  line-height: 1;
+  animation: slide-star-pulse 1.5s ease-in-out infinite;
+}
+
+.slide-stat-sub {
+  display: block;
+  overflow: hidden;
+  color: #8c7a5f;
+  font-size: clamp(8.5px, 0.88cqw, 10px);
+  font-weight: 650;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.slide-stat-total {
+  margin-inline-start: 1px;
+  color: #8b7a60;
+  font-size: 0.62em;
+  font-weight: 720;
+  letter-spacing: 0;
+}
+
+.slide-stat-progress .slide-stat-value {
+  color: #2a4a3e;
+  font-size: clamp(17px, 1.85cqw, 23px);
+}
+
+.slide-progress-track {
+  position: relative;
+  height: clamp(4px, 0.72cqh, 6px);
+  margin-top: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(110, 88, 52, 0.2);
+  box-shadow: inset 0 1px 2px rgba(66, 46, 16, 0.28);
+}
+
+.slide-progress-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #b88a43, #2f6653);
+  transition: width 0.32s cubic-bezier(0.22, 0.72, 0.26, 1);
+}
+
+.slide-stat-progress[data-complete="true"] .slide-progress-fill {
+  background: linear-gradient(90deg, #d5a44b, #edc879);
+}
+
+/* --------------------------------------------------------------- levels */
+.slide-levels {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 0.55cqh, 5px);
+}
+
+.slide-levels-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 2px;
+}
+
+.slide-levels-title {
+  flex: 0 0 auto;
+  color: #8a7450;
+  font-size: clamp(8.5px, 0.86cqw, 10px);
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.slide-levels-note {
+  min-width: 0;
+  overflow: hidden;
+  color: #94836a;
+  font-size: clamp(8.5px, 0.86cqw, 10px);
+  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease;
+}
+
+.slide-levels[data-locked="true"] .slide-levels-note {
+  color: #9a7a45;
+}
+
+.slide-levels-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(4px, 0.95cqw, 7px);
+  min-width: 0;
+}
+
+.slide-level {
+  position: relative;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 2px;
+  margin: 0;
+  padding: 5px 7px 4px;
+  color: #4c3d29;
+  font: inherit;
+  text-align: left;
+  border: 1px solid rgba(193, 166, 117, 0.55);
+  border-radius: clamp(9px, 1.15cqw, 13px);
+  background: linear-gradient(165deg, rgba(255, 253, 245, 0.93), rgba(247, 240, 223, 0.84));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 250, 0.86),
+    0 3px 8px -6px rgba(80, 58, 24, 0.45);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
+}
+
+.slide-level:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.slide-level-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+.slide-level-name {
+  overflow: hidden;
+  color: #3a2c1b;
+  font-family: var(--display, "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  font-size: clamp(12px, 1.15cqw, 14px);
+  font-weight: 780;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.slide-level-size {
+  flex: 0 0 auto;
+  color: #8c7859;
+  font-size: clamp(8.5px, 0.9cqw, 10.5px);
+  font-weight: 720;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.slide-level-best {
+  display: block;
+  overflow: hidden;
+  color: #8a7a60;
+  font-size: clamp(8.5px, 0.86cqw, 10px);
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.slide-level.is-selected {
+  color: #3d2c16;
+  border-color: rgba(190, 143, 66, 0.92);
+  background:
+    radial-gradient(120% 100% at 18% 0%, rgba(255, 244, 207, 0.88), transparent 62%),
+    linear-gradient(162deg, #fffcf3 0%, #f8ecd1 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 250, 0.96),
+    inset 0 0 0 1px rgba(201, 148, 63, 0.35),
+    inset 0 -2px 0 rgba(201, 148, 63, 0.62),
+    0 6px 14px -8px rgba(140, 96, 35, 0.5);
+}
+
+.slide-level.is-selected .slide-level-name { color: #46300f; }
+.slide-level.is-selected .slide-level-best { color: #7c6234; }
+.slide-level.is-selected .slide-level-size { color: #8a6630; }
+
+.slide-level.is-locked:not(.is-selected) {
+  opacity: 0.68;
+}
+
+.slide-stage[data-phase="paused"] .slide-level.is-selected {
+  border-color: rgba(180, 150, 96, 0.7);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 250, 0.8),
+    inset 0 0 0 1px rgba(180, 150, 96, 0.25),
+    0 4px 10px -8px rgba(110, 84, 40, 0.45);
+}
+
+@media (hover: hover) {
+  .slide-level:not(:disabled):hover {
+    border-color: rgba(196, 150, 78, 0.9);
+    background: linear-gradient(165deg, #fffdf6, #f8eed8);
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 250, 0.95),
+      0 7px 14px -8px rgba(110, 78, 26, 0.45);
+  }
+
+  .slide-level.is-selected:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+}
+
+.slide-level:not(:disabled):active {
+  transform: translateY(0);
+}
+
+.slide-level:focus-visible,
+.slide-action:focus-visible {
+  outline: 2px solid #b07f35;
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------- main + board */
+.slide-main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 0.9cqh, 8px);
+}
+
+.slide-board-area {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  container-name: slide-board-area;
+}
+
+.slide-board-frame {
+  position: relative;
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+  padding: clamp(5px, 1.9cqw, 12px);
+  border-radius: clamp(13px, 3.3cqw, 26px);
+  background:
+    linear-gradient(135deg, rgba(255, 236, 202, 0.24) 0%, transparent 36%),
+    repeating-linear-gradient(92deg, rgba(26, 14, 6, 0.16) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(87deg, rgba(255, 222, 170, 0.07) 0 2px, transparent 2px 12px),
+    linear-gradient(152deg, #7e5837 0%, #654427 40%, #4c3019 76%, #3c2513 100%);
+  box-shadow:
+    0 20px 36px -20px rgba(40, 24, 8, 0.78),
+    0 7px 15px -9px rgba(40, 24, 8, 0.55),
+    inset 0 2px 0 rgba(255, 236, 204, 0.3),
+    inset 0 -3px 6px rgba(20, 11, 4, 0.48),
+    inset 0 0 0 1px rgba(26, 14, 6, 0.55);
+  container-type: inline-size;
+  container-name: slide-frame;
+  transition: box-shadow 0.35s ease, filter 0.35s ease;
+}
+
+.slide-board-frame::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  z-index: 0;
+  pointer-events: none;
+  border: 1px solid rgba(244, 215, 157, 0.24);
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px rgba(28, 16, 7, 0.38),
+    0 0 0 1px rgba(22, 12, 5, 0.38);
+}
+
+.slide-board-frame.is-won {
+  box-shadow:
+    0 22px 40px -20px rgba(72, 48, 12, 0.72),
+    0 0 0 1px rgba(236, 197, 122, 0.65),
+    0 0 26px rgba(233, 190, 108, 0.45),
+    inset 0 2px 0 rgba(255, 236, 204, 0.42),
+    inset 0 -3px 6px rgba(20, 11, 4, 0.48),
+    inset 0 0 0 1px rgba(26, 14, 6, 0.55);
+}
+
+.slide-board-frame.is-paused .slide-board {
+  filter: saturate(0.72) brightness(0.93);
+}
+
+.slide-board-frame.is-stopped .slide-board {
+  filter: saturate(0.62) brightness(0.86);
+}
+
+.slide-board-frame.is-paused::after {
+  content: "已暂停";
+  position: absolute;
+  z-index: 12;
+  top: 9%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: clamp(3px, 1.1cqw, 6px) clamp(9px, 2.6cqw, 14px);
+  color: #f8e9c8;
+  font-family: var(--display, "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  font-size: clamp(11px, 3.1cqw, 15px);
+  font-weight: 760;
+  letter-spacing: 0.12em;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  border: 1px solid rgba(240, 211, 150, 0.4);
+  border-radius: 999px;
+  background: linear-gradient(160deg, rgba(52, 35, 17, 0.94), rgba(32, 20, 9, 0.94));
+  box-shadow: 0 10px 22px -10px rgba(10, 5, 1, 0.8), inset 0 1px 0 rgba(255, 233, 190, 0.2);
+}
+
+.slide-board {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(var(--slide-n, 4), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--slide-n, 4), minmax(0, 1fr));
+  gap: clamp(3px, 1.55cqw, 9px);
+  padding: clamp(3px, 1.45cqw, 8px);
+  margin: 0;
+  border-radius: clamp(8px, 2.3cqw, 17px);
+  background:
+    linear-gradient(160deg, #281a0d 0%, #382413 46%, #2a1a0c 100%);
+  box-shadow:
+    inset 0 3px 8px rgba(7, 4, 1, 0.75),
+    inset 0 -1px 0 rgba(255, 225, 174, 0.16),
+    0 1px 0 rgba(255, 235, 200, 0.16);
+  outline: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.slide-board:focus-visible {
+  box-shadow:
+    inset 0 3px 8px rgba(7, 4, 1, 0.75),
+    inset 0 0 0 2px rgba(240, 190, 108, 0.95),
+    0 0 0 3px rgba(240, 190, 108, 0.32);
+}
+
+/* ------------------------------------------------------------- cells + tiles */
+.slide-slot {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  min-height: 0;
+  border-radius: clamp(7px, 2.2cqw, 15px);
+  background: linear-gradient(160deg, rgba(17, 9, 3, 0.66), rgba(34, 21, 10, 0.4));
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.58),
+    inset 0 -1px 0 rgba(255, 228, 180, 0.13);
+}
+
+.slide-slot::after {
+  content: "";
+  position: absolute;
+  inset: 14%;
+  pointer-events: none;
+  border: 1px solid rgba(255, 226, 172, 0.05);
+  border-radius: inherit;
+}
+
+.slide-slot.is-blank {
+  background:
+    radial-gradient(86% 86% at 50% 44%, rgba(18, 10, 4, 0.92) 0%, rgba(32, 19, 9, 0.78) 62%, rgba(52, 32, 14, 0.62) 100%);
+  box-shadow:
+    inset 0 4px 9px rgba(0, 0, 0, 0.82),
+    inset 0 0 0 1px rgba(255, 220, 160, 0.1),
+    inset 0 -1px 0 rgba(255, 228, 180, 0.14);
+}
+
+.slide-slot.is-blank::after {
+  inset: 17%;
+  border: 1px dashed rgba(244, 214, 160, 0.2);
+  border-radius: clamp(5px, 1.6cqw, 10px);
+}
+
+.slide-tile {
+  --sl-tile-font: calc((100cqw - 14.5cqw) / var(--slide-n, 4) * 0.47);
+  --sl-tile-top: #fef8ea;
+  --sl-tile-bot: #f0e1be;
+  --sl-tile-ink: #64512f;
+  --sl-tile-edge: #cbb583;
+  --sl-tile-glow: rgba(255, 255, 255, 0.82);
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  color: var(--sl-tile-ink);
+  font-family: var(--display, "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  font-size: var(--sl-tile-font);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--sl-tile-edge);
+  border-radius: clamp(7px, 2.2cqw, 15px);
+  background:
+    radial-gradient(130% 95% at 22% 6%, var(--sl-tile-glow), transparent 58%),
+    linear-gradient(158deg, var(--sl-tile-top) 0%, var(--sl-tile-bot) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 250, 0.78),
+    inset 0 -2px 3px rgba(80, 45, 12, 0.18),
+    0 3px 0 var(--sl-tile-edge),
+    0 6px 10px -3px rgba(28, 14, 3, 0.5);
+  cursor: default;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 165ms cubic-bezier(0.2, 0.72, 0.24, 1),
+    box-shadow 0.18s ease,
+    filter 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.slide-tile[data-digits="2"] {
+  font-size: calc(var(--sl-tile-font) * 0.86);
+  letter-spacing: -0.045em;
+}
+
+/* Five ascending bands: pale parchment -> wheat -> honey -> terracotta -> deep
+   pine with gold numerals.  The highest numbers are the most prominent. */
+.slide-tile[data-band="0"] {
+  --sl-tile-top: #fef9ed;
+  --sl-tile-bot: #f1e3c2;
+  --sl-tile-ink: #64512f;
+  --sl-tile-edge: #cbb583;
+  --sl-tile-glow: rgba(255, 255, 255, 0.86);
+}
+
+.slide-tile[data-band="1"] {
+  --sl-tile-top: #fceecb;
+  --sl-tile-bot: #eed695;
+  --sl-tile-ink: #5b4018;
+  --sl-tile-edge: #c7a35c;
+  --sl-tile-glow: rgba(255, 250, 226, 0.82);
+}
+
+.slide-tile[data-band="2"] {
+  --sl-tile-top: #f7dda1;
+  --sl-tile-bot: #e6ba6c;
+  --sl-tile-ink: #4e350e;
+  --sl-tile-edge: #b98c43;
+  --sl-tile-glow: rgba(255, 244, 206, 0.78);
+}
+
+.slide-tile[data-band="3"] {
+  --sl-tile-top: #dc9a6a;
+  --sl-tile-bot: #bb6e40;
+  --sl-tile-ink: #fff8e8;
+  --sl-tile-edge: #8d4f2a;
+  --sl-tile-glow: rgba(255, 230, 195, 0.56);
+  text-shadow: 0 1px 1px rgba(78, 34, 10, 0.5);
+}
+
+.slide-tile[data-band="4"] {
+  --sl-tile-top: #3f7463;
+  --sl-tile-bot: #1e473b;
+  --sl-tile-ink: #ffe7ab;
+  --sl-tile-edge: #0f2b23;
+  --sl-tile-glow: rgba(154, 210, 180, 0.34);
+  text-shadow: 0 1px 2px rgba(4, 22, 17, 0.68);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 246, 214, 0.36),
+    inset 0 0 0 1px rgba(255, 224, 155, 0.26),
+    inset 0 -2px 3px rgba(6, 22, 17, 0.42),
+    0 3px 0 #0f2b23,
+    0 6px 10px -3px rgba(8, 24, 17, 0.58);
+}
+
+/* Small golden pin on every tile that currently sits on its home cell. */
+.slide-tile.is-home::after {
+  content: "";
+  position: absolute;
+  right: 12%;
+  bottom: 11%;
+  width: clamp(5px, 1.55cqw, 8px);
+  height: clamp(5px, 1.55cqw, 8px);
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #fff5d2, #e5b660 68%, #b17c2f);
+  box-shadow:
+    0 0 0 1px rgba(255, 248, 225, 0.55),
+    0 1px 3px rgba(56, 32, 8, 0.45);
+  pointer-events: none;
+}
+
+.slide-tile.is-movable {
+  cursor: pointer;
+}
+
+.slide-tile.is-movable:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+.slide-tile.is-hint {
+  z-index: 5;
+  outline: clamp(2px, 0.85cqw, 4px) solid #f5c15f;
+  outline-offset: clamp(1px, 0.35cqw, 3px);
+  box-shadow:
+    0 0 0 1px rgba(255, 236, 186, 0.85),
+    0 0 20px 2px rgba(247, 192, 92, 0.72),
+    inset 0 1px 0 rgba(255, 255, 250, 0.65),
+    0 4px 0 var(--sl-tile-edge),
+    0 7px 12px -3px rgba(28, 14, 3, 0.5);
+  animation: slide-hint-pulse 1.7s ease-in-out infinite;
+}
+
+.slide-tile.is-sliding {
+  z-index: 7;
+  cursor: grabbing;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 250, 0.7),
+    0 6px 2px var(--sl-tile-edge),
+    0 14px 22px -8px rgba(14, 7, 1, 0.62);
+}
+
+.slide-tile:focus-visible {
+  z-index: 8;
+  outline: 2px solid #d9a047;
+  outline-offset: 2px;
+}
+
+/* A gentle surface-only hover cue for pointer devices.  Tiles hug their cells
+   so the board never reflows and a FLIP slide always starts from the true box. */
+@media (hover: hover) {
+  .slide-tile.is-movable:hover {
+    filter: brightness(1.045) saturate(1.04);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 250, 0.82),
+      inset 0 -2px 3px rgba(80, 45, 12, 0.18),
+      0 3px 0 var(--sl-tile-edge),
+      0 9px 14px -4px rgba(28, 14, 3, 0.5);
+  }
+
+  .slide-tile[data-band="4"].is-movable:hover {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 246, 214, 0.4),
+      inset 0 0 0 1px rgba(255, 224, 155, 0.3),
+      0 3px 0 #0f2b23,
+      0 9px 14px -4px rgba(8, 24, 17, 0.56);
+  }
+}
+
+/* --------------------------------------------------------- success overlay */
+.slide-finish {
+  position: absolute;
+  z-index: 11;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 1.1cqw, 8px) clamp(5px, 1.6cqw, 10px);
+  width: max-content;
+  max-width: calc(100% - 2 * clamp(8px, 3cqw, 20px));
+  padding: clamp(6px, 2.1cqw, 12px) clamp(10px, 3.4cqw, 20px);
+  color: #3f2c11;
+  text-align: left;
+  pointer-events: none;
+  border: 1px solid rgba(150, 104, 40, 0.62);
+  border-radius: clamp(11px, 3.2cqw, 18px);
+  background:
+    radial-gradient(120% 140% at 18% 0%, #fffdf2 0%, transparent 56%),
+    linear-gradient(155deg, #fdf5df 0%, #f3ddaa 58%, #e5c47f 100%);
+  box-shadow:
+    0 18px 34px -14px rgba(24, 14, 4, 0.78),
+    0 4px 10px -6px rgba(24, 14, 4, 0.5),
+    inset 0 1px 0 rgba(255, 255, 250, 0.9),
+    inset 0 0 0 3px rgba(255, 250, 232, 0.5);
+  animation: slide-finish-in 430ms cubic-bezier(0.2, 0.9, 0.24, 1.18) both;
+}
+
+.slide-finish-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: clamp(26px, 8.2cqw, 40px);
+  aspect-ratio: 1;
+  color: #fff3cf;
+  font-size: clamp(13px, 4cqw, 19px);
+  line-height: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 24%, #fff3c7, #edc06a 46%, #bd883a 100%);
+  color: #6e4711;
+  box-shadow:
+    0 6px 12px -6px rgba(110, 72, 20, 0.62),
+    inset 0 1px 0 rgba(255, 255, 240, 0.7),
+    inset 0 -2px 4px rgba(120, 76, 20, 0.32);
+  text-shadow: 0 1px 0 rgba(255, 250, 220, 0.55);
+}
+
+.slide-finish-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.slide-finish-title {
+  color: #3d2a0e;
+  font-family: var(--display, "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  font-size: clamp(15px, 4.5cqw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.slide-finish-meta {
+  color: #7c5a28;
+  font-size: clamp(9px, 2.6cqw, 12px);
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.slide-finish-record {
+  flex: 0 0 auto;
+  padding: clamp(2px, 0.7cqw, 4px) clamp(6px, 1.7cqw, 10px);
+  color: #ffe7ab;
+  font-size: clamp(8.5px, 2.4cqw, 11px);
+  font-weight: 760;
+  letter-spacing: 0.02em;
+  line-height: 1.35;
+  white-space: nowrap;
+  border-radius: 999px;
+  background: linear-gradient(170deg, #34695a, #1d463b);
+  box-shadow: inset 0 1px 0 rgba(255, 246, 214, 0.3), 0 3px 8px -5px rgba(10, 28, 22, 0.7);
+}
+
+/* ----------------------------------------------------------------- status */
+.slide-status {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(30px, 5.4cqh, 40px);
+  padding: 4px 10px;
+  color: #5b4a33;
+  font-size: clamp(11.5px, 1.15cqw, 13px);
+  line-height: 1.42;
+  text-align: center;
+  text-wrap: pretty;
+  border: 1px solid rgba(198, 173, 124, 0.4);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(255, 253, 246, 0.82), rgba(249, 243, 227, 0.62));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 250, 0.75);
+  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+}
+
+.slide-status[data-tone="hint"] {
+  color: #6d4c17;
+  border-color: rgba(214, 174, 96, 0.75);
+  background: linear-gradient(180deg, #fff9e8, #f9edcc);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 250, 0.8), 0 4px 12px -9px rgba(130, 90, 26, 0.55);
+}
+
+.slide-status[data-tone="won"] {
+  color: #4d3a14;
+  border-color: rgba(214, 174, 96, 0.85);
+  background: linear-gradient(180deg, #fff9e6, #f8e7b9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 250, 0.85), 0 4px 14px -9px rgba(130, 90, 26, 0.55);
+}
+
+.slide-status[data-tone="paused"] {
+  color: #77511f;
+  border-color: rgba(214, 184, 130, 0.7);
+  background: linear-gradient(180deg, #fcf5e5, #f5e9cf);
+}
+
+.slide-status[data-tone="stopped"] {
+  color: #62604e;
+  border-color: rgba(190, 184, 158, 0.55);
+  background: linear-gradient(180deg, #f7f5ec, #efeddf);
+}
+
+.slide-status[data-tone="note"] {
+  color: #6a4a17;
+  border-color: rgba(214, 174, 96, 0.8);
+  background: linear-gradient(180deg, #fff9e8, #f9edcc);
+}
+
+/* --------------------------------------------------------------- controls */
+.slide-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(5px, 1.05cqw, 8px);
+  min-width: 0;
+}
+
+.slide-action {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 5px 10px;
+  color: #4b3a24;
+  font: inherit;
+  font-size: clamp(12px, 1.12cqw, 14px);
+  font-weight: 720;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+  border: 1px solid rgba(188, 162, 113, 0.62);
+  border-radius: clamp(10px, 1.15cqw, 13px);
+  background: linear-gradient(170deg, rgba(255, 253, 246, 0.96), rgba(246, 238, 219, 0.92));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 250, 0.92),
+    0 4px 10px -7px rgba(70, 50, 20, 0.55);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
+}
+
+.slide-action-icon {
+  flex: 0 0 auto;
+  color: #8a6a3c;
+  font-size: 1.16em;
+  line-height: 1;
+}
+
+.slide-undo .slide-action-icon { color: #7d5a29; }
+.slide-reset .slide-action-icon { color: #2f6552; }
+
+.slide-action:disabled {
+  opacity: 0.46;
+  cursor: default;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 250, 0.6);
+}
+
+@media (hover: hover) {
+  .slide-action:not(:disabled):hover {
+    border-color: rgba(196, 152, 80, 0.95);
+    background: linear-gradient(170deg, #fffdf6, #f8eed8);
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 250, 0.95),
+      0 7px 14px -8px rgba(110, 78, 26, 0.45);
+  }
+}
+
+.slide-action:not(:disabled):active {
+  transform: translateY(0);
+}
+
+.slide-keys {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 2px;
+  color: #8c7a60;
+  font-size: clamp(9px, 0.86cqw, 10.5px);
+  line-height: 1.5;
+}
+
+.slide-keys-line {
+  display: block;
+}
+
+.slide-keys kbd {
+  display: inline-block;
+  min-width: 15px;
+  margin: 0 1px;
+  padding: 0 3px;
+  color: #6b583c;
+  font: inherit;
+  font-size: 0.94em;
+  font-weight: 720;
+  line-height: 1.36;
+  text-align: center;
+  border: 1px solid #d5c5a4;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #fffdf7;
+}
+
+.slide-keys kbd.slide-kbd-wide {
+  padding-inline: 5px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.slide-keys-sub {
+  display: block;
+  color: #9a896f;
+}
+
+/* ------------------------------------------------------- success animation */
+.slide-stage.is-celebrating .slide-board-frame {
+  animation: slide-frame-glow 900ms ease-out both;
+}
+
+.slide-stage.is-celebrating .slide-tile.is-home {
+  animation: slide-tile-settle 540ms cubic-bezier(0.2, 0.82, 0.24, 1) both;
+  animation-delay: calc(var(--sl-deal, 0) * 26ms);
+}
+
+.slide-stage.is-dealing .slide-tile {
+  animation: slide-tile-deal 420ms cubic-bezier(0.2, 0.82, 0.24, 1) both;
+  animation-delay: calc(var(--sl-deal, 0) * 24ms);
+}
+
+.slide-tile {
+  --sl-deal: 0;
+}
+
+.slide-tile[data-deal="0"] { --sl-deal: 0; }
+.slide-tile[data-deal="1"] { --sl-deal: 1; }
+.slide-tile[data-deal="2"] { --sl-deal: 2; }
+.slide-tile[data-deal="3"] { --sl-deal: 3; }
+.slide-tile[data-deal="4"] { --sl-deal: 4; }
+.slide-tile[data-deal="5"] { --sl-deal: 5; }
+.slide-tile[data-deal="6"] { --sl-deal: 6; }
+.slide-tile[data-deal="7"] { --sl-deal: 7; }
+.slide-tile[data-deal="8"] { --sl-deal: 8; }
+.slide-tile[data-deal="9"] { --sl-deal: 9; }
+
+.slide-stage[data-status="won"] .slide-levels,
+.slide-stage[data-status="won"] .slide-controls,
+.slide-stage[data-status="stopped"] .slide-levels,
+.slide-stage[data-status="stopped"] .slide-controls {
+  display: none;
+}
+
+/* ----------------------------------------------------------- keyframes */
+@keyframes slide-hint-pulse {
+  0%, 100% { outline-color: #f5c15f; filter: brightness(1); }
+  50% { outline-color: #ffd98c; filter: brightness(1.06); }
+}
+
+@keyframes slide-star-pulse {
+  0%, 100% { opacity: 0.65; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+@keyframes slide-finish-in {
+  0% { opacity: 0; transform: translate(-50%, -44%) scale(0.86); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes slide-frame-glow {
+  0% { filter: brightness(1); }
+  35% { filter: brightness(1.1); }
+  100% { filter: brightness(1); }
+}
+
+@keyframes slide-tile-settle {
+  0% { transform: scale(1); }
+  42% { transform: scale(1.055); }
+  100% { transform: scale(1); }
+}
+
+@keyframes slide-tile-deal {
+  0% { opacity: 0; transform: scale(0.72) translateY(6%); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* -------------------------------------------------- wide stage: side column */
+@container slide-stage (min-width: 780px) {
+  .slide-layout {
+    grid-template-columns: minmax(212px, 278px) minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "head main"
+      "hud main"
+      "levels main"
+      "controls main";
+    align-content: start;
+    column-gap: clamp(14px, 2.4cqw, 32px);
+    row-gap: clamp(7px, 1.55cqh, 13px);
+    padding: clamp(11px, 2.1cqh, 18px) clamp(13px, 2cqw, 24px);
+  }
+
+  .slide-hud {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(5px, 0.8cqh, 8px);
+  }
+
+  .slide-stat {
+    padding: 6px 9px 5px;
+  }
+
+  .slide-stat-value,
+  .slide-stat-best .slide-stat-value,
+  .slide-stat-progress .slide-stat-value {
+    font-size: clamp(18px, 1.65cqw, 23px);
+  }
+
+  .slide-stat-time .slide-stat-value {
+    font-size: clamp(17px, 1.55cqw, 22px);
+  }
+
+  .slide-stat-label {
+    font-size: 10px;
+  }
+
+  .slide-stat-sub {
+    font-size: 10px;
+  }
+
+  .slide-levels-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .slide-level {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px 10px;
+  }
+
+  .slide-level-top {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    gap: 7px;
+  }
+
+  .slide-level-name {
+    font-size: 14px;
+  }
+
+  .slide-level-size {
+    font-size: 10.5px;
+  }
+
+  .slide-level-best {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: 10.5px;
+    text-align: right;
+  }
+
+  .slide-controls {
+    align-self: start;
+  }
+
+  .slide-action {
+    min-height: 42px;
+    font-size: 13.5px;
+  }
+
+  .slide-status {
+    min-height: clamp(30px, 6cqh, 38px);
+    font-size: clamp(12px, 0.96cqw, 13.5px);
+    padding: 4px 12px;
+  }
+
+  .slide-head {
+    gap: 10px;
+  }
+
+  .slide-eyebrow {
+    font-size: 9px;
+  }
+
+  .slide-title {
+    font-size: clamp(18px, 1.68cqw, 23px);
+  }
+
+  .slide-badge {
+    font-size: 11px;
+    padding: 3px 10px;
+  }
+}
+
+/* --------------------------------------------------- short stage / phone SE */
+@container slide-stage (max-width: 779px) {
+  .slide-keys {
+    display: none;
+  }
+
+  /* On phones the "继续游戏" bar makes the stage shorter while paused;
+     dropping the locked capsules and their buttons keeps the board at the
+     same size and puts the focus on the resume button. */
+  .slide-stage[data-phase="paused"] .slide-levels,
+  .slide-stage[data-phase="paused"] .slide-controls {
+    display: none;
+  }
+}
+
+@media (max-height: 720px) {
+  .slide-layout {
+    gap: 4px;
+    padding-block: 6px;
+  }
+
+  .slide-head {
+    gap: 6px;
+  }
+
+  .slide-mark {
+    width: 28px;
+    border-radius: 9px;
+    font-size: 15px;
+  }
+
+  .slide-title {
+    font-size: 15.5px;
+  }
+
+  .slide-level {
+    min-height: 40px;
+    padding-block: 3px;
+  }
+
+  .slide-action {
+    min-height: 38px;
+  }
+
+  .slide-stat {
+    padding-block: 4px 3px;
+  }
+
+  .slide-status {
+    min-height: 28px;
+    padding-block: 3px;
+  }
+}
+
+/* Short phones (about 390×667 and below): drop the decorative second header
+   line, the capsules' caption row and some paddings so the board itself keeps
+   as much of the stage as possible.  Every level's size + bests stay visible. */
+@media (max-height: 700px) {
+  .slide-layout {
+    gap: 3px;
+    padding-block: 5px;
+  }
+
+  .slide-head {
+    gap: 5px;
+  }
+
+  .slide-mark {
+    width: 24px;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+
+  .slide-eyebrow {
+    display: none;
+  }
+
+  .slide-title {
+    font-size: 14.5px;
+  }
+
+  .slide-badge {
+    padding: 2px 7px;
+    font-size: 9px;
+  }
+
+  .slide-levels-head {
+    display: none;
+  }
+
+  .slide-level {
+    min-height: 36px;
+    gap: 1px;
+    padding-block: 2px;
+  }
+
+  .slide-level-name {
+    font-size: 12px;
+  }
+
+  .slide-level-best {
+    font-size: 8.5px;
+  }
+
+  .slide-stat {
+    padding-block: 3px 2px;
+  }
+
+  .slide-stat-value,
+  .slide-stat-progress .slide-stat-value {
+    font-size: 16px;
+  }
+
+  .slide-stat-best .slide-stat-value,
+  .slide-stat-time .slide-stat-value {
+    font-size: 15px;
+  }
+
+  .slide-stat-sub {
+    font-size: 8.5px;
+  }
+
+  .slide-action {
+    min-height: 36px;
+  }
+
+  .slide-status {
+    min-height: 26px;
+    padding: 3px 8px;
+    font-size: 11.5px;
+    line-height: 1.38;
+  }
+
+  /* Short phones: a row-shaped result strip saves ~60px for the finished
+     board, which keeps the board close to its playing size. */
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"] {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 0;
+    padding: 3px 10px;
+    border-radius: 11px;
+    animation: none;
+  }
+
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"]::before {
+    display: none;
+  }
+
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"] .result {
+    gap: 6px;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"] .result::before {
+    width: 20px;
+    font-size: 11px;
+  }
+
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"] .game-input {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"] .game-input > .primary {
+    min-width: 0;
+    min-height: 32px;
+    padding: 3px 14px;
+    font-size: 12.5px;
+    line-height: 1.2;
+  }
+}
+
+/* Landscape phones: board on the left, compact info column on the right.
+   Scoped to short+wide viewports so the 390×844 phone and desktop layouts are
+   never touched. */
+@media (max-height: 540px) and (min-width: 620px) {
+  .slide-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(252px, 47%);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "main head"
+      "main hud"
+      "main levels"
+      "main controls"
+      "main .";
+    column-gap: 12px;
+    row-gap: 5px;
+    padding: 5px 10px;
+  }
+
+  .slide-head {
+    grid-area: head;
+    min-width: 0;
+  }
+
+  .slide-mark {
+    width: 24px;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+
+  .slide-eyebrow {
+    display: none;
+  }
+
+  .slide-title {
+    font-size: 14px;
+  }
+
+  .slide-badge {
+    padding: 2px 7px;
+    font-size: 9px;
+  }
+
+  .slide-hud {
+    grid-area: hud;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+    align-self: start;
+  }
+
+  .slide-stat {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 3px 7px;
+    border-radius: 8px;
+  }
+
+  .slide-stat-label {
+    font-size: 8.5px;
+    gap: 2px;
+  }
+
+  .slide-stat-value,
+  .slide-stat-time .slide-stat-value,
+  .slide-stat-best .slide-stat-value,
+  .slide-stat-progress .slide-stat-value {
+    font-size: 15px;
+  }
+
+  .slide-stat-sub {
+    display: none;
+  }
+
+  .slide-new-best {
+    display: none;
+  }
+
+  .slide-progress-track {
+    display: none;
+  }
+
+  .slide-levels {
+    grid-area: levels;
+    gap: 2px;
+    align-self: start;
+  }
+
+  .slide-levels-head {
+    display: none;
+  }
+
+  .slide-levels-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .slide-level {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 1px;
+    min-height: 36px;
+    padding: 3px 5px;
+  }
+
+  .slide-level-top {
+    justify-content: space-between;
+    gap: 2px;
+  }
+
+  .slide-level-name {
+    font-size: 11px;
+  }
+
+  .slide-level-size {
+    font-size: 8px;
+  }
+
+  .slide-level-best {
+    font-size: 8px;
+    text-align: left;
+  }
+
+  .slide-controls {
+    grid-area: controls;
+    display: flex;
+    flex-wrap: nowrap;
+    align-self: start;
+    gap: 5px;
+  }
+
+  .slide-keys {
+    display: none;
+  }
+
+  .slide-action {
+    min-height: 34px;
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+
+  .slide-main {
+    grid-area: main;
+    align-self: stretch;
+    gap: 3px;
+  }
+
+  .slide-status {
+    min-height: 24px;
+    padding: 2px 8px;
+    font-size: 10px;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .slide-stage::after {
+    display: none;
+  }
+
+  .slide-stage::before {
+    inset: 4px;
+  }
+
+  /* Keep the result strip compact in landscape so the finished board keeps a
+     usable size instead of shrinking under a tall "再来一局" bar. */
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"] {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 0;
+    padding: 2px 10px;
+    border-radius: 10px;
+    animation: none;
+  }
+
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"]::before {
+    display: none;
+  }
+
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"] .result {
+    gap: 6px;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"] .result::before {
+    width: 18px;
+    font-size: 10px;
+  }
+
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"] .game-input {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"] .game-input > .primary {
+    min-width: 0;
+    min-height: 28px;
+    padding: 2px 12px;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+}
+
+/* Extremely narrow phones: keep the three capsules legible by stacking the
+   best line under the name and shrinking type a notch. */
+@media (max-width: 350px) {
+  .slide-layout {
+    padding-inline: 6px;
+  }
+
+  .slide-level {
+    padding-inline: 5px;
+  }
+
+  .slide-level-name {
+    font-size: 11.5px;
+  }
+
+  .slide-level-best {
+    font-size: 8px;
+  }
+
+  .slide-action {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+}
+
+/* ------------------------------------------------------- desktop stability */
+@media (min-width: 900px) and (min-height: 600px) {
+  .room-card:has(.slide-stage) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) 42px auto;
+  }
+
+  .room-card:has(.slide-stage) > .room-heading { grid-row: 1; }
+  .room-card:has(.slide-stage) > .game-view { grid-row: 2; }
+  .room-card:has(.slide-stage) > .game-controls { grid-row: 3; align-self: center; }
+  .room-card:has(.slide-stage) > .room-footer { grid-row: 4; }
+
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"] {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 0;
+    padding: 3px 12px;
+    border-radius: 12px;
+    animation: none;
+  }
+
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"]::before {
+    inset-inline: 28%;
+    height: 2px;
+    opacity: 0.5;
+  }
+
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"] .result {
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 760;
+    line-height: 1.35;
+  }
+
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"] .result::before {
+    width: 24px;
+    font-size: 12px;
+  }
+
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"] .game-input {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+
+  .room-card:has(.slide-stage) .game-controls[data-state="finished"] .game-input > .primary {
+    min-width: 0;
+    min-height: 32px;
+    padding: 4px 18px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+}
+
+/* ------------------------------------------------------ reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .slide-stage *,
+  .slide-stage *::before,
+  .slide-stage *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  .slide-tile {
+    transition: none;
+    will-change: auto;
+  }
+
+  .slide-new-best {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------- short landscape windows
+   844×390 and similar: give the slide stage a full-height left column in the
+   room card (heading, resume/result and footer live in the right column) so
+   the board no longer loses height when paused or finished. */
+@media (max-height: 540px) and (min-width: 620px) {
+  .room-card:has(.slide-stage) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max(125px, 28%);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .room-card:has(.slide-stage) .room-heading { grid-column: 2; grid-row: 1; align-items: stretch; flex-direction: column; }
+  .room-card:has(.slide-stage) .room-title { grid-template-columns: auto minmax(0, 1fr); }
+  .room-card:has(.slide-stage) .phase { grid-column: 2; justify-self: start; }
+  .room-card:has(.slide-stage) .room-tools { justify-content: start; }
+  .room-card:has(.slide-stage) .actions-menu { inset-inline: 0 auto; }
+  .room-card:has(.slide-stage) .game-view { grid-column: 1; grid-row: 1 / -1; min-height: 0; }
+  .room-card:has(.slide-stage) .game-controls { grid-column: 2; grid-row: 2; }
+  .room-card:has(.slide-stage) .room-footer { grid-column: 2; grid-row: 4; flex-direction: column; }
+  /* Keep the status strip a fixed two-line height in every state so the board
+     height (and tile size) is identical while playing, paused and finished. */
+  .room-card:has(.slide-stage) .slide-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 33px;
+    min-height: 33px;
+    max-height: 33px;
+    overflow: hidden;
+    -webkit-line-clamp: unset;
+    -webkit-box-orient: initial;
+  }
+}
+
+/* Very small phones (320×568): the "ready" instruction wraps to two lines and
+   pushes the 5×5 board down to 22.4px tiles. Keep the normal play status on
+   one compact line so the board gets the same height as a running round
+   (≥24px tiles for 5×5). Hints and longer end-state copy keep wrapping. */
+@media (max-width: 350px) {
+  .slide-stage[data-phase="playing"]:is([data-status="ready"], [data-status="playing"]) .slide-status:not([data-tone="hint"]):not([data-tone="note"]) {
+    display: block;
+    min-height: 22px;
+    padding: 2px 7px;
+    font-size: 11px;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

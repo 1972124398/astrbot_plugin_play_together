@@ -112,13 +112,29 @@ class Runtime:
         cid = await manager.get_curr_conversation_id(origin)
         conversation = await manager.get_conversation(origin, cid) if cid else None
         config = self.context.get_config(umo=origin)
-        persona_id, persona, _, special = await self.context.persona_manager.resolve_selected_persona(
-            umo=origin, conversation_persona_id=getattr(conversation, "persona_id", None),
-            platform_name=platform.meta().name, provider_settings=config.get("provider_settings", {}),
-        )
-        prompt = str(persona.get("prompt", "")) if persona else ""
+        resolve_persona = self.context.persona_manager.resolve_selected_persona
+        try:
+            resolved = await resolve_persona(
+                umo=origin, conversation_persona_id=getattr(conversation, "persona_id", None),
+                platform_name=platform.meta().name, provider_settings=config.get("provider_settings", {}),
+            )
+        except TypeError:
+            # AstrBot 4.30 resolves the effective persona from its unified config
+            # and returns (persona_id, persona, special).
+            resolved = await resolve_persona(umo=origin, platform_name=platform.meta().name)
+        if len(resolved) == 4:
+            persona_id, persona, _, special = resolved
+        else:
+            persona_id, persona, special = resolved
+        if isinstance(persona, dict):
+            prompt = str(persona.get("prompt", ""))
+        else:
+            prompt = str(getattr(persona, "prompt", "") or "") if persona else ""
         if special:
-            from astrbot.core.astr_main_agent_resources import CHATUI_SPECIAL_DEFAULT_PERSONA_PROMPT
+            try:
+                from astrbot.core.astr_main_agent_resources import CHATUI_SPECIAL_DEFAULT_PERSONA_PROMPT
+            except ImportError:  # AstrBot 4.30 moved the built-in persona resource.
+                from astrbot.core.astr_agent_runtime.main_agent.persona import CHATUI_SPECIAL_DEFAULT_PERSONA_PROMPT
             prompt = CHATUI_SPECIAL_DEFAULT_PERSONA_PROMPT
         event = GameEvent(session, platform, player, label)
         event.set_extra("_trace_persona_id", persona_id)
@@ -175,7 +191,14 @@ class Runtime:
         return response.completion_text.strip()
 
     async def enabled(self, origin):
-        from astrbot.core.star.session_llm_manager import SessionServiceManager
+        try:
+            from astrbot.core.star.session_llm_manager import SessionServiceManager
+        except ImportError:
+            # AstrBot 4.30 represents the per-session LLM switch as a config
+            # override. Keep older AstrBot's session-scoped opt-out semantics.
+            config = self.context.get_config(umo=origin) or {}
+            settings = config.get("provider_settings", {}) if isinstance(config, dict) else {}
+            return bool(settings.get("enable", True)) if isinstance(settings, dict) else True
         return (await SessionServiceManager.is_session_enabled(origin)
                 and await SessionServiceManager.is_llm_enabled_for_session(origin))
 

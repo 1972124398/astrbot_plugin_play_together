@@ -1,0 +1,1667 @@
+/* 连连看 — standalone renderer styles.  Every rule is scoped under .lk-stage
+   (plus its .game-view / .room-card hosts); no external fonts, images, URLs
+   or CDNs.  Warm paper stage, deep-forest lacquer tray, ivory tile cards with
+   one ink colour per symbol, gold cue rings and an SVG connection line.
+   Sizes are container-relative so the same markup fits a 390×844 phone and a
+   1366×768 desktop without page scrolling or horizontal overflow. */
+
+.game-view:has(.lk-stage) {
+  overflow: hidden;
+}
+
+.lk-stage {
+  --lk-ink: #213b31;
+  --lk-green: #1e5040;
+  --lk-green-deep: #143a2e;
+  --lk-gold: #c9953f;
+  --lk-gold-bright: #f6d27f;
+  --lk-cream: #fbf6e8;
+  --lk-paper: #fffdf6;
+  --lk-line: #ded4bb;
+  --lk-clay: #b5613d;
+  --lk-glyph-font: "Kaiti SC", "STKaiti", "KaiTi", "楷体", "Noto Serif SC",
+    "Songti SC", "STSong", "SimSun", "Microsoft YaHei", serif;
+  --lk-body-font: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Segoe UI",
+    system-ui, sans-serif;
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  isolation: isolate;
+  container-type: size;
+  container-name: lk-stage;
+  color: var(--lk-ink);
+  font-family: var(--lk-body-font);
+  border: 1px solid #ddd4bc;
+  border-radius: clamp(15px, 1.8vw, 22px);
+  background:
+    radial-gradient(110% 90% at 100% 0%, rgba(206, 156, 72, 0.20), transparent 55%),
+    radial-gradient(90% 86% at 0% 100%, rgba(48, 96, 74, 0.16), transparent 60%),
+    radial-gradient(70% 66% at 50% 42%, rgba(255, 253, 246, 0.92), transparent 78%),
+    repeating-linear-gradient(135deg, rgba(118, 90, 45, 0.04) 0 1px, transparent 1px 11px),
+    linear-gradient(154deg, #fbf6e8 0%, #f3eddd 58%, #ebe4d2 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 252, 0.96),
+    inset 0 0 0 6px rgba(255, 253, 245, 0.28),
+    0 8px 24px rgba(58, 41, 20, 0.10);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lk-stage *,
+.lk-stage *::before,
+.lk-stage *::after {
+  box-sizing: border-box;
+}
+
+.lk-stage [hidden] {
+  display: none !important;
+}
+
+.lk-stage p {
+  margin: 0;
+}
+
+.lk-stage button {
+  font: inherit;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Faint inner paper frame + a wax-seal ring in the lower right corner. */
+.lk-stage::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 0;
+  border-radius: clamp(10px, 1.5vw, 16px);
+  border: 1px solid rgba(170, 140, 82, 0.22);
+  pointer-events: none;
+}
+
+.lk-stage::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  z-index: 0;
+  width: min(32cqw, 280px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at center, transparent 0 38%, rgba(156, 109, 37, 0.09) 38.3% 39%, transparent 39.3% 53%, rgba(156, 109, 37, 0.07) 53.3% 54%, transparent 54.3% 68%, rgba(36, 80, 63, 0.07) 68.3% 69%, transparent 69.3% 83%, rgba(156, 109, 37, 0.08) 83.3% 84%, transparent 84.3%);
+}
+
+/* ------------------------------------------------------------------ layout */
+.lk-layout {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  max-width: 44rem;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.1cqh, 12px);
+  padding: clamp(8px, 1.55cqh, 16px) clamp(5px, 1.9cqw, 24px);
+}
+
+/* ------------------------------------------------------------------ header */
+.lk-top {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lk-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lk-eyebrow {
+  color: #9a7431;
+  font-size: clamp(9px, 0.62rem + 0.08cqw, 10.5px);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  line-height: 1.25;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lk-title {
+  margin: 0;
+  color: #183f33;
+  font-family: var(--display, "Palatino Linotype", "Noto Serif SC", "Songti SC", serif);
+  font-size: clamp(20px, 1.4cqh + 0.55rem, 28px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lk-rule {
+  color: #65766b;
+  font-size: clamp(11px, 0.5rem + 0.4cqw, 12.5px);
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lk-stats {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: stretch;
+  gap: clamp(4px, 0.65cqw, 8px);
+  min-width: 0;
+}
+
+.lk-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: clamp(2.95rem, 6.4cqw + 0.9rem, 4.5rem);
+  padding: clamp(4px, 0.85cqh, 8px) clamp(5px, 0.95cqw, 12px);
+  border: 1px solid #e0d7c1;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #fffef9, #f5f0e2);
+  box-shadow: inset 0 1px 0 #ffffffcc, 0 2px 6px -4px #3d3a2455;
+  line-height: 1;
+}
+
+.lk-stat-label {
+  color: #7c7664;
+  font-size: clamp(9.5px, 0.62cqw + 0.2rem, 11px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.lk-stat-value {
+  color: #1e5040;
+  font-size: clamp(1rem, 1.1cqh + 0.55rem, 1.35rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.lk-stat-best .lk-stat-value {
+  color: #8a5f22;
+}
+
+.lk-stat-best .lk-stat-value.is-record {
+  color: #a3681a;
+  text-shadow: 0 0 10px rgba(228, 176, 82, 0.55);
+}
+
+.lk-stat-time .lk-stat-value {
+  color: #235546;
+  letter-spacing: 0.02em;
+}
+
+/* ----------------------------------------------------------------- toolbar */
+.lk-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lk-levels {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid #ddd3bc;
+  background: linear-gradient(180deg, rgba(236, 229, 210, 0.95), rgba(246, 241, 228, 0.95));
+  box-shadow: inset 0 1px 2px rgba(74, 58, 28, 0.08), 0 1px 0 #fff;
+}
+
+.lk-level {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  min-height: 37px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: #5c6a5e;
+  font-family: inherit;
+  font-size: clamp(11.5px, 0.66cqw + 0.42rem, 13px);
+  font-weight: 750;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease,
+    border-color 0.16s ease, transform 0.12s ease, opacity 0.16s ease;
+}
+
+.lk-level-size {
+  font-size: 0.82em;
+  font-weight: 600;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+.lk-level.is-active {
+  color: #fff8e7;
+  border-color: #173d30;
+  background: linear-gradient(180deg, #2c6652 0%, #1d4a3b 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 3px 7px -4px rgba(20, 54, 42, 0.7);
+  cursor: default;
+}
+
+.lk-level.is-active .lk-level-size {
+  color: #f6e6bd;
+  opacity: 0.82;
+}
+
+.lk-level:not(:disabled):not(.is-active):hover {
+  background: rgba(255, 253, 246, 0.82);
+  color: #274b3d;
+  border-color: #d7c9aa;
+}
+
+.lk-level:not(:disabled):not(.is-active):active {
+  transform: translateY(1px);
+}
+
+.lk-level:disabled {
+  cursor: default;
+}
+
+.lk-level:disabled:not(.is-active) {
+  opacity: 0.55;
+}
+
+.lk-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(4px, 0.7cqw, 8px);
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.lk-auto {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid #ecd6a8;
+  background: #fdf3df;
+  color: #8a5f22;
+  font-size: clamp(10px, 0.55cqw + 0.35rem, 11px);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.lk-shuffle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 37px;
+  padding: 5px 12px;
+  border: 1px solid #cdbf9f;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fffdf6, #f4eedf);
+  color: #3a5a4b;
+  font-family: inherit;
+  font-size: clamp(12px, 0.66cqw + 0.42rem, 13.5px);
+  font-weight: 750;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: inset 0 1px 0 #fff, 0 2px 5px -3px rgba(60, 48, 26, 0.4);
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease,
+    opacity 0.16s ease, box-shadow 0.15s ease;
+}
+
+.lk-shuffle-icon {
+  display: inline-block;
+  color: #9a7431;
+  font-size: 1.12em;
+  line-height: 1;
+  transition: transform 0.32s ease;
+}
+
+.lk-shuffle:not(:disabled):hover {
+  border-color: #bfae87;
+  background: linear-gradient(180deg, #fffefb, #f8f1e1);
+  box-shadow: inset 0 1px 0 #fff, 0 4px 9px -5px rgba(60, 48, 26, 0.42);
+}
+
+.lk-shuffle:not(:disabled):hover .lk-shuffle-icon {
+  transform: rotate(-90deg);
+}
+
+.lk-shuffle:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.lk-shuffle:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* -------------------------------------------------------------- board area */
+.lk-board-area {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lk-board-frame {
+  --lk-gap: clamp(3px, 1.05cqw, 7px);
+  --lk-frame-pad: clamp(5px, 1.5cqw, 11px);
+  position: relative;
+  flex: 0 0 auto;
+  width: min(100%, 24rem);
+  height: auto;
+  aspect-ratio: 1;
+  padding: var(--lk-frame-pad);
+  border-radius: clamp(13px, 2.4cqw + 0.2rem, 24px);
+  background:
+    radial-gradient(120% 130% at 18% -8%, #3a765f 0%, transparent 55%),
+    radial-gradient(110% 130% at 100% 110%, #103326 0%, transparent 58%),
+    repeating-linear-gradient(118deg, transparent 0 9px, rgba(255, 248, 226, 0.035) 10px 11px),
+    linear-gradient(148deg, #2a5e4b 0%, #1d4a3b 52%, #153b2f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -2px 4px rgba(4, 22, 16, 0.55),
+    inset 0 0 0 1px rgba(244, 226, 174, 0.22),
+    0 1px 0 rgba(255, 250, 236, 0.75),
+    0 12px 24px -12px rgba(16, 40, 30, 0.65);
+  isolation: isolate;
+}
+
+.lk-board-frame::before {
+  content: "";
+  position: absolute;
+  inset: clamp(1px, 0.28cqw, 3px);
+  z-index: 0;
+  border-radius: inherit;
+  border: 1px solid rgba(243, 223, 170, 0.16);
+  pointer-events: none;
+}
+
+.lk-board {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--lk-cols, 8), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--lk-cols, 8), minmax(0, 1fr));
+  gap: var(--lk-gap);
+  container-type: inline-size;
+  container-name: lk-board;
+}
+
+/* ---------------------------------------------------------------- tile tones */
+.lk-stage [data-symbol="春"] { --lk-ink: #2f5a3a; --lk-soft: #edf6e2; --lk-edge: #a6c795; }
+.lk-stage [data-symbol="夏"] { --lk-ink: #8a2f1f; --lk-soft: #fdeee7; --lk-edge: #e0a995; }
+.lk-stage [data-symbol="秋"] { --lk-ink: #7a5016; --lk-soft: #fbf1dd; --lk-edge: #dfc088; }
+.lk-stage [data-symbol="冬"] { --lk-ink: #2a5377; --lk-soft: #eaf4fb; --lk-edge: #a5c4dc; }
+.lk-stage [data-symbol="梅"] { --lk-ink: #853149; --lk-soft: #fcebf0; --lk-edge: #e3a8b8; }
+.lk-stage [data-symbol="兰"] { --lk-ink: #4f3c80; --lk-soft: #f0ecfa; --lk-edge: #b7a9dc; }
+.lk-stage [data-symbol="竹"] { --lk-ink: #1c5d50; --lk-soft: #e7f5ee; --lk-edge: #98c9b9; }
+.lk-stage [data-symbol="菊"] { --lk-ink: #725c18; --lk-soft: #f9f2dd; --lk-edge: #d6c485; }
+.lk-stage [data-symbol="松"] { --lk-ink: #1f4d3c; --lk-soft: #e8f3ec; --lk-edge: #9ec3b0; }
+.lk-stage [data-symbol="鹤"] { --lk-ink: #2f5168; --lk-soft: #ecf3f7; --lk-edge: #a9c2d2; }
+.lk-stage [data-symbol="月"] { --lk-ink: #40427c; --lk-soft: #eeeffa; --lk-edge: #b6b8de; }
+.lk-stage [data-symbol="星"] { --lk-ink: #7c4a17; --lk-soft: #fcf0df; --lk-edge: #dfb988; }
+.lk-stage [data-symbol="风"] { --lk-ink: #1d5a62; --lk-soft: #e6f4f4; --lk-edge: #9bc8cc; }
+.lk-stage [data-symbol="雪"] { --lk-ink: #355a8a; --lk-soft: #edf3fb; --lk-edge: #aec5e0; }
+.lk-stage [data-symbol="云"] { --lk-ink: #54506e; --lk-soft: #f0eff6; --lk-edge: #bbb8cd; }
+.lk-stage [data-symbol="山"] { --lk-ink: #3e5a2f; --lk-soft: #eef3e3; --lk-edge: #b0c49b; }
+
+/* -------------------------------------------------------------------- cards */
+.lk-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--lk-edge, #d8c9a8);
+  border-radius: 22%;
+  color: var(--lk-ink, #28483b);
+  background:
+    radial-gradient(120% 100% at 22% 0%, rgba(255, 255, 255, 0.95) 0%, transparent 55%),
+    radial-gradient(120% 100% at 80% 108%, var(--lk-soft, #f4eedf) 0%, transparent 68%),
+    linear-gradient(158deg, #fffdf5 0%, #faf4e6 58%, #f0e8d5 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 0 0 2px rgba(255, 253, 242, 0.42),
+    inset 0 -3px 5px rgba(120, 88, 40, 0.14),
+    0 2px 0 #d2bf95,
+    0 5px 9px -6px rgba(6, 25, 18, 0.65);
+  font-family: var(--lk-glyph-font);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease,
+    filter 0.18s ease, opacity 0.18s ease;
+}
+
+.lk-card::before {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  z-index: 0;
+  border-radius: 16%;
+  border: 1px solid var(--lk-edge, rgba(160, 140, 100, 0.4));
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+.lk-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 20%;
+  right: 20%;
+  height: 2px;
+  z-index: 0;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(90deg, transparent, var(--lk-edge, #cdbb94), transparent);
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.lk-glyph {
+  position: relative;
+  z-index: 1;
+  display: block;
+  font-family: var(--lk-glyph-font);
+  font-size: clamp(1.05rem, 3.2cqw, 2.4rem);
+  font-size: calc(60cqw / var(--lk-cols, 8));
+  font-weight: 700;
+  line-height: 1;
+  transform: translateY(-0.02em);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.72);
+  pointer-events: none;
+}
+
+.lk-card-mark {
+  position: absolute;
+  top: 5%;
+  right: 8%;
+  z-index: 2;
+  font-size: clamp(7px, 2.1cqw, 11px);
+  line-height: 1;
+  color: #b8862e;
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  pointer-events: none;
+}
+
+.lk-card-mark::before {
+  content: "✦";
+}
+
+/* Empty cells: recessed slots in the forest tray. */
+.lk-card.is-empty {
+  border: 1px solid rgba(246, 229, 188, 0.06);
+  background: rgba(8, 28, 20, 0.26);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.24);
+  color: transparent;
+  cursor: default;
+  pointer-events: none;
+}
+
+.lk-card.is-empty::before,
+.lk-card.is-empty::after {
+  display: none;
+}
+
+.lk-card.is-empty .lk-glyph {
+  display: none;
+}
+
+/* Hint pair (from the shared “更多 → 提示” menu): warm pulsing gold halo. */
+.lk-card.is-hint {
+  z-index: 2;
+  border-color: #ffe2a2;
+  /* Static fallback so the hint pair still glows when animations are disabled
+     (prefers-reduced-motion); the pulse keyframes override this while running. */
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 0 0 0 2px rgba(255, 248, 220, 0.7),
+    0 0 0 2px #ffe3a6,
+    0 0 13px 3px rgba(255, 220, 140, 0.55),
+    0 6px 12px -6px rgba(6, 25, 18, 0.6);
+  animation: lk-hint-pulse 1.35s ease-in-out infinite;
+}
+
+.lk-card.is-hint .lk-card-mark {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.lk-card.is-hint .lk-glyph {
+  text-shadow: 0 0 10px rgba(255, 214, 130, 0.75), 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+@keyframes lk-hint-pulse {
+  0%, 100% {
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      inset 0 0 0 2px rgba(255, 248, 220, 0.7),
+      0 0 0 2px #ffe3a6,
+      0 0 13px 3px rgba(255, 220, 140, 0.55),
+      0 6px 12px -6px rgba(6, 25, 18, 0.6);
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      inset 0 0 0 2px rgba(255, 248, 220, 0.7),
+      0 0 0 3px #ffe9b4,
+      0 0 24px 7px rgba(255, 224, 150, 0.9),
+      0 6px 12px -6px rgba(6, 25, 18, 0.6);
+  }
+}
+
+/* Selected tile: lifted ivory piece with a confident gold ring. */
+.lk-card.is-selected {
+  z-index: 3;
+  border-color: #f3cd7e;
+  background:
+    radial-gradient(120% 100% at 22% 0%, #ffffff 0%, transparent 55%),
+    radial-gradient(120% 100% at 80% 108%, var(--lk-soft, #f4eedf) 0%, transparent 68%),
+    linear-gradient(158deg, #fffdf3 0%, #fff5d9 60%, #f6e7c2 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 0 0 0 2px rgba(255, 248, 220, 0.72),
+    0 0 0 3px #f6cf78,
+    0 0 0 6px rgba(246, 207, 120, 0.28),
+    0 0 20px 4px rgba(255, 214, 130, 0.55),
+    0 8px 14px -6px rgba(6, 25, 18, 0.6);
+  transform: translateY(-2px);
+}
+
+.lk-card.is-selected.is-hint {
+  animation: none;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 0 0 0 2px rgba(255, 248, 220, 0.76),
+    0 0 0 3px #f6cf78,
+    0 0 0 6px rgba(246, 207, 120, 0.32),
+    0 0 24px 7px rgba(255, 222, 150, 0.84),
+    0 8px 14px -6px rgba(6, 25, 18, 0.6);
+}
+
+.lk-card:not(.is-empty):not(:disabled):active {
+  transform: translateY(1px) scale(0.97);
+}
+
+.lk-card:disabled {
+  cursor: default;
+}
+
+.lk-card.is-dealing {
+  animation: lk-tile-in 0.46s cubic-bezier(0.2, 0.8, 0.25, 1.08) both;
+  animation-delay: calc(var(--lk-i, 0) * 14ms);
+}
+
+@keyframes lk-tile-in {
+  0% { opacity: 0; transform: translateY(7px) scale(0.86); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+
+/* ------------------------------------------------------------------- paths */
+.lk-path-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.lk-path-layer.is-showing {
+  opacity: 1;
+}
+
+.lk-path-glow {
+  stroke: rgba(255, 212, 122, 0.5);
+  stroke-width: 9px;
+  stroke-width: clamp(8px, 2.6cqw, 13px);
+}
+
+.lk-path-line {
+  stroke: #ffe9b4;
+  stroke-width: 3.2px;
+  stroke-width: clamp(3px, 0.9cqw, 4.4px);
+  stroke-dasharray: var(--lk-len, 100);
+  stroke-dashoffset: 0;
+  filter: drop-shadow(0 0 5px rgba(255, 206, 112, 0.95))
+    drop-shadow(0 0 12px rgba(255, 196, 90, 0.6));
+}
+
+.lk-path-dot {
+  fill: #fff7df;
+  stroke: #f0c46a;
+  stroke-width: 1.5;
+  opacity: 0;
+  filter: drop-shadow(0 0 5px rgba(255, 210, 120, 0.95));
+}
+
+.lk-path-layer.is-showing .lk-path-line {
+  animation: lk-path-draw 0.34s cubic-bezier(0.2, 0.72, 0.3, 1) both;
+}
+
+.lk-path-layer.is-showing .lk-path-glow {
+  animation: lk-path-glow 0.78s ease both;
+}
+
+.lk-path-layer.is-showing .lk-path-dot {
+  animation: lk-path-dot 0.42s ease both;
+}
+
+@keyframes lk-path-draw {
+  from { stroke-dashoffset: var(--lk-len, 100); }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes lk-path-glow {
+  0% { opacity: 0; }
+  22% { opacity: 1; }
+  70% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+@keyframes lk-path-dot {
+  0% { opacity: 0; }
+  30% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ------------------------------------------------------------------ ghosts */
+.lk-ghost-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lk-ghost {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--lk-edge, #d8c9a8);
+  border-radius: 22%;
+  color: var(--lk-ink, #28483b);
+  background:
+    radial-gradient(120% 100% at 22% 0%, #ffffff 0%, transparent 55%),
+    radial-gradient(120% 100% at 80% 108%, var(--lk-soft, #f4eedf) 0%, transparent 68%),
+    linear-gradient(158deg, #fffdf5 0%, #faf4e6 58%, #f0e8d5 100%);
+  box-shadow:
+    0 0 0 2px rgba(246, 207, 120, 0.6),
+    0 0 18px 5px rgba(255, 218, 140, 0.62),
+    0 6px 12px -5px rgba(0, 0, 0, 0.5);
+  font-family: var(--lk-glyph-font);
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  animation: lk-ghost-pop 0.46s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+@keyframes lk-ghost-pop {
+  0% { opacity: 1; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.13) rotate(2deg); }
+  100% { opacity: 0; transform: scale(0.52) translateY(-8px); }
+}
+
+/* ------------------------------------------------------- finish / pause veils */
+.lk-finish,
+.lk-pause {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--lk-frame-pad);
+  border-radius: inherit;
+  background:
+    radial-gradient(82% 82% at 50% 45%, rgba(20, 54, 41, 0.66), rgba(9, 29, 22, 0.84));
+  pointer-events: none;
+}
+
+.lk-finish {
+  z-index: 7;
+  animation: lk-finish-in 0.3s ease 0.5s both;
+}
+
+.lk-pause {
+  z-index: 8;
+  backdrop-filter: blur(1.5px);
+}
+
+@keyframes lk-finish-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.lk-finish-card,
+.lk-pause-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(2px, 0.55cqh, 6px);
+  max-width: 100%;
+  padding: clamp(10px, 2.2cqh, 20px) clamp(16px, 4.4cqw, 34px);
+  border: 1px solid rgba(243, 214, 150, 0.55);
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(255, 251, 236, 0.97), rgba(247, 234, 204, 0.95));
+  color: #274739;
+  text-align: center;
+  box-shadow:
+    0 14px 32px -10px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 #fff;
+}
+
+.lk-finish-seal {
+  display: grid;
+  place-items: center;
+  width: clamp(30px, 3cqh + 1.25rem, 46px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 26%, #ffe9b6, #e7bf6e 70%, #c9963f);
+  color: #5a3f12;
+  font-family: var(--lk-body-font);
+  font-size: clamp(0.9rem, 2.2cqh + 0.2rem, 1.25rem);
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 #fff8e3, 0 3px 8px -3px rgba(110, 75, 20, 0.55);
+}
+
+.lk-finish-seal.is-stopped {
+  background: radial-gradient(circle at 32% 26%, #f1eee2, #d7d2c2 70%, #b7b2a1);
+  color: #5c5b50;
+}
+
+.lk-finish-title,
+.lk-pause-title {
+  font-family: var(--display, "Palatino Linotype", "Noto Serif SC", "Songti SC", serif);
+  font-size: clamp(1.05rem, 1.2cqh + 0.62rem, 1.5rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  color: #234537;
+}
+
+.lk-finish-sub,
+.lk-pause-sub {
+  color: #6f6a53;
+  font-size: clamp(11px, 0.62cqh + 0.46rem, 12.5px);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.lk-pause-card {
+  border-color: rgba(243, 214, 150, 0.42);
+  background: linear-gradient(160deg, rgba(255, 251, 239, 0.95), rgba(245, 235, 213, 0.94));
+}
+
+.lk-pause-mark {
+  color: #a1772f;
+  font-size: clamp(9px, 1.3cqh + 0.1rem, 12px);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1;
+}
+
+/* -------------------------------------------------------------------- foot */
+.lk-foot {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 0.75cqh, 8px);
+  min-width: 0;
+}
+
+.lk-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-height: 2.85em;
+  margin: 0;
+  padding: clamp(5px, 0.8cqh, 9px) clamp(8px, 1.35cqw, 13px);
+  border: 1px solid #e2d8c2;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 254, 248, 0.94), rgba(250, 246, 234, 0.94));
+  color: #4f5f55;
+  font-size: clamp(11.5px, 0.52rem + 0.42cqw, 13.5px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  box-shadow: inset 0 1px 0 #ffffffcc;
+}
+
+.lk-feedback-mark {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 1.55em;
+  height: 1.55em;
+  margin-top: 0.08em;
+  border-radius: 50%;
+  background: #efe7d3;
+  color: #a1772f;
+  font-size: 0.78em;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.lk-feedback-mark::before {
+  content: "✦";
+}
+
+.lk-feedback-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.lk-feedback[data-tone="warn"] {
+  border-color: #e7c2a7;
+  background: linear-gradient(180deg, #fff8f2, #fcefe5);
+  color: #84421f;
+}
+
+.lk-feedback[data-tone="warn"] .lk-feedback-mark {
+  background: #b9643b;
+  color: #fff7ec;
+}
+
+.lk-feedback[data-tone="warn"] .lk-feedback-mark::before {
+  content: "!";
+}
+
+.lk-feedback[data-tone="good"] {
+  border-color: #cbdcc0;
+  background: linear-gradient(180deg, #fbfdf5, #f1f6e8);
+  color: #2f5a3d;
+}
+
+.lk-feedback[data-tone="good"] .lk-feedback-mark {
+  background: #3c7c62;
+  color: #f8f6e8;
+}
+
+.lk-feedback[data-tone="good"] .lk-feedback-mark::before {
+  content: "✓";
+}
+
+.lk-feedback[data-tone="win"] {
+  border-color: #c9b073;
+  background: linear-gradient(180deg, #fffaf0, #f9efd5);
+  color: #5c4515;
+}
+
+.lk-feedback[data-tone="win"] .lk-feedback-mark {
+  background: #b5802d;
+  color: #fff9ea;
+}
+
+.lk-feedback[data-tone="win"] .lk-feedback-mark::before {
+  content: "★";
+}
+
+.lk-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: clamp(5px, 0.72cqh, 8px) clamp(8px, 1.3cqw, 12px);
+  border: 1px dashed #d8b671;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fffaf0, #fcf3df);
+  color: #72521b;
+  font-size: clamp(11px, 0.48rem + 0.4cqw, 12.5px);
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+
+.lk-hint-mark {
+  flex: 0 0 auto;
+  color: #b5802d;
+  font-size: 0.85em;
+  line-height: 1.7;
+}
+
+.lk-hint-label {
+  flex: 0 0 auto;
+  color: #8b5f1c;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.lk-hint-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------ focus outlines */
+.lk-stage .lk-card:focus-visible {
+  outline: 2px solid #ffe6ae;
+  outline-offset: 2px;
+  z-index: 3;
+}
+
+.lk-stage .lk-level:focus-visible,
+.lk-stage .lk-shuffle:focus-visible,
+.lk-stage .lk-feedback:focus-visible {
+  outline: 2px solid #b57e2c;
+  outline-offset: 2px;
+}
+
+/* ----------------------------------------------------------- pointer polish */
+@media (hover: hover) {
+  .lk-card:not(.is-empty):not(:disabled):not(.is-selected):not(.is-hint):hover {
+    transform: translateY(-2px);
+    border-color: var(--lk-edge, #cdbb94);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      inset 0 0 0 2px rgba(255, 253, 242, 0.42),
+      inset 0 -3px 5px rgba(120, 88, 40, 0.14),
+      0 2px 0 #d2bf95,
+      0 9px 15px -6px rgba(6, 25, 18, 0.68);
+  }
+
+  .lk-card.is-hint:not(:disabled):hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* -------------------------------------------------------- responsive tuning */
+@container lk-stage (max-width: 23.5rem) {
+  .lk-heading {
+    display: none;
+  }
+
+  .lk-top {
+    justify-content: stretch;
+  }
+
+  .lk-stats {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .lk-stat {
+    min-width: 0;
+  }
+}
+
+@container lk-stage (max-width: 20.5rem) {
+  .lk-auto {
+    display: none;
+  }
+
+  .lk-level {
+    padding-inline: 8px;
+  }
+
+  .lk-shuffle {
+    padding-inline: 10px;
+  }
+}
+
+@container lk-stage (min-width: 34rem) {
+  .lk-layout {
+    max-width: 46rem;
+    gap: clamp(8px, 1.15cqh, 13px);
+    padding: clamp(10px, 1.6cqh, 18px) clamp(14px, 2.2cqw, 30px);
+  }
+
+  .lk-feedback {
+    min-height: 2.7em;
+  }
+
+  .lk-board-frame {
+    --lk-gap: clamp(4px, 0.62cqw, 8px);
+    --lk-frame-pad: clamp(7px, 1.1cqw, 13px);
+  }
+}
+
+@container lk-stage (max-height: 27rem) {
+  .lk-layout {
+    gap: 5px;
+    padding-block: 6px;
+  }
+
+  .lk-rule {
+    display: none;
+  }
+
+  .lk-title {
+    font-size: clamp(18px, 1.2cqh + 0.5rem, 22px);
+  }
+
+  .lk-stat {
+    padding-block: 3px;
+  }
+
+  .lk-level,
+  .lk-shuffle {
+    min-height: 34px;
+  }
+
+  .lk-feedback {
+    min-height: 0;
+    padding-block: 4px;
+    font-size: 12px;
+    line-height: 1.42;
+  }
+
+  .lk-hint {
+    padding-block: 4px;
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+
+  .lk-finish,
+  .lk-pause {
+    padding: 6px;
+  }
+
+  .lk-finish-card,
+  .lk-pause-card {
+    padding: 8px 14px;
+    gap: 2px;
+  }
+}
+
+@container lk-stage (max-height: 21rem) {
+  .lk-heading {
+    display: none;
+  }
+
+  .lk-top {
+    justify-content: stretch;
+  }
+
+  .lk-stats {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .lk-stat {
+    min-width: 0;
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: center;
+    gap: 4px;
+    padding-block: 2px;
+  }
+
+  .lk-stat-label {
+    font-size: 9.5px;
+  }
+
+  .lk-stat-value {
+    font-size: 14px;
+  }
+
+  .lk-board-frame {
+    --lk-gap: 3px;
+    --lk-frame-pad: 5px;
+  }
+}
+
+/* Wide stages (1366×768 desktop, landscape tablets) use a two-column
+   composition: a large square tray on the left, info + controls on the right.
+   This keeps 8×8 tiles comfortably above 40px even in short desktop windows. */
+@container lk-stage (min-width: 44rem) {
+  .lk-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(15.5rem, 24cqw, 19.5rem);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "board top"
+      "board toolbar"
+      "board foot";
+    align-content: stretch;
+    column-gap: clamp(16px, 2.4cqw, 32px);
+    row-gap: clamp(8px, 1.4cqh, 14px);
+    max-width: 62rem;
+    padding: clamp(10px, 1.7cqh, 18px) clamp(16px, 2.4cqw, 32px);
+  }
+
+  .lk-top {
+    grid-area: top;
+    flex-direction: column;
+    align-items: stretch;
+    gap: clamp(6px, 1.2cqh, 10px);
+  }
+
+  .lk-heading {
+    flex: 0 0 auto;
+  }
+
+  /* Sidebar title: a slightly taller line box keeps the CJK glyphs from being
+     shaved by the ellipsis overflow clip at intermediate desktop widths. */
+  .lk-title {
+    line-height: 1.3;
+  }
+
+  .lk-rule {
+    white-space: normal;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .lk-stats {
+    width: 100%;
+    display: grid;
+    /* The sidebar is only ~248–275px wide.  Two columns keep every label and
+       value readable; large desktops restore the single 4-across row below. */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 6px;
+  }
+
+  .lk-stat {
+    min-width: 0;
+    padding: 6px 4px;
+  }
+
+  .lk-stat-label {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+  }
+
+  .lk-stat-value {
+    font-size: 1.15rem;
+  }
+
+  .lk-toolbar {
+    grid-area: toolbar;
+    align-self: start;
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .lk-level {
+    padding-inline: 9px;
+  }
+
+  .lk-shuffle {
+    padding-inline: 11px;
+  }
+
+  .lk-board-area {
+    grid-area: board;
+    align-self: stretch;
+    height: 100%;
+  }
+
+  .lk-foot {
+    grid-area: foot;
+    align-self: start;
+  }
+
+  .lk-feedback {
+    min-height: 2.7em;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .lk-hint {
+    font-size: 11.5px;
+  }
+}
+
+/* Large wide stages (e.g. 1366×768) have a ~275px sidebar: four HUD cards fit
+   on one row as before, so keep that familiar desktop composition. */
+@container lk-stage (min-width: 71rem) and (min-height: 21.01rem) {
+  .lk-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+}
+
+/* Landscape phones and short wide windows (e.g. 844×390): the stage is only
+   ~246px tall and the ~248px sidebar is the tight dimension.  Keep the 2×2
+   HUD, fit the toolbar on one row, and let the hint replace the redundant
+   feedback line so nothing is squeezed, clipped or pushed outside the stage. */
+@container lk-stage (min-width: 44rem) and (max-height: 24rem) {
+  .lk-layout {
+    padding-block: 8px;
+    row-gap: 5px;
+    column-gap: clamp(14px, 2.2cqw, 24px);
+  }
+
+  .lk-top {
+    gap: 4px;
+  }
+
+  .lk-stats {
+    gap: 4px 6px;
+  }
+
+  .lk-stat {
+    padding-block: 4px;
+  }
+
+  .lk-toolbar {
+    row-gap: 4px;
+  }
+
+  .lk-levels {
+    padding: 2px;
+  }
+
+  .lk-level {
+    padding-inline: 7px;
+    font-size: 11.5px;
+  }
+
+  .lk-level-size {
+    font-size: 0.78em;
+  }
+
+  .lk-shuffle {
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+
+  .lk-tools {
+    gap: 4px;
+  }
+
+  .lk-auto {
+    padding-inline: 6px;
+    font-size: 10px;
+  }
+
+  .lk-foot {
+    gap: 4px;
+  }
+
+  .lk-feedback {
+    min-height: 0;
+    padding-block: 4px;
+    font-size: 11.5px;
+    line-height: 1.42;
+  }
+
+  .lk-hint {
+    padding-block: 4px;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  .lk-board-frame {
+    --lk-gap: 2.5px;
+    --lk-frame-pad: 4px;
+  }
+
+  /* The hint line already explains the hint; drop the redundant feedback
+     row so the sidebar never has to scroll or spill out of the stage. */
+  .lk-foot:has(.lk-hint:not([hidden])) .lk-feedback {
+    display: none;
+  }
+}
+
+/* Tiny portrait phones (320×568, 360×640): reclaim every spare vertical pixel
+   so an 8×8 board can keep ≥24px tiles in every state, and keep the HUD compact
+   (four columns, label above value, no overlap at ~265px wide). */
+@container lk-stage (max-width: 20rem) {
+  .lk-layout {
+    gap: 3px;
+    padding: 4px;
+  }
+
+  .lk-top {
+    justify-content: stretch;
+  }
+
+  .lk-stats {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .lk-stat {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    min-width: 0;
+    padding: 2px 2px;
+    border-radius: 8px;
+  }
+
+  .lk-stat-label {
+    font-size: 9px;
+    line-height: 1.15;
+    letter-spacing: 0.04em;
+  }
+
+  .lk-stat-value {
+    font-size: 14px;
+    line-height: 1.15;
+  }
+
+  .lk-levels {
+    padding: 2px;
+  }
+
+  .lk-level {
+    min-height: 32px;
+    padding-inline: 7px;
+    font-size: 11.5px;
+  }
+
+  .lk-level-size {
+    font-size: 0.78em;
+  }
+
+  .lk-shuffle {
+    min-height: 32px;
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+
+  .lk-board-frame {
+    --lk-gap: 2px;
+    --lk-frame-pad: 4px;
+  }
+
+  .lk-foot {
+    gap: 3px;
+  }
+
+  .lk-feedback {
+    min-height: 0;
+    padding: 4px 7px;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  .lk-hint {
+    padding: 3px 7px;
+    font-size: 10.5px;
+    line-height: 1.32;
+  }
+
+  /* In paused / finished states the veil + result bar already state what
+     happened; dropping the duplicate feedback row gives the board back the
+     height it needs to keep 8×8 tiles at ≥24px. */
+  .lk-stage.is-paused .lk-foot,
+  .lk-stage.is-finished .lk-foot {
+    display: none;
+  }
+
+  .lk-foot:has(.lk-hint:not([hidden])) .lk-feedback {
+    display: none;
+  }
+
+  .lk-finish-card,
+  .lk-pause-card {
+    gap: 2px;
+    padding: 8px 14px;
+  }
+}
+
+/* Tiny portrait phones: compact shared controls so the board is not squeezed
+   by the paused "继续游戏" button or the finished result card. */
+@media (max-width: 359px) {
+  .room-card:has(.lk-stage) .game-controls[data-state="active"] .primary {
+    min-height: 30px;
+    padding: 2px 14px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"] {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 0;
+    padding: 4px 8px;
+    border-radius: 12px;
+    animation: none;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"]::before {
+    inset-inline: 24%;
+    height: 2px;
+    opacity: 0.5;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"] .result {
+    gap: 6px;
+    font-size: 12.5px;
+    line-height: 1.3;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"] .result::before {
+    width: 20px;
+    font-size: 10px;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"] .game-input {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"] .game-input > .primary {
+    width: auto;
+    min-width: 0;
+    min-height: 30px;
+    padding: 3px 12px;
+    font-size: 12.5px;
+    line-height: 1.2;
+  }
+}
+
+/* Short landscape windows (e.g. 844×390): keep the shared paused button and
+   finished result bar on a compact single row so the stage keeps its height. */
+@media (max-height: 480px) {
+  .room-card:has(.lk-stage) .game-controls[data-state="active"] .primary {
+    min-height: 30px;
+    padding: 2px 16px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"] {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 0;
+    padding: 3px 12px;
+    border-radius: 12px;
+    animation: none;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"]::before {
+    inset-inline: 28%;
+    height: 2px;
+    opacity: 0.5;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"] .result {
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 760;
+    line-height: 1.35;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"] .result::before {
+    width: 22px;
+    font-size: 11px;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"] .game-input {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"] .game-input > .primary {
+    width: auto;
+    min-width: 0;
+    min-height: 30px;
+    padding: 3px 16px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+}
+
+/* --------------------------------------------------- desktop height stability
+   Mirrors the shared games.css treatment for the other custom stages so the
+   board keeps its height when the result bar replaces the paused button. */
+@media (min-width: 900px) and (min-height: 600px) {
+  .room-card:has(.lk-stage) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) 42px auto;
+  }
+
+  .room-card:has(.lk-stage) > .room-heading { grid-row: 1; }
+  .room-card:has(.lk-stage) > .game-view { grid-row: 2; }
+  .room-card:has(.lk-stage) > .game-controls { grid-row: 3; align-self: center; }
+  .room-card:has(.lk-stage) > .room-footer { grid-row: 4; }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"] {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 0;
+    padding: 3px 12px;
+    border-radius: 12px;
+    animation: none;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"]::before {
+    inset-inline: 28%;
+    height: 2px;
+    opacity: 0.5;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"] .result {
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 760;
+    line-height: 1.35;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"] .result::before {
+    width: 24px;
+    font-size: 12px;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"] .game-input {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+
+  .room-card:has(.lk-stage) .game-controls[data-state="finished"] .game-input > .primary {
+    min-width: 0;
+    min-height: 32px;
+    padding: 4px 18px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+}
+
+/* ---------------------------------------------------------- reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .lk-stage *,
+  .lk-stage *::before,
+  .lk-stage *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .lk-card.is-dealing {
+    opacity: 1;
+    transform: none;
+  }
+
+  .lk-path-layer.is-showing .lk-path-line {
+    stroke-dashoffset: 0 !important;
+  }
+
+  .lk-path-layer.is-showing .lk-path-glow {
+    opacity: 0;
+  }
+
+  .lk-path-layer.is-showing .lk-path-dot {
+    opacity: 1;
+  }
+
+  .lk-finish {
+    opacity: 1;
+  }
+
+  .lk-card:not(.is-empty):not(:disabled):hover,
+  .lk-card:not(.is-empty):not(:disabled):active {
+    transform: none !important;
+  }
+}

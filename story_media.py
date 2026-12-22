@@ -178,12 +178,14 @@ class WebStoryMedia:
         if not access.player_id or not isinstance(room_id, str) or type(index) is not int or index < 0:
             raise ActionError("请选择当前故事里的章节。", 400)
         room = self.service.plugin.state.rooms.get(access.scope)
-        if room and room.uid == room_id and room.player_id == access.player_id and room.game in INTERACTIVE_STORIES:
+        if (room and room.uid == room_id and room.player_id == access.player_id
+                and room.game in INTERACTIVE_STORIES and "workshop_web" not in room.data):
             data = room.data
         else:
             target = self.service.last_target(access)
             previous = target.last_room if target and target.last_player == access.player_id else {}
-            if previous.get("id") != room_id or previous.get("game") not in INTERACTIVE_STORIES:
+            if (previous.get("id") != room_id or previous.get("game") not in INTERACTIVE_STORIES
+                    or "chapters" not in previous.get("view", {})):
                 raise ActionError("这个章节已无法访问。", 404)
             data = previous["view"]
         chapters = data.get("chapters", [])
@@ -218,13 +220,15 @@ class WebStoryMedia:
         if not access.player_id or not isinstance(room_id, str) or not ROOM_ID.fullmatch(room_id):
             raise ActionError("请选择当前词题。", 400)
         room = self.service.plugin.state.rooms.get(access.scope)
-        if room and room.uid == room_id and room.player_id == access.player_id and room.game == "idiom_picture":
+        if (room and room.uid == room_id and room.player_id == access.player_id
+                and room.game == "idiom_picture" and "workshop_web" not in room.data):
             if create and room.phase != "playing":
                 raise ActionError("请继续答题后再生成图片。", 409)
             return room
         target = self.service.last_target(access)
         previous = target.last_room if target and target.last_player == access.player_id else {}
-        if not create and previous.get("id") == room_id and previous.get("game") == "idiom_picture":
+        if (not create and previous.get("id") == room_id and previous.get("game") == "idiom_picture"
+                and "workshop_checkpoint" not in previous.get("view", {})):
             return None
         raise ActionError("这个词题已无法访问。", 404)
 

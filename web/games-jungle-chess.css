@@ -1,0 +1,892 @@
+/* 斗兽棋（Jungle / Animal Chess）— standalone renderer styles.
+   Everything is scoped under .jc-stage (plus the short-landscape host rule at
+   the bottom, scoped with :has(.jc-stage), mirroring games-connect-four.css).
+   No external fonts, images or CDNs: the board, river, traps, dens and the
+   red/blue lacquer seals are all drawn with gradients, borders and shadows.
+
+   Palette: warm paper + deep forest-green frame, celadon river, amber traps,
+   vermilion (you, red) and lake-blue (companion) animal seals. */
+
+.jc-stage {
+  --jc-ink: #18362c;
+  --jc-ink-soft: #5d6f63;
+  --jc-green: #1e5040;
+  --jc-green-deep: #143c30;
+  --jc-cream: #fbf6e8;
+  --jc-paper: #f7f0dd;
+  --jc-gold: #c9973f;
+  --jc-gold-deep: #9a6c24;
+  --jc-gold-bright: #f3cf80;
+  --jc-red: #c64a32;
+  --jc-red-deep: #8d2b1c;
+  --jc-blue: #2f6d93;
+  --jc-blue-deep: #1c4560;
+  --jc-teal: #2c7a8c;
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  container-type: size;
+  container-name: jc-stage;
+  isolation: isolate;
+  color: var(--jc-ink);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.jc-stage *,
+.jc-stage *::before,
+.jc-stage *::after { box-sizing: border-box; }
+.jc-stage [hidden] { display: none !important; }
+.jc-stage button { font: inherit; color: inherit; }
+
+/* ------------------------------------------------------------------ layout */
+.jc-layout {
+  position: relative;
+  z-index: 0;
+  flex: 1 1 0;
+  width: 100%;
+  max-width: 52rem;
+  min-width: 0;
+  min-height: 0;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "hud" "board";
+  gap: clamp(5px, 1.3cqh, 10px);
+  padding: clamp(7px, 1.7cqh, 15px) clamp(7px, 1.9cqw, 16px);
+  border: 1px solid #e2dcc7;
+  border-radius: clamp(13px, 2.2cqw, 20px);
+  overflow: hidden;
+  color: var(--jc-ink);
+  background:
+    radial-gradient(90% 120% at 94% -10%, rgba(214, 176, 102, 0.28), transparent 56%),
+    radial-gradient(85% 100% at 0% 108%, rgba(72, 130, 111, 0.18), transparent 58%),
+    radial-gradient(60% 68% at 46% 45%, rgba(255, 253, 244, 0.92), transparent 74%),
+    repeating-linear-gradient(45deg, rgba(123, 103, 63, 0.035) 0 1px, transparent 1px 14px),
+    linear-gradient(155deg, #faf6ea 0%, #f1f2e4 56%, #e8ecdc 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 252, 0.94),
+    inset 0 0 0 6px rgba(255, 253, 245, 0.32),
+    0 6px 22px rgba(43, 58, 42, 0.08);
+}
+
+.jc-layout::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  z-index: 0;
+  border-radius: clamp(9px, 1.7cqw, 15px);
+  border: 1px solid rgba(166, 139, 81, 0.20);
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------- HUD */
+.jc-hud {
+  grid-area: hud;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 0.9cqh, 7px);
+}
+.jc-heading,
+.jc-players,
+.jc-status-row,
+.jc-last,
+.jc-legend { flex: 0 0 auto; min-width: 0; }
+
+.jc-heading { display: none; }
+.jc-eyebrow {
+  color: #9b7636;
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+.jc-title {
+  color: #183f33;
+  font-family: var(--display, "Palatino Linotype", "Noto Serif SC", "Songti SC", serif);
+  font-size: clamp(22px, 2.2cqw, 28px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  margin-top: 2px;
+}
+.jc-intro {
+  color: #5d7064;
+  font-size: clamp(11.5px, 1.05cqw, 13px);
+  line-height: 1.65;
+  margin-top: 2px;
+}
+
+/* ---- player plaques ---- */
+.jc-players {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.jc-player {
+  --jc-side: var(--jc-red);
+  --jc-side-deep: var(--jc-red-deep);
+  --jc-side-wash: #fbeee5;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid #e3dcc6;
+  border-radius: 12px;
+  background: linear-gradient(170deg, #fffdf5 0%, #f7f1e0 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 2px 5px -3px rgba(40, 50, 38, 0.25);
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+.jc-player[data-role="ai"] {
+  --jc-side: var(--jc-blue);
+  --jc-side-deep: var(--jc-blue-deep);
+  --jc-side-wash: #edf4f8;
+}
+.jc-player[data-role="human"].is-turn {
+  border-color: #d9a894;
+  background: linear-gradient(170deg, #fffdf6 0%, var(--jc-side-wash) 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(198, 74, 50, 0.22), 0 4px 10px -6px rgba(122, 58, 34, 0.4);
+}
+.jc-player[data-role="ai"].is-turn {
+  border-color: #a3c3d6;
+  background: linear-gradient(170deg, #fffdf6 0%, var(--jc-side-wash) 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(47, 109, 147, 0.22), 0 4px 10px -6px rgba(28, 69, 96, 0.4);
+}
+.jc-player.is-winner {
+  border-color: #d6b16c;
+  background: linear-gradient(170deg, #fffdf4 0%, #fbf0d5 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(201, 151, 63, 0.35), 0 4px 12px -6px rgba(122, 86, 26, 0.45);
+}
+.jc-player.is-loser { opacity: 0.72; }
+
+.jc-swatch {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: clamp(24px, 8.2cqw, 30px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-family: var(--display, "Palatino Linotype", "Noto Serif SC", "Songti SC", serif);
+  font-size: clamp(12px, 3.6cqw, 15px);
+  font-weight: 800;
+  color: #fff6e3;
+  line-height: 1;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.3),
+    0 2px 4px rgba(20, 35, 28, 0.35);
+}
+.jc-swatch.is-human { background: radial-gradient(circle at 34% 26%, #ffd8ad 0%, #df6444 38%, #ab3121 78%, #791d13 100%); }
+.jc-swatch.is-ai { background: radial-gradient(circle at 34% 26%, #d8effa 0%, #4a8eb5 38%, #2b6489 78%, #173f59 100%); }
+
+.jc-player-copy { display: flex; flex-direction: column; gap: 1px; flex: 1 1 auto; min-width: 0; }
+.jc-player-title { display: flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: wrap; }
+.jc-player-name {
+  color: #233c31;
+  font-size: clamp(12.5px, 3.7cqw, 14px);
+  font-weight: 760;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.jc-player-sub { display: none; color: #7a877b; font-size: clamp(9.5px, 2.7cqw, 11px); line-height: 1.35; white-space: nowrap; }
+.jc-player-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  color: #fff8e8;
+  font-size: clamp(8.5px, 2.5cqw, 10px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  background: linear-gradient(180deg, #2f6d55, #1e5040);
+}
+.jc-player-tag:empty { display: none; }
+.jc-player[data-role="human"] .jc-player-tag { background: linear-gradient(180deg, #c25c3f, #97301e); }
+.jc-player[data-role="ai"] .jc-player-tag { background: linear-gradient(180deg, #3f81a4, #20506e); }
+.jc-player.is-winner .jc-player-tag { background: linear-gradient(180deg, #d1a14e, #9b6c24); color: #fff9e8; }
+
+.jc-player-count {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  margin-left: auto;
+  color: var(--jc-side-deep);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.jc-player-count strong { font-size: clamp(17px, 5.4cqw, 21px); font-weight: 780; letter-spacing: -0.02em; }
+.jc-player-count small { font-size: clamp(9px, 2.6cqw, 10px); font-weight: 600; opacity: 0.65; }
+
+/* ---- status + meta ---- */
+.jc-status-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.jc-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: #22443a;
+  font-size: clamp(12px, 3.55cqw, 13.5px);
+  font-weight: 700;
+  line-height: 1.35;
+}
+.jc-status::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3d8a66;
+  box-shadow: 0 0 0 3px rgba(61, 138, 102, 0.16);
+}
+.jc-status[data-tone="thinking"] { color: #28536b; }
+.jc-status[data-tone="thinking"]::before { background: #3e84aa; box-shadow: 0 0 0 3px rgba(62, 132, 170, 0.18); animation: jc-pulse 1.3s ease-in-out infinite; }
+.jc-status[data-tone="pending"] { color: #7a5a1f; }
+.jc-status[data-tone="pending"]::before { background: #c9973f; box-shadow: 0 0 0 3px rgba(201, 151, 63, 0.2); animation: jc-pulse 1s ease-in-out infinite; }
+.jc-status[data-tone="win"] { color: #8a5b15; }
+.jc-status[data-tone="win"]::before { background: #d2a04a; box-shadow: 0 0 0 3px rgba(210, 160, 74, 0.22); }
+.jc-status[data-tone="loss"] { color: #365a70; }
+.jc-status[data-tone="loss"]::before { background: #3e84aa; box-shadow: 0 0 0 3px rgba(62, 132, 170, 0.18); }
+.jc-status[data-tone="paused"],
+.jc-status[data-tone="stopped"],
+.jc-status[data-tone="draw"],
+.jc-status[data-tone="done"],
+.jc-status[data-tone="idle"] { color: #6a6e5e; }
+.jc-status[data-tone="paused"]::before,
+.jc-status[data-tone="stopped"]::before,
+.jc-status[data-tone="draw"]::before,
+.jc-status[data-tone="done"]::before,
+.jc-status[data-tone="idle"]::before { background: #9a9a86; box-shadow: 0 0 0 3px rgba(154, 154, 134, 0.16); }
+.jc-meta { flex: 0 0 auto; display: inline-flex; align-items: baseline; gap: 3px; color: #7a877b; font-size: clamp(10px, 2.9cqw, 11px); line-height: 1; white-space: nowrap; }
+.jc-meta strong { color: #3a5147; font-size: clamp(12px, 3.5cqw, 13px); font-weight: 750; font-variant-numeric: tabular-nums; }
+
+.jc-last {
+  color: #77857a;
+  font-size: clamp(10px, 2.9cqw, 11.5px);
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 1.45em;
+}
+.jc-last.has-capture { color: #92543a; font-weight: 600; }
+.jc-last.is-flash { color: #a24f36; font-weight: 600; }
+.jc-eaten {
+  color: #8a6a3f;
+  font-size: clamp(10px, 2.9cqw, 11.5px);
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 1.45em;
+}
+.jc-eaten:empty { display: none; }
+.jc-legend { display: none; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.jc-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 6px;
+  border: 1px solid rgba(190, 166, 110, 0.4);
+  border-radius: 999px;
+  background: rgba(255, 252, 243, 0.75);
+  color: #6d5c3c;
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------- board */
+.jc-board-wrap {
+  grid-area: board;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  min-height: 0;
+  align-self: stretch;
+  justify-self: stretch;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  container-name: jc-wrap;
+}
+
+.jc-board-shell {
+  --jc-pad: clamp(4px, 1.4cqw, 9px);
+  position: relative;
+  z-index: 0;
+  width: min(100cqw, calc(100cqh * 7 / 9));
+  aspect-ratio: 7 / 9;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0;
+  container-type: size;
+  container-name: jc-board;
+  border-radius: clamp(10px, 2.4cqw, 17px);
+  background:
+    linear-gradient(150deg, rgba(255, 255, 255, 0.16), transparent 32%),
+    repeating-linear-gradient(135deg, rgba(255, 238, 196, 0.045) 0 2px, transparent 2px 7px),
+    linear-gradient(155deg, #4f7657 0%, #345a45 38%, #224436 72%, #1a372b 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 220, 0.42),
+    inset 0 0 0 1px rgba(15, 36, 28, 0.55),
+    inset 0 -3px 6px rgba(6, 20, 14, 0.5),
+    0 10px 22px -10px rgba(20, 42, 32, 0.55),
+    0 2px 4px rgba(20, 42, 32, 0.28);
+}
+
+.jc-board {
+  position: absolute;
+  inset: var(--jc-pad);
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(9, minmax(0, 1fr));
+  gap: clamp(1.5px, 0.55cqw, 3px);
+  border-radius: clamp(6px, 1.5cqw, 11px);
+}
+
+/* ---- cells ---- */
+.jc-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: clamp(3.5px, 1.05cqw, 7px);
+  color: inherit;
+  background: linear-gradient(180deg, #fcf7e9 0%, #f3ebd6 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(160, 133, 82, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 1px 2px rgba(53, 66, 45, 0.14);
+  font: inherit;
+  line-height: 1;
+  cursor: default;
+  touch-action: manipulation;
+  -webkit-appearance: none;
+  appearance: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background 0.18s ease, box-shadow 0.18s ease, outline-color 0.18s ease;
+}
+.jc-cell.is-alt { background: linear-gradient(180deg, #f8f1e0 0%, #efe6cf 100%); }
+.jc-cell[disabled] { opacity: 1; }
+.jc-stage .jc-cell:disabled { opacity: 1; cursor: default; }
+
+/* river: celadon tiles with layered wave lines */
+.jc-cell[data-zone="water"] {
+  background:
+    repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.15) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(298deg, rgba(8, 49, 61, 0.18) 0 1px, transparent 1px 12px),
+    linear-gradient(160deg, #5aa2af 0%, #3a8799 45%, #2a6f82 100%);
+  box-shadow:
+    inset 0 2px 4px rgba(8, 43, 54, 0.36),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 0 0 1px rgba(17, 73, 88, 0.5);
+}
+.jc-cell[data-zone="water"] .jc-mark { color: rgba(235, 252, 255, 0.55); text-shadow: 0 1px 1px rgba(8, 44, 56, 0.4); }
+
+/* traps: amber diagonal hatching with a "陷" watermark in the owner's ink */
+.jc-cell[data-zone="trap"] {
+  background:
+    repeating-linear-gradient(135deg, rgba(166, 100, 48, 0.26) 0 3px, rgba(166, 100, 48, 0) 3px 9px),
+    linear-gradient(160deg, #f8ebcd 0%, #efd9b0 55%, #e7c998 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(157, 104, 49, 0.42),
+    inset 0 2px 3px rgba(255, 255, 255, 0.55),
+    0 1px 2px rgba(53, 66, 45, 0.14);
+}
+.jc-cell[data-zone="trap"] .jc-mark { font-weight: 800; }
+.jc-cell[data-zone="trap"][data-owner="ai"] .jc-mark { color: rgba(44, 92, 123, 0.56); }
+.jc-cell[data-zone="trap"][data-owner="human"] .jc-mark { color: rgba(150, 66, 44, 0.56); }
+
+/* dens: lacquer seals with a dashed inner ring and a gold "穴" glyph */
+.jc-cell[data-zone="den"] {
+  background: radial-gradient(circle at 50% 42%, #9a4538 0%, #6b261f 55%, #41130f 100%);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(240, 208, 138, 0.8),
+    inset 0 3px 7px rgba(0, 0, 0, 0.45),
+    0 1px 2px rgba(40, 35, 20, 0.35);
+}
+.jc-cell[data-zone="den"][data-owner="ai"] {
+  background: radial-gradient(circle at 50% 42%, #3c738c 0%, #214a60 55%, #122f40 100%);
+}
+.jc-cell[data-zone="den"]::before {
+  content: "";
+  position: absolute;
+  inset: 11%;
+  z-index: 0;
+  border-radius: 50%;
+  border: 1px dashed rgba(246, 221, 166, 0.55);
+  pointer-events: none;
+}
+.jc-cell[data-zone="den"] .jc-mark {
+  color: #f3d896;
+  font-weight: 800;
+  font-size: clamp(15px, 5.6cqw, 26px);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  opacity: 0.96;
+}
+
+.jc-mark {
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -52%);
+  font-family: var(--display, "Palatino Linotype", "Noto Serif SC", "Songti SC", serif);
+  font-size: clamp(14px, 4.9cqw, 23px);
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+.jc-cell[data-zone="water"] .jc-mark { font-size: clamp(12px, 4cqw, 19px); }
+.jc-cell.has-piece .jc-mark { opacity: 0.3; }
+.jc-cell[data-zone="den"].has-piece .jc-mark { opacity: 0.16; }
+
+/* tiny in-cell coordinates: files on row 1, ranks on the left column */
+.jc-file,
+.jc-rank {
+  position: absolute;
+  z-index: 1;
+  color: rgba(77, 88, 63, 0.52);
+  font-size: clamp(7px, 2.05cqw, 10px);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
+.jc-file { top: 2px; right: 4px; }
+.jc-rank { bottom: 2px; left: 3px; }
+.jc-cell[data-zone="water"] .jc-file,
+.jc-cell[data-zone="water"] .jc-rank { color: rgba(244, 252, 255, 0.72); }
+.jc-cell[data-zone="den"] .jc-file,
+.jc-cell[data-zone="den"] .jc-rank { color: rgba(250, 235, 200, 0.7); }
+.jc-cell[data-zone="trap"] .jc-file,
+.jc-cell[data-zone="trap"] .jc-rank { color: rgba(120, 82, 40, 0.62); }
+
+/* ---- legal targets / selection ---- */
+.jc-cell::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  width: 24%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0.4);
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 36% 30%, #fff8e2 0%, #f1cf8a 40%, #c58d3d 100%);
+  box-shadow: 0 1px 3px rgba(70, 45, 10, 0.4), 0 0 0 2px rgba(255, 246, 220, 0.34);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.jc-cell.is-target { outline: 1.5px solid rgba(219, 173, 88, 0.9); outline-offset: -2px; z-index: 2; cursor: pointer; }
+.jc-cell.is-target::after { opacity: 1; transform: translate(-50%, -50%) scale(1); animation: jc-dot 1.4s ease-in-out infinite; }
+.jc-cell.is-capture-target { outline: 2px solid rgba(255, 206, 120, 0.96); outline-offset: -2px; z-index: 2; }
+.jc-cell.is-capture-target::after {
+  width: 74%;
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+  background: transparent;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 226, 158, 0.96),
+    0 0 0 1px rgba(120, 72, 20, 0.35),
+    0 0 12px 2px rgba(255, 205, 110, 0.55);
+  animation: jc-ring 1.3s ease-in-out infinite;
+}
+.jc-cell.is-source { cursor: pointer; }
+.jc-cell.is-selected {
+  z-index: 4;
+  outline: 2px solid #c9973f;
+  outline-offset: -2px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 248, 224, 0.72),
+    0 0 0 3px rgba(201, 151, 63, 0.24),
+    0 6px 12px -6px rgba(120, 80, 20, 0.55);
+}
+.jc-cell.is-selected .jc-piece { transform: translateY(-4%) scale(1.07); filter: drop-shadow(0 6px 5px rgba(40, 26, 8, 0.35)); }
+
+/* ---- last move ---- */
+.jc-cell.is-last-from { outline: 1.5px dashed rgba(201, 151, 63, 0.7); outline-offset: -2px; }
+.jc-cell.is-last-to { outline: 2px solid rgba(214, 169, 86, 0.95); outline-offset: -2px; z-index: 1; }
+.jc-cell.is-last-path {
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 226, 150, 0.6),
+    inset 0 0 12px rgba(255, 232, 170, 0.3),
+    inset 0 2px 4px rgba(8, 43, 54, 0.32);
+}
+.jc-cell.is-last-path .jc-mark { color: rgba(255, 240, 200, 0.85); }
+
+/* ---- trap debuff ---- */
+.jc-cell.is-debuffed { box-shadow: inset 0 0 0 1.5px rgba(185, 82, 45, 0.65), inset 0 2px 3px rgba(255, 255, 255, 0.4); }
+.jc-cell.is-debuffed .jc-piece { filter: saturate(0.72) brightness(0.94); }
+.jc-cell.is-debuffed .jc-piece::after {
+  content: "0";
+  position: absolute;
+  right: -5%;
+  top: -5%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 36%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 236, 200, 0.6);
+  background: radial-gradient(circle at 35% 30%, #ffd7a1, #c15632 60%, #8b2a18);
+  color: #fff7e4;
+  font-family: "Inter", "PingFang SC", sans-serif;
+  font-size: clamp(8px, 2.5cqw, 11px);
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 1px 2px rgba(40, 15, 5, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* ---- animal seals ---- */
+.jc-piece {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 84%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  line-height: 1;
+  pointer-events: none;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.18s ease;
+  will-change: transform;
+}
+.jc-piece::before {
+  content: "";
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 244, 214, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+}
+.jc-piece.is-human {
+  background: radial-gradient(circle at 34% 26%, #ffe0b4 0%, #f08a62 16%, #d75239 42%, #a83222 72%, #7e2016 100%);
+  box-shadow:
+    inset 0 2px 2px rgba(255, 245, 220, 0.55),
+    inset 0 -5px 8px rgba(70, 15, 8, 0.55),
+    inset 0 0 0 2px rgba(247, 206, 139, 0.5),
+    0 3px 6px rgba(33, 22, 8, 0.38),
+    0 1px 1px rgba(33, 22, 8, 0.45);
+}
+.jc-piece.is-ai {
+  background: radial-gradient(circle at 34% 26%, #e2f3ff 0%, #8dc5e2 16%, #4a8bb0 42%, #2c668b 72%, #1a435f 100%);
+  box-shadow:
+    inset 0 2px 2px rgba(240, 250, 255, 0.5),
+    inset 0 -5px 8px rgba(8, 29, 46, 0.55),
+    inset 0 0 0 2px rgba(240, 215, 160, 0.5),
+    0 3px 6px rgba(33, 22, 8, 0.38),
+    0 1px 1px rgba(33, 22, 8, 0.45);
+}
+.jc-piece-char {
+  position: relative;
+  z-index: 1;
+  color: #fff6e0;
+  font-family: var(--display, "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", serif);
+  font-size: clamp(16px, 6.6cqw, 30px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+  text-shadow: 0 1px 1px rgba(40, 15, 5, 0.55), 0 2px 3px rgba(30, 10, 0, 0.35);
+  transform: translateY(-2%);
+  pointer-events: none;
+}
+.jc-piece.is-ai .jc-piece-char { color: #f4fbff; }
+
+.jc-piece.is-arriving { animation: jc-arrive 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.jc-piece.is-arriving.is-debuffed { animation: jc-arrive 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* locked board: a quiet hint that the companion is thinking */
+.jc-stage.is-pending .jc-board,
+.jc-stage.is-opponent-turn .jc-board { cursor: progress; }
+
+/* ------------------------------------------------------------------ motion */
+@keyframes jc-pulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+@keyframes jc-dot {
+  0%, 100% { opacity: 0.7; transform: translate(-50%, -50%) scale(0.84); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+}
+@keyframes jc-ring {
+  0%, 100% {
+    box-shadow: inset 0 0 0 2px rgba(255, 226, 158, 0.9), 0 0 0 1px rgba(120, 72, 20, 0.35), 0 0 8px 1px rgba(255, 205, 110, 0.4);
+  }
+  50% {
+    box-shadow: inset 0 0 0 2px rgba(255, 240, 200, 1), 0 0 0 1px rgba(120, 72, 20, 0.4), 0 0 14px 4px rgba(255, 205, 110, 0.65);
+  }
+}
+
+@keyframes jc-arrive {
+  0% { transform: scale(0.72); opacity: 0.35; }
+  60% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* ---------------------------------------------------------- pointer modes */
+@media (hover: hover) {
+  .jc-cell.is-source:hover,
+  .jc-cell.is-target:hover {
+    box-shadow:
+      inset 0 0 0 1.5px rgba(201, 151, 63, 0.78),
+      inset 0 1px 0 rgba(255, 255, 255, 0.8),
+      0 2px 6px rgba(80, 58, 20, 0.22);
+  }
+  .jc-cell.is-source:hover .jc-piece { transform: translateY(-3%); }
+  .jc-cell.is-source.is-selected:hover .jc-piece { transform: translateY(-4%) scale(1.07); }
+  .jc-cell.is-target:hover::after { opacity: 1; }
+}
+@media (pointer: coarse) {
+  .jc-last { padding-block: 1px; }
+}
+
+.jc-cell:focus-visible {
+  outline: 2px solid #ffd88a;
+  outline-offset: -3px;
+  z-index: 5;
+}
+
+/* ---------------------------------------------------- wide: board + HUD rail */
+@container jc-stage (min-width: 40rem) {
+  .jc-layout {
+    grid-template-columns: clamp(11rem, 22cqw, 14.5rem) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "hud board";
+    column-gap: clamp(12px, 1.8cqw, 24px);
+    row-gap: 0;
+    align-items: stretch;
+    padding: clamp(10px, 1.9cqh, 16px) clamp(12px, 1.8cqw, 20px);
+  }
+  .jc-hud { justify-content: center; gap: clamp(7px, 1.5cqh, 12px); }
+  .jc-heading { display: block; }
+  .jc-players { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .jc-player { padding: 7px 9px; gap: 8px; border-radius: 14px; }
+  .jc-player-sub { display: block; }
+  .jc-swatch { width: clamp(28px, 2.4cqw, 36px); font-size: clamp(13px, 1.1cqw, 16px); }
+  .jc-player-name { font-size: clamp(13px, 1.1cqw, 15px); }
+  .jc-player-count strong { font-size: clamp(19px, 1.65cqw, 23px); }
+  .jc-status-row { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .jc-status { font-size: clamp(13px, 1.12cqw, 15px); }
+  .jc-meta { font-size: 11px; }
+  .jc-meta strong { font-size: 13px; }
+  .jc-last { white-space: normal; overflow: visible; text-overflow: clip; font-size: clamp(11px, 0.95cqw, 12px); line-height: 1.55; min-height: 0; }
+  .jc-eaten { white-space: normal; overflow: visible; text-overflow: clip; font-size: clamp(11px, 0.95cqw, 12px); line-height: 1.55; min-height: 0; }
+  .jc-legend { display: flex; }
+}
+
+@container jc-stage (min-width: 40rem) and (max-height: 28rem) {
+  .jc-layout { padding-block: 10px; }
+  .jc-hud { gap: 6px; }
+  .jc-intro { display: none; }
+  .jc-legend { display: none; }
+  .jc-player { padding-block: 5px; }
+}
+
+@container jc-stage (min-width: 40rem) and (max-height: 22rem) {
+  .jc-eyebrow { display: none; }
+  .jc-last { display: none; }
+  .jc-eaten { display: none; }
+  .jc-title { font-size: clamp(18px, 1.8cqw, 22px); }
+  .jc-hud { gap: 5px; }
+}
+
+/* ------------------------------------------- narrow: compact HUD above board */
+@container jc-stage (max-width: 39.99rem) {
+  .jc-heading { display: none; }
+  .jc-legend { display: none; }
+  .jc-stage.is-finished .jc-eaten { display: none; }
+}
+@container jc-stage (max-width: 39.99rem) and (max-height: 33rem) {
+  .jc-last { display: none; }
+  .jc-layout { padding: 7px 8px; gap: 5px; }
+  .jc-hud { gap: 4px; }
+  .jc-player { padding-block: 4px; }
+}
+@container jc-stage (max-width: 39.99rem) and (max-height: 25rem) {
+  .jc-player-sub { display: none; }
+  .jc-swatch { width: 22px; font-size: 12px; }
+  .jc-player-name { font-size: 12px; }
+  .jc-status { font-size: 11.5px; }
+}
+
+/* -------------------------------------------------------- reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .jc-stage *,
+  .jc-stage *::before,
+  .jc-stage *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .jc-piece.is-arriving { animation: none !important; transform: none !important; }
+  .jc-cell.is-target::after { opacity: 1; transform: translate(-50%, -50%) scale(1); animation: none !important; }
+  .jc-cell.is-capture-target::after { animation: none !important; }
+  .jc-status::before { animation: none !important; }
+  .jc-cell.is-source:hover .jc-piece { transform: none; }
+}
+
+/* ------------------------------------------------- short landscape windows
+   844×390 and similar: the room card turns into board + compact right rail
+   (same pattern as games-connect-four.css), and the stage switches to a
+   two-column HUD + board layout so the seven files stay tappable. */
+@media (min-width: 620px) and (max-height: 510px) {
+  .room-card:has(.jc-stage) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max(125px, 28%);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .room-card:has(.jc-stage) .room-heading { grid-column: 2; grid-row: 1; align-items: stretch; flex-direction: column; }
+  .room-card:has(.jc-stage) .room-title { grid-template-columns: auto minmax(0, 1fr); }
+  .room-card:has(.jc-stage) .phase { grid-column: 2; justify-self: start; }
+  .room-card:has(.jc-stage) .room-tools { justify-content: start; }
+  .room-card:has(.jc-stage) .actions-menu { inset-inline: 0 auto; }
+  .room-card:has(.jc-stage) .game-view { grid-column: 1; grid-row: 1 / -1; min-height: 0; }
+  .room-card:has(.jc-stage) .game-controls { grid-column: 2; grid-row: 2; }
+  .room-card:has(.jc-stage) .room-footer { grid-column: 2; grid-row: 4; flex-direction: column; }
+  @container jc-stage (min-width: 24rem) and (max-height: 24rem) {
+    .jc-layout {
+      grid-template-columns: clamp(8.25rem, 26cqw, 11.5rem) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-areas: "hud board";
+      column-gap: clamp(8px, 1.8cqw, 14px);
+      row-gap: 0;
+      padding: 7px 9px;
+      border-radius: 15px;
+      max-width: none;
+    }
+    .jc-layout::before { inset: 4px; border-radius: 11px; }
+    .jc-heading { display: block; }
+    .jc-eyebrow, .jc-intro, .jc-legend, .jc-last { display: none; }
+    .jc-title { font-size: clamp(16px, 2.2cqw, 20px); line-height: 1.2; margin-top: 0; }
+    .jc-hud { justify-content: center; gap: 5px; }
+    .jc-players { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .jc-player { padding: 4px 7px; gap: 6px; border-radius: 10px; }
+    .jc-swatch { width: 22px; font-size: 12px; }
+    .jc-player-name { font-size: 12px; }
+    .jc-player-sub { display: none; }
+    .jc-player-count strong { font-size: 17px; }
+    .jc-player-tag { height: 15px; font-size: 9px; }
+    .jc-status-row { flex-direction: column; align-items: flex-start; gap: 0; }
+    .jc-status { font-size: 12px; line-height: 1.35; }
+    .jc-meta { font-size: 10px; }
+    .jc-meta strong { font-size: 12px; }
+  }
+}
+
+/* --------------------------------------- compact shared result / pause bars
+   task-45 QA follow-up (320×568 & 1366×768):
+   The shared result card and the paused "继续游戏" button sit below the stage
+   and used to shrink the board (m320: 27.3 → 17.1px cells; d1366: 48.5 → 35.5).
+   Scoped to a room that contains `.jc-stage`, when not in the short-landscape
+   two-column room layout:
+     · the footer shortcut yields its row while the shared controls are visible
+       (the same result / paused hint stays in #game-controls and chat);
+     · the finished bar becomes one compact row (≈40px instead of 108–113px);
+     · the paused button is a little shorter on phones only.
+   Net effect: the board keeps its playing-state size in paused and terminal
+   states too, with no extra scrolling and no horizontal overflow. */
+@media (max-width: 619px), (min-height: 511px) {
+  .room-card:has(.jc-stage) #game-controls:not([hidden]) ~ .room-footer { display: none; }
+
+  .room-card:has(.jc-stage) .game-controls[data-state="finished"] {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 12px;
+    min-height: 0;
+    padding: 3px 12px;
+    border-radius: 12px;
+  }
+  .room-card:has(.jc-stage) .game-controls[data-state="finished"] .game-input {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: auto;
+  }
+  .room-card:has(.jc-stage) .game-controls[data-state="finished"] .result {
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 7px;
+    font-size: clamp(13px, 1.4vw, 15px);
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  .room-card:has(.jc-stage) .game-controls[data-state="finished"] .result::before {
+    width: 22px;
+    font-size: 11px;
+  }
+  .room-card:has(.jc-stage) .game-controls[data-state="finished"] .game-input > .primary {
+    min-width: 0;
+    min-height: 32px;
+    padding: 3px 16px;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+}
+
+/* On phones the shared "处理中" chip stacks above "更多" in the heading and
+   costs ~23px exactly when the companion is thinking.  The stage already says
+   "伙伴正在思考下一步…" and marks the board busy, so drop the duplicate chip
+   there and let the board keep its size while the AI replies. */
+@media (max-width: 550px) {
+  .room-card:has(.jc-stage) .room-tools .thinking { display: none; }
+  .room-card:has(.jc-stage) .game-controls[data-state="active"] .game-input > .primary {
+    min-height: 34px;
+    padding-block: 3px;
+    font-size: 13px;
+  }
+  /* A chat preview next to the game-moment shortcut makes the stacked footer
+     70px tall.  Keep both shortcuts on one compact row so the m320 board
+     still gets ~27px cells after the player has chatted. */
+  .room-card:has(.jc-stage) .room-footer:has(#chat-preview:not([hidden])) { flex-direction: row; gap: 4px; }
+  .room-card:has(.jc-stage) .room-footer:has(#chat-preview:not([hidden])) button {
+    min-height: 30px;
+    padding: 2px 7px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .room-card:has(.jc-stage) .room-footer:has(#chat-preview:not([hidden])) .footer-label {
+    padding-inline: 5px;
+    font-size: 10px;
+  }
+}
+
+/* Tiny boards (m320): absolute file/rank captions are covered by the seals at
+   ~27px cells, so keep the coordinates in aria-labels only and shrink the
+   river/trap/den watermarks a little to keep the tiles calm. */
+@container jc-board (max-width: 14.5rem) {
+  .jc-file,
+  .jc-rank { display: none; }
+  .jc-mark { font-size: clamp(9px, 5.2cqw, 13px); }
+  .jc-cell[data-zone="water"] .jc-mark { font-size: clamp(8px, 4.4cqw, 11px); }
+  .jc-cell[data-zone="den"] .jc-mark { font-size: clamp(11px, 5.8cqw, 14px); }
+}

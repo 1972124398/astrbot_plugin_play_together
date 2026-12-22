@@ -1,0 +1,1391 @@
+/* 记忆对决 (Memory Duel) — standalone stylesheet.  Every rule is scoped under
+   .md-stage (plus its .game-view host); no external fonts, images or CDNs.
+   Palette: warm ivory paper, deep lacquer green, brass/gold (seat 0) and
+   jade (seat 1) accents.  Layout: side rail + 4×4 tray on wide stages, HUD
+   above the tray on narrow phones, a compact rail on short landscape windows. */
+
+.md-stage {
+  --md-ink: #1d3a31;
+  --md-green: #1e5040;
+  --md-green-deep: #143a2f;
+  --md-gold: #c39a45;
+  --md-gold-soft: #f1dfb4;
+  --md-seat0: #b98232;
+  --md-seat0-ink: #6d4713;
+  --md-seat0-soft: #f7ecd6;
+  --md-seat0-ring: rgba(185, 130, 50, 0.28);
+  --md-seat0-glow: rgba(170, 118, 42, 0.24);
+  --md-seat1: #2f7b6d;
+  --md-seat1-ink: #1d5046;
+  --md-seat1-soft: #e5f2ed;
+  --md-seat1-ring: rgba(47, 123, 109, 0.26);
+  --md-seat1-glow: rgba(39, 108, 96, 0.22);
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  isolation: isolate;
+  container-type: size;
+  container-name: md-stage;
+  color: var(--md-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The query container is .md-stage; the visual panel / layout grid is its
+   child so container queries can restyle it (a container cannot style itself). */
+.md-layout {
+  position: relative;
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "side" "board";
+  gap: clamp(5px, 1.2cqh, 11px);
+  padding: clamp(8px, 2vw, 20px);
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--md-ink);
+  border: 1px solid #e4e0cc;
+  border-radius: 18px;
+  background:
+    radial-gradient(92% 120% at 92% -12%, rgba(214, 180, 112, 0.30), transparent 56%),
+    radial-gradient(84% 102% at 3% 112%, rgba(72, 130, 111, 0.20), transparent 58%),
+    radial-gradient(58% 68% at 50% 42%, rgba(255, 253, 244, 0.94), transparent 74%),
+    repeating-linear-gradient(45deg, rgba(123, 103, 63, 0.04) 0 1px, transparent 1px 14px),
+    linear-gradient(155deg, #faf6eb 0%, #f1f2e4 56%, #e8ecdc 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 252, 0.94),
+    inset 0 0 0 6px rgba(255, 253, 245, 0.32),
+    0 6px 22px rgba(43, 58, 42, 0.08);
+}
+
+.md-layout::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 0;
+  border-radius: 13px;
+  border: 1px solid rgba(166, 139, 81, 0.20);
+  pointer-events: none;
+}
+
+.md-stage *,
+.md-stage *::before,
+.md-stage *::after {
+  box-sizing: border-box;
+}
+
+.md-stage [hidden] {
+  display: none !important;
+}
+
+.md-stage button {
+  font: inherit;
+}
+
+/* ------------------------------------------------------------------ side */
+.md-side {
+  grid-area: side;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 0.9cqh, 10px);
+}
+
+.md-head {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.md-eyebrow {
+  display: none;
+  margin: 0;
+  color: #8a6a2d;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.md-title {
+  display: none;
+  margin: 0;
+  color: #1b3d31;
+  font-family: var(--display, "Iowan Old Style", "Palatino Linotype", "Songti SC", "STSong", "SimSun", serif);
+  font-size: clamp(20px, 2.1cqw, 25px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+.md-intro {
+  display: none;
+  margin: 0;
+  color: #5d6a5c;
+  font-size: 12.5px;
+  line-height: 1.62;
+}
+
+/* --------------------------------------------------------------- players */
+.md-players {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(5px, 0.9cqw, 9px);
+  min-width: 0;
+}
+
+.md-player {
+  --md-accent: var(--md-seat0);
+  --md-accent-ink: var(--md-seat0-ink);
+  --md-accent-soft: var(--md-seat0-soft);
+  --md-accent-ring: var(--md-seat0-ring);
+  --md-accent-glow: var(--md-seat0-glow);
+  position: relative;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1.1cqw, 10px);
+  padding: clamp(5px, 1.1cqh, 9px) clamp(8px, 1.3cqw, 12px) clamp(5px, 1.1cqh, 9px) clamp(10px, 1.5cqw, 13px);
+  overflow: hidden;
+  border: 1px solid rgba(187, 169, 126, 0.46);
+  border-radius: 13px;
+  background: linear-gradient(160deg, rgba(255, 253, 246, 0.96), rgba(250, 246, 233, 0.88));
+  box-shadow:
+    0 6px 18px rgba(75, 62, 30, 0.07),
+    inset 0 1px 0 rgba(255, 255, 250, 0.88);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease, transform 0.25s ease;
+}
+
+.md-player[data-seat="1"] {
+  --md-accent: var(--md-seat1);
+  --md-accent-ink: var(--md-seat1-ink);
+  --md-accent-soft: var(--md-seat1-soft);
+  --md-accent-ring: var(--md-seat1-ring);
+  --md-accent-glow: var(--md-seat1-glow);
+}
+
+.md-player::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 24%;
+  bottom: 24%;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--md-accent);
+  opacity: 0.42;
+  transition: opacity 0.25s ease, top 0.25s ease, bottom 0.25s ease;
+}
+
+.md-player.is-turn {
+  border-color: var(--md-accent);
+  background: linear-gradient(160deg, #fffdf7 0%, var(--md-accent-soft) 100%);
+  box-shadow:
+    0 0 0 2px var(--md-accent-ring),
+    0 8px 20px var(--md-accent-glow),
+    inset 0 1px 0 rgba(255, 255, 250, 0.92);
+}
+
+.md-player.is-turn::before {
+  opacity: 1;
+  top: 14%;
+  bottom: 14%;
+}
+
+.md-player.is-winner {
+  border-color: #c79b45;
+  background: linear-gradient(160deg, #fffcf1 0%, #f9edcf 100%);
+  box-shadow:
+    0 0 0 2px rgba(199, 155, 69, 0.28),
+    0 8px 20px rgba(183, 136, 49, 0.22),
+    inset 0 1px 0 rgba(255, 255, 250, 0.95);
+}
+
+.md-player-swatch {
+  flex: 0 0 auto;
+  width: clamp(22px, 2.6cqw, 30px);
+  aspect-ratio: 1;
+  border-radius: 34%;
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.62), transparent 46%),
+    linear-gradient(150deg, var(--md-accent) 0%, var(--md-accent-ink) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 250, 234, 0.42),
+    inset 0 -2px 4px rgba(20, 40, 30, 0.28),
+    0 2px 5px rgba(50, 46, 28, 0.22);
+  position: relative;
+}
+
+.md-player-swatch::after {
+  content: "";
+  position: absolute;
+  inset: 28%;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 250, 234, 0.66);
+}
+
+.md-player-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.md-player-name-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.md-player-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #233c33;
+  font-size: clamp(13px, 1.34cqw, 15px);
+  font-weight: 760;
+  line-height: 1.3;
+}
+
+.md-player-self {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--md-accent);
+  color: #fffdf4;
+  font-size: 9.5px;
+  font-weight: 750;
+  line-height: 1.55;
+  letter-spacing: 0.02em;
+}
+
+.md-player-order {
+  flex: 0 0 auto;
+  color: #8a815f;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.md-player-tag {
+  min-height: 1.4em;
+  overflow: hidden;
+  color: #7a7c6a;
+  font-size: 11px;
+  font-weight: 620;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.md-player-tag:empty {
+  display: none;
+}
+
+.md-player.is-turn .md-player-tag {
+  color: var(--md-accent-ink);
+  font-weight: 750;
+}
+
+.md-player.is-winner .md-player-tag {
+  color: #7a5514;
+  font-weight: 760;
+}
+
+.md-player.is-mine:not(.is-turn):not(.is-winner) .md-player-tag {
+  color: #6f7464;
+}
+
+.md-player-score {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  color: var(--md-green);
+}
+
+.md-player-number {
+  font-size: clamp(21px, 2.5cqw, 30px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.md-player-unit {
+  color: #8a8f7d;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- status */
+.md-status {
+  margin: 0;
+  padding: 1px 2px;
+  min-height: 2.9em;
+  color: #3a4c42;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.md-status[data-tone="playing"] {
+  color: #1c4b3c;
+  font-weight: 650;
+}
+
+.md-status[data-tone="hold"] {
+  color: #9a4632;
+  font-weight: 650;
+}
+
+.md-status[data-tone="result"] {
+  color: #6c4a12;
+  font-weight: 700;
+}
+
+.md-status[data-tone="spectating"] {
+  color: #2f5d7a;
+}
+
+.md-status[data-tone="paused"] {
+  color: #7a5526;
+}
+
+.md-status[data-tone="pending"],
+.md-status[data-tone="thinking"] {
+  color: #5a6252;
+}
+
+.md-status:focus {
+  outline: none;
+}
+
+.md-status:focus-visible {
+  outline: 2px solid #367761;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.md-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid rgba(193, 156, 74, 0.45);
+  border-radius: 10px;
+  background: linear-gradient(150deg, #fff9e7, #fbf1d8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68), 0 4px 12px rgba(145, 112, 44, 0.09);
+  color: #6b5117;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.md-hint-label {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(193, 156, 74, 0.22);
+  color: #84601a;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.75;
+  letter-spacing: 0.05em;
+}
+
+.md-hint-text {
+  min-width: 0;
+}
+
+/* -------------------------------------------------------------- progress */
+.md-progress {
+  min-width: 0;
+  padding: 2px 2px 0;
+}
+
+.md-progress-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.md-progress-title {
+  color: #6c6852;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.md-progress-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  color: var(--md-green);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.md-progress-count strong {
+  font-size: clamp(19px, 2cqw, 25px);
+  font-weight: 780;
+  letter-spacing: -0.01em;
+}
+
+.md-progress-total {
+  color: #8a907e;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.md-progress-track {
+  height: 5px;
+  margin-top: 5px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: #e7e3d0;
+  box-shadow: inset 0 1px 2px rgba(86, 72, 38, 0.12);
+}
+
+.md-progress-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #356f58 0%, #6b9c69 68%, #c9a455 100%);
+  box-shadow: 0 0 8px rgba(107, 156, 105, 0.35);
+  transition: width 0.42s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.md-pips {
+  display: none;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.md-pip {
+  flex: 1 1 0;
+  min-width: 0;
+  aspect-ratio: 1;
+  max-width: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px dashed #cec6aa;
+  background: #f3efe1;
+  color: #a9a487;
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "SimSun", serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  transition: background 0.32s ease, border-color 0.32s ease, color 0.32s ease, transform 0.32s ease;
+}
+
+.md-pip-glyph {
+  display: block;
+  transform: translateY(0.02em);
+}
+
+.md-pip.is-filled {
+  border-style: solid;
+  border-color: var(--face-tint, #6f9f5a);
+  background: var(--face-soft, #eff6e5);
+  color: var(--face-ink, #2f5a3a);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 252, 0.65),
+    0 1px 3px rgba(69, 56, 25, 0.12);
+  transform: scale(1.04);
+}
+
+.md-meta {
+  display: none;
+  margin: 0;
+  padding: 0 2px;
+  color: #858873;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+.md-tip {
+  display: none;
+  margin: 0;
+  padding: 0 2px;
+  color: #7c806c;
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+/* ----------------------------------------------------------------- board */
+.md-board-wrap {
+  grid-area: board;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  container-name: md-board;
+}
+
+.md-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: clamp(6px, 1.7cqh, 11px);
+  width: min(100%, 88cqh, 544px);
+  aspect-ratio: 4 / 4.5;
+  max-height: 100%;
+  padding: clamp(8px, 1.9cqh, 14px);
+  border-radius: clamp(15px, 2.4cqw, 24px);
+  background:
+    radial-gradient(120% 90% at 50% -10%, rgba(255, 236, 186, 0.20), transparent 55%),
+    radial-gradient(90% 80% at 50% 112%, rgba(7, 26, 21, 0.55), transparent 62%),
+    repeating-linear-gradient(45deg, rgba(244, 224, 170, 0.05) 0 1px, transparent 1px 10px),
+    linear-gradient(160deg, #2c5b4e 0%, #1d463b 48%, #15382f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 214, 0.28),
+    inset 0 0 0 4px rgba(11, 34, 27, 0.42),
+    inset 0 0 0 5px rgba(236, 211, 152, 0.20),
+    0 14px 30px -12px rgba(16, 44, 35, 0.55),
+    0 4px 10px rgba(16, 44, 35, 0.25);
+}
+
+.md-board::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: inherit;
+  border: 1px solid rgba(236, 211, 152, 0.18);
+  pointer-events: none;
+}
+
+.md-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  container-type: size;
+  perspective: 950px;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform 0.22s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.md-card:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.md-card.is-locked {
+  cursor: default;
+}
+
+.md-card:focus-visible {
+  outline: 3px solid #f0c775;
+  outline-offset: 3px;
+  border-radius: 13px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .md-card:not(.is-locked):hover {
+    transform: translateY(-3px);
+  }
+
+  .md-card:not(.is-locked):hover .md-card-back {
+    box-shadow:
+      inset 0 0 0 1px rgba(249, 233, 188, 0.62),
+      inset 0 0 0 4px rgba(13, 40, 33, 0.5),
+      inset 0 0 0 5px rgba(247, 229, 180, 0.26),
+      0 9px 16px rgba(24, 46, 36, 0.24),
+      0 16px 26px rgba(24, 46, 36, 0.14);
+  }
+
+  .md-card:not(.is-locked):hover .md-back-mark {
+    transform: scale(1.08) rotate(10deg);
+    border-color: rgba(249, 233, 188, 0.82);
+  }
+}
+
+.md-card:not(.is-locked):active {
+  transform: translateY(0) scale(0.98);
+}
+
+.md-card-inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 11px;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transform: rotateY(0deg);
+  transition: transform 0.46s cubic-bezier(0.2, 0.72, 0.22, 1);
+  will-change: transform;
+}
+
+.md-card.is-face-up .md-card-inner {
+  transform: rotateY(180deg);
+}
+
+.md-card-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 11px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Card back: deep lacquer green, brass lattice, a small diamond medallion. */
+.md-card-back {
+  background:
+    radial-gradient(circle at 50% 46%, rgba(250, 228, 173, 0.24) 0 17%, transparent 54%),
+    repeating-linear-gradient(45deg, rgba(244, 224, 170, 0.11) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(-45deg, rgba(244, 224, 170, 0.11) 0 1px, transparent 1px 9px),
+    linear-gradient(155deg, #2c6052 0%, #1e4b40 42%, #143a30 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(247, 229, 180, 0.44),
+    inset 0 0 0 4px rgba(13, 40, 33, 0.5),
+    inset 0 0 0 5px rgba(247, 229, 180, 0.20),
+    0 4px 9px rgba(24, 46, 36, 0.24),
+    0 10px 18px rgba(24, 46, 36, 0.13);
+  transition: box-shadow 0.25s ease;
+}
+
+.md-card-back::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(circle at 13% 13%, rgba(247, 225, 168, 0.66) 0 1.4px, transparent 2.4px),
+    radial-gradient(circle at 87% 13%, rgba(247, 225, 168, 0.66) 0 1.4px, transparent 2.4px),
+    radial-gradient(circle at 13% 87%, rgba(247, 225, 168, 0.66) 0 1.4px, transparent 2.4px),
+    radial-gradient(circle at 87% 87%, rgba(247, 225, 168, 0.66) 0 1.4px, transparent 2.4px);
+  pointer-events: none;
+}
+
+.md-card-back::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(circle at 22% 12%, rgba(255, 246, 214, 0.22), transparent 42%);
+  pointer-events: none;
+}
+
+.md-back-frame {
+  position: absolute;
+  inset: 8%;
+  z-index: 1;
+  border-radius: 9px;
+  border: 1px solid rgba(245, 226, 174, 0.28);
+  box-shadow: inset 0 0 14px rgba(8, 28, 22, 0.26);
+  pointer-events: none;
+}
+
+.md-back-mark {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid rgba(245, 226, 174, 0.5);
+  background: radial-gradient(circle at 35% 30%, rgba(247, 229, 176, 0.24), rgba(10, 32, 26, 0.38) 72%);
+  box-shadow:
+    0 0 0 4px rgba(10, 32, 26, 0.28),
+    0 0 0 5px rgba(245, 226, 174, 0.24),
+    inset 0 0 12px rgba(252, 236, 190, 0.18);
+  color: #f4e2b3;
+  font-family: "Songti SC", "SimSun", "PingFang SC", serif;
+  font-size: min(24cqh, 24cqw);
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(7, 24, 19, 0.62);
+  transition: transform 0.3s ease, border-color 0.3s ease;
+}
+
+/* Hinted, still hidden cards get a small gold ring and corner spark. */
+.md-card.is-hinted .md-card-back {
+  box-shadow:
+    inset 0 0 0 1px rgba(247, 229, 180, 0.44),
+    inset 0 0 0 4px rgba(13, 40, 33, 0.5),
+    inset 0 0 0 5px rgba(247, 229, 180, 0.20),
+    0 0 0 2px rgba(240, 199, 117, 0.92),
+    0 0 16px rgba(240, 199, 117, 0.46);
+}
+
+.md-card.is-hinted::after {
+  content: "✦";
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  z-index: 4;
+  color: #f8e3aa;
+  font-size: 12px;
+  line-height: 1;
+  text-shadow: 0 1px 3px rgba(8, 28, 22, 0.6);
+  pointer-events: none;
+}
+
+/* Card front: warm paper with a per-symbol ink tone. */
+.md-card-front {
+  transform: rotateY(180deg);
+  color: var(--face-ink, #1e5040);
+  background:
+    radial-gradient(circle at 50% 38%, #fffdf8 0 15%, transparent 56%),
+    radial-gradient(120% 92% at 50% 116%, var(--face-soft, #eef4e6), transparent 74%),
+    linear-gradient(158deg, #fffdf6 0%, #faf4e4 58%, #f1e8d2 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 252, 0.92),
+    0 4px 10px rgba(41, 50, 35, 0.18),
+    0 10px 18px rgba(41, 50, 35, 0.1);
+  transition: box-shadow 0.24s ease;
+}
+
+.md-card-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(118deg, rgba(255, 255, 255, 0.34) 0 14%, transparent 34%);
+  pointer-events: none;
+}
+
+.md-front-frame {
+  position: absolute;
+  inset: 7%;
+  border-radius: 9px;
+  border: 1px solid var(--face-edge, rgba(62, 124, 98, 0.42));
+  pointer-events: none;
+}
+
+.md-front-frame::before,
+.md-front-frame::after {
+  content: "";
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--face-tint, #3e7c62);
+  opacity: 0.7;
+}
+
+.md-front-frame::before {
+  top: 5px;
+  left: 5px;
+}
+
+.md-front-frame::after {
+  right: 5px;
+  bottom: 5px;
+}
+
+.md-face-glyph {
+  position: relative;
+  z-index: 1;
+  display: block;
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "SimSun", "PingFang SC", serif;
+  font-size: min(52cqh, 58cqw);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--face-ink, #1e5040);
+  text-shadow:
+    0 1px 0 rgba(255, 255, 250, 0.82),
+    0 6px 14px var(--face-glow, rgba(62, 124, 98, 0.3));
+}
+
+.md-match-seal {
+  position: absolute;
+  top: clamp(4px, 5%, 8px);
+  right: clamp(4px, 5%, 8px);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: clamp(16px, 22cqh, 24px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe8ae, #e2b65f 55%, #b07f2c 100%);
+  color: #1d4a3b;
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: clamp(10px, 13cqh, 15px);
+  font-weight: 800;
+  line-height: 1;
+  box-shadow:
+    0 0 0 1.5px rgba(255, 250, 232, 0.92),
+    0 2px 6px rgba(72, 48, 10, 0.42);
+  opacity: 0;
+  transform: scale(0.4) rotate(-18deg);
+  transition: opacity 0.22s ease 0.16s, transform 0.32s cubic-bezier(0.2, 1.4, 0.4, 1) 0.14s;
+  pointer-events: none;
+}
+
+.md-card.is-matched .md-match-seal {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+/* Matched: jade wash, gold seal, gentle settle animation. */
+.md-card.is-matched {
+  animation: md-match-pop 0.46s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.md-card.is-matched .md-card-front {
+  background:
+    radial-gradient(circle at 50% 38%, #fffef8 0 15%, transparent 56%),
+    radial-gradient(120% 95% at 50% 116%, var(--face-soft, #e4f2e7), transparent 76%),
+    linear-gradient(158deg, #f6fbf3 0%, #e8f2e3 58%, #d9ead3 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(58, 116, 89, 0.46),
+    inset 0 0 0 3px rgba(255, 255, 250, 0.62),
+    0 3px 8px rgba(32, 82, 58, 0.18);
+}
+
+.md-card.is-matched .md-front-frame {
+  border-color: rgba(63, 130, 100, 0.42);
+}
+
+.md-card.is-matched .md-face-glyph {
+  opacity: 0.92;
+}
+
+@keyframes md-match-pop {
+  0% { transform: scale(1); }
+  42% { transform: scale(1.075) translateY(-3px); }
+  100% { transform: scale(1); }
+}
+
+/* Mismatch preview: warm coral rim and a short, gentle shake. */
+.md-card.is-mismatch {
+  animation: md-mismatch-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.md-card.is-mismatch .md-card-front {
+  background:
+    radial-gradient(circle at 50% 38%, #fffdf9 0 15%, transparent 56%),
+    radial-gradient(120% 95% at 50% 116%, #fbe9e2, transparent 76%),
+    linear-gradient(158deg, #fffaf5 0%, #f9ede6 58%, #f2ded5 100%);
+  box-shadow:
+    inset 0 0 0 2px #cf6a55,
+    inset 0 0 0 4px rgba(255, 246, 240, 0.55),
+    0 5px 14px rgba(166, 69, 48, 0.24);
+}
+
+.md-card.is-mismatch .md-front-frame {
+  border-color: rgba(196, 86, 63, 0.6);
+}
+
+@keyframes md-mismatch-shake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-3px) rotate(-0.7deg); }
+  36% { transform: translateX(3px) rotate(0.7deg); }
+  54% { transform: translateX(-2px); }
+  72% { transform: translateX(2px); }
+}
+
+.md-stage.is-complete .md-progress-count,
+.md-stage.is-complete .md-progress-count strong {
+  color: #8a6420;
+}
+
+.md-stage.is-complete .md-player.is-winner {
+  animation: md-winner-glow 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes md-winner-glow {
+  0% { box-shadow: 0 0 0 2px rgba(199, 155, 69, 0.26), 0 8px 20px rgba(183, 136, 49, 0.18), inset 0 1px 0 #fff; }
+  100% { box-shadow: 0 0 0 3px rgba(199, 155, 69, 0.42), 0 10px 24px rgba(183, 136, 49, 0.30), inset 0 1px 0 #fff; }
+}
+
+/* -------------------------------------------- wide: side rail + big tray */
+@container md-stage (min-width: 40rem) {
+  .md-layout {
+    grid-template-columns: clamp(188px, 23cqw, 250px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "side board";
+    column-gap: clamp(14px, 2.4cqw, 30px);
+    row-gap: 0;
+    padding: clamp(12px, 2vw, 22px);
+  }
+
+  .md-side {
+    justify-content: center;
+    gap: clamp(6px, 1.3cqh, 11px);
+  }
+
+  .md-eyebrow {
+    display: block;
+  }
+
+  .md-title {
+    display: block;
+  }
+
+  .md-intro {
+    display: block;
+  }
+
+  .md-tip {
+    display: block;
+  }
+
+  .md-meta {
+    display: block;
+  }
+
+  .md-pips {
+    display: flex;
+  }
+
+  .md-players {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .md-progress {
+    padding: 9px 12px 10px;
+    border: 1px solid rgba(187, 169, 126, 0.46);
+    border-radius: 13px;
+    background: linear-gradient(160deg, rgba(255, 253, 246, 0.94), rgba(250, 246, 233, 0.86));
+    box-shadow: 0 6px 18px rgba(75, 62, 30, 0.07), inset 0 1px 0 rgba(255, 255, 250, 0.88);
+  }
+
+  .md-status {
+    min-height: 3em;
+    font-size: 13px;
+  }
+}
+
+/* Wide but short (desktop browser, landscape tablets): trim prose, keep tray. */
+@container md-stage (min-width: 40rem) and (max-height: 34rem) {
+  .md-side {
+    gap: 6px;
+  }
+
+  .md-layout {
+    padding: 10px 14px;
+    column-gap: 16px;
+  }
+
+  .md-title {
+    font-size: clamp(19px, 1.9cqw, 23px);
+  }
+
+  .md-intro {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .md-player {
+    padding-block: 5px;
+  }
+}
+
+@container md-stage (min-width: 40rem) and (max-height: 26rem) {
+  .md-eyebrow,
+  .md-intro,
+  .md-tip,
+  .md-meta {
+    display: none;
+  }
+
+  .md-pips {
+    display: none;
+  }
+
+  .md-progress {
+    padding: 6px 10px 7px;
+    border-radius: 11px;
+  }
+
+  .md-progress-track {
+    margin-top: 4px;
+    height: 4px;
+  }
+
+  .md-title {
+    font-size: 18px;
+  }
+
+  .md-side {
+    gap: 5px;
+  }
+
+  .md-status {
+    min-height: 2.6em;
+    font-size: 12.5px;
+    line-height: 1.42;
+  }
+
+  .md-player {
+    padding-block: 4px;
+  }
+
+  .md-player-number {
+    font-size: 22px;
+  }
+}
+
+@container md-stage (min-width: 40rem) and (max-height: 23rem) {
+  .md-title {
+    display: none;
+  }
+
+  .md-player-swatch {
+    width: 20px;
+  }
+
+  .md-player-order {
+    display: none;
+  }
+
+  .md-side {
+    gap: 4px;
+  }
+
+  .md-layout {
+    padding: 8px 10px;
+    column-gap: 12px;
+  }
+
+  .md-status {
+    min-height: 0;
+    font-size: 12px;
+  }
+}
+
+@container md-stage (min-width: 40rem) and (max-height: 16rem) {
+  .md-progress {
+    display: none;
+  }
+
+  .md-side {
+    gap: 4px;
+  }
+}
+
+/* Narrow stages (390×844, 320×568) keep the two player cards side by side and
+   drop the 先手/后手 chip (the PvP seat strip above already names the order).
+   That gives the name the full card width: 玩家 1 / 玩家 2 render in full at
+   390 and 320, and longer names ellipsize with a usable width instead of
+   collapsing to "玩…": measured clientW 60/84px at 390 and 52/77px at 320 for
+   two 8-character names, with the 你 chip and score still inside the card. */
+@container md-stage (max-width: 39.99rem) {
+  .md-player-order {
+    display: none;
+  }
+}
+
+/* ----------------------------------------- tall phones: small title above */
+@container md-stage (max-width: 39.99rem) and (min-height: 31rem) {
+  .md-title {
+    display: block;
+    font-size: 20px;
+    line-height: 1.25;
+  }
+
+  .md-head {
+    gap: 0;
+  }
+}
+
+/* Short and narrow: shrink the HUD so the 4×4 tray keeps usable cards. */
+@container md-stage (max-width: 39.99rem) and (max-height: 30rem) {
+  .md-layout {
+    padding: 6px 8px;
+    gap: 4px;
+  }
+
+  .md-side {
+    gap: 3px;
+  }
+
+  .md-player {
+    gap: 5px;
+    padding: 3px 6px 3px 8px;
+    border-radius: 10px;
+  }
+
+  .md-player-swatch {
+    width: 17px;
+  }
+
+  .md-player-number {
+    font-size: 19px;
+  }
+
+  .md-player-name {
+    font-size: 12px;
+  }
+
+  .md-player-order {
+    font-size: 9px;
+  }
+
+  .md-status {
+    min-height: 0;
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+
+  .md-progress {
+    padding: 0;
+  }
+
+  .md-progress-track {
+    height: 4px;
+    margin-top: 3px;
+  }
+
+  .md-progress-title {
+    font-size: 10.5px;
+  }
+
+  .md-progress-count strong {
+    font-size: 17px;
+  }
+}
+
+@container md-stage (max-width: 39.99rem) and (max-height: 23rem) {
+  .md-player-order,
+  .md-player-unit {
+    display: none;
+  }
+
+  .md-player-swatch {
+    width: 14px;
+  }
+
+  .md-layout {
+    padding: 5px 7px;
+    gap: 3px;
+  }
+
+  .md-progress-title {
+    display: none;
+  }
+
+  .md-progress-top {
+    justify-content: flex-end;
+  }
+
+  .md-progress-count strong {
+    font-size: 15px;
+  }
+
+  .md-status {
+    font-size: 11px;
+  }
+}
+
+/* Medium board areas (desktop 1366×768, phones with the HUD above): trade a
+   little card height for a wider tray so height-limited stages use their
+   width. */
+@container md-board (max-height: 26rem) {
+  .md-board {
+    width: min(100%, 93cqh, 544px);
+    aspect-ratio: 4 / 4.2;
+  }
+}
+
+/* Short board areas (PvP at 844×390, 320×568): use a slightly wider tray with
+   shorter cards so the cards stay comfortably tappable. */
+@container md-board (max-height: 16rem) {
+  .md-board {
+    width: min(100%, 97cqh, 544px);
+    aspect-ratio: 4 / 4.05;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 14px;
+  }
+
+  .md-card,
+  .md-card-inner,
+  .md-card-face {
+    border-radius: 8px;
+  }
+
+  .md-back-frame,
+  .md-front-frame {
+    border-radius: 6px;
+  }
+
+  .md-back-mark {
+    width: 42%;
+    font-size: min(23cqh, 22cqw);
+  }
+
+  .md-face-glyph {
+    font-size: min(52cqh, 56cqw);
+  }
+
+  .md-card:focus-visible {
+    border-radius: 9px;
+    outline-offset: 2px;
+  }
+}
+
+/* Very small phones (320×568): PvP adds the shared seat strip above the stage,
+   so trim secondary host chrome that would otherwise squeeze the tray below a
+   usable touch size.  Scoped to rooms showing this renderer. */
+@media (max-width: 350px) {
+  .md-meta,
+  .md-tip,
+  .md-intro,
+  .md-eyebrow {
+    display: none !important;
+  }
+
+  .md-progress {
+    display: none;
+  }
+
+  .room-card:has(.md-stage) .room-footer {
+    display: none;
+  }
+
+  .room-card:has(.md-stage) .multi-bar {
+    padding: 3px 6px;
+    gap: 3px 6px;
+  }
+
+  .room-card:has(.md-stage) .multi-bar-tag,
+  .room-card:has(.md-stage) .multi-bar-status {
+    display: none;
+  }
+
+  .room-card:has(.md-stage) .multi-bar .multi-seat {
+    padding: 2px 6px;
+  }
+
+  .room-card:has(.md-stage) .multi-bar .multi-seat-role {
+    display: none;
+  }
+}
+
+/* Finished memory-duel rooms: the shared result card is normally a tall
+   stacked panel.  Keep its icon, text and 再来一局 button but lay them out in a
+   single compact row, so the tray (and the result, on short screens) stays
+   visible above the fold. */
+.room-card:has(.md-stage) .game-controls[data-state="finished"] {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  animation: none;
+}
+
+.room-card:has(.md-stage) .game-controls[data-state="finished"]::before {
+  display: none;
+}
+
+.room-card:has(.md-stage) .game-controls[data-state="finished"] .result {
+  gap: 7px;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.room-card:has(.md-stage) .game-controls[data-state="finished"] .result::before {
+  width: 24px;
+  font-size: 12px;
+}
+
+.room-card:has(.md-stage) .game-controls[data-state="finished"] .game-input {
+  display: inline-flex;
+  flex-direction: row;
+  width: auto;
+  justify-items: unset;
+}
+
+.room-card:has(.md-stage) .game-controls[data-state="finished"] .game-input > .primary {
+  width: auto;
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 16px;
+  font-size: 13.5px;
+  line-height: 1.2;
+}
+
+@media (max-height: 510px) {
+  .room-card:has(.md-stage):has(.game-controls[data-state="finished"]) .room-footer {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------- reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .md-card,
+  .md-card-inner,
+  .md-card-back,
+  .md-back-mark,
+  .md-match-seal,
+  .md-progress-fill,
+  .md-pip,
+  .md-card-front,
+  .md-player {
+    transition: none !important;
+  }
+
+  .md-card.is-matched,
+  .md-card.is-mismatch,
+  .md-stage.is-complete .md-player.is-winner {
+    animation: none !important;
+  }
+
+  .md-card:not(.is-locked):hover {
+    transform: none;
+  }
+
+  .md-card:not(.is-locked):hover .md-back-mark {
+    transform: none;
+  }
+
+  .md-card:not(.is-locked):active {
+    transform: none;
+  }
+}

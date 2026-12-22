@@ -1,0 +1,1277 @@
+/* 21 点 (Blackjack) — standalone felt-table renderer.
+   Every selector is scoped under .bj-stage (plus its .game-view host); there are
+   no external fonts, images, URLs or CDNs.  The stage is a size container, so
+   card sizes, spacing and the result dock adapt to the real game-view box on a
+   390×844 phone, a 1366×768 laptop or a narrow split with chat open. */
+
+.game-view:has(.bj-stage) {
+  overflow: hidden;
+}
+
+.bj-stage {
+  --bj-cream: #f8eed8;
+  --bj-cream-dim: rgba(244, 232, 207, 0.72);
+  --bj-gold: #e7c680;
+  --bj-gold-soft: #f4e0ae;
+  --bj-gold-deep: #b98b47;
+  --bj-felt: #16513f;
+  --bj-ink: #122c24;
+  position: relative;
+  flex: 1 1 0;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  container-type: size;
+  container-name: bj-stage;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--bj-cream);
+  font-family: "Inter", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bj-stage *,
+.bj-stage *::before,
+.bj-stage *::after {
+  box-sizing: border-box;
+}
+
+.bj-stage [hidden] {
+  display: none !important;
+}
+
+.bj-stage :where(h2, h3, p, ol) {
+  margin: 0;
+  padding: 0;
+}
+
+.bj-stage :where(ol) {
+  list-style: none;
+}
+
+.bj-stage button {
+  -webkit-appearance: none;
+  appearance: none;
+  font: inherit;
+}
+
+/* ------------------------------------------------------------------ table */
+.bj-rim {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  padding: clamp(6px, 1.35cqh, 11px);
+  border-radius: clamp(17px, 2.4cqw, 26px);
+  background:
+    linear-gradient(180deg, rgba(255, 236, 196, 0.22), transparent 18%),
+    repeating-linear-gradient(92deg, transparent 0 8px, rgba(18, 8, 3, 0.22) 9px 10px, transparent 11px 19px),
+    linear-gradient(118deg, #74492b 0%, #56321c 32%, #3d2113 66%, #5d3820 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 174, 0.32),
+    inset 0 -2px 5px rgba(14, 5, 2, 0.72),
+    0 12px 26px -14px rgba(19, 12, 8, 0.7),
+    0 2px 4px rgba(19, 12, 8, 0.24);
+}
+
+.bj-rim::before {
+  content: "";
+  position: absolute;
+  inset: clamp(4px, 0.85cqh, 7px);
+  z-index: 2;
+  border: 1px solid rgba(235, 203, 136, 0.46);
+  border-radius: clamp(12px, 1.8cqw, 19px);
+  pointer-events: none;
+}
+
+.bj-felt {
+  --bj-card-w: clamp(56px, 17.5vh, 108px);
+  --bj-card-w: clamp(46px, 17.5cqh, 108px);
+  --bj-gap: clamp(5px, 1.05cqw, 10px);
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 1.05cqh, 10px);
+  padding: clamp(9px, 1.7cqh, 15px) clamp(10px, 2.4cqw, 28px) clamp(9px, 1.7cqh, 15px);
+  overflow: hidden;
+  border-radius: clamp(12px, 1.8cqw, 19px);
+  background:
+    radial-gradient(88% 78% at 50% 34%, rgba(85, 164, 132, 0.38), transparent 68%),
+    radial-gradient(126% 122% at 50% 118%, #082a22 0%, transparent 55%),
+    repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 5px),
+    linear-gradient(158deg, #1f604b 0%, #154b3b 46%, #0d3a2f 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(241, 217, 162, 0.16),
+    inset 0 10px 28px rgba(2, 18, 13, 0.36),
+    inset 0 -12px 30px rgba(2, 18, 13, 0.42);
+}
+
+/* A faint oval inlay gives the felt a casino-table centre without noise. */
+.bj-felt::before {
+  content: "";
+  position: absolute;
+  inset: clamp(7px, 1.4cqh, 14px) clamp(12px, 3cqw, 40px);
+  border: 1px solid rgba(233, 199, 131, 0.12);
+  border-radius: 48% / 44%;
+  pointer-events: none;
+}
+
+.bj-felt::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  left: 50%;
+  width: min(82%, 620px);
+  aspect-ratio: 2.4;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at 50% 40%, rgba(247, 227, 172, 0.13), transparent 62%);
+  pointer-events: none;
+}
+
+/* ----------------------------------------------------------------- header */
+.bj-top {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bj-brand {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1cqw, 10px);
+}
+
+.bj-mark {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: clamp(25px, 5.2cqh, 37px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid rgba(235, 203, 136, 0.68);
+  background: radial-gradient(circle at 35% 28%, #337f65, #0f3e31 72%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 2px 8px rgba(0, 0, 0, 0.28);
+  color: #f6e3b3;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif;
+  font-size: clamp(12px, 2.8cqh, 19px);
+  line-height: 1;
+}
+
+.bj-titles {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.bj-kicker {
+  color: rgba(238, 212, 156, 0.76);
+  font-size: clamp(8px, 1.25cqh, 10px);
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.bj-title {
+  color: #fbf1da;
+  font-family: var(--display, "Iowan Old Style", "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  font-size: clamp(16px, 3cqh, 24px);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  line-height: 1.08;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+  white-space: nowrap;
+}
+
+.bj-top-right {
+  min-width: 0;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: clamp(5px, 0.9cqw, 9px);
+}
+
+.bj-round {
+  color: rgba(244, 227, 191, 0.68);
+  font-size: clamp(10px, 1.55cqh, 12px);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.bj-turn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: clamp(3px, 0.75cqh, 6px) clamp(8px, 1.35cqw, 13px);
+  border: 1px solid rgba(231, 198, 128, 0.32);
+  border-radius: 999px;
+  background: rgba(5, 29, 23, 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: #f4e5c1;
+  font-size: clamp(11px, 1.75cqh, 13px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.bj-turn::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e8c886;
+  box-shadow: 0 0 0 3px rgba(232, 200, 134, 0.16);
+}
+
+.bj-stage[data-mode="playing"] .bj-turn::before {
+  animation: bj-turn-pulse 2.4s ease-in-out infinite;
+}
+
+.bj-stage[data-mode="paused"] .bj-turn::before,
+.bj-stage[data-mode="waiting"] .bj-turn::before {
+  background: #b8a67c;
+  box-shadow: none;
+}
+
+.bj-stage[data-mode="ended"] .bj-turn {
+  color: #f6e8c6;
+  border-color: rgba(231, 198, 128, 0.26);
+}
+
+.bj-stage[data-mode="ended"] .bj-turn::before {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ table */
+.bj-table {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  max-width: 58rem;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(2px, 0.6cqh, 7px);
+}
+
+.bj-side {
+  --bj-n: 2;
+  flex: 0 0 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 0.75cqh, 7px);
+}
+
+.bj-side-head {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: clamp(2px, 0.8cqw, 8px);
+}
+
+/* On roomy tables the dealer/player label row hugs its hand so the name and
+   points badge sit next to the cards instead of drifting to the table edges.
+   Narrow (phone) stages keep the full-width row, where that already reads well. */
+@container bj-stage (min-width: 620px) {
+  .bj-side-head {
+    width: 100%;
+    max-width: max(13.5rem, calc(var(--bj-card-w) * var(--bj-n) + var(--bj-gap) * (var(--bj-n) - 1)));
+    margin-inline: auto;
+  }
+}
+
+.bj-side-name {
+  min-width: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: #f4e7ca;
+  font-family: var(--display, "Iowan Old Style", "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  font-size: clamp(13px, 2.05cqh, 17px);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.bj-side-name small {
+  color: rgba(231, 198, 128, 0.6);
+  font-family: "Inter", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  font-size: 0.62em;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.bj-side-mark {
+  color: #e7c680;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif;
+  font-size: 0.7em;
+}
+
+.bj-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(3px, 0.55cqw, 6px);
+  padding: clamp(3px, 0.62cqh, 5px) clamp(7px, 1.1cqw, 11px);
+  border: 1px solid rgba(231, 198, 128, 0.32);
+  border-radius: 999px;
+  background: rgba(5, 29, 23, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #f5e9cf;
+  line-height: 1;
+  white-space: nowrap;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.bj-badge-label {
+  color: rgba(239, 222, 186, 0.72);
+  font-size: clamp(9px, 1.35cqh, 11px);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+.bj-badge-value {
+  color: #fff5df;
+  font-family: var(--display, "Iowan Old Style", "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  font-size: clamp(16px, 2.7cqh, 22px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.95;
+}
+
+.bj-badge-tag {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(231, 198, 128, 0.18);
+  color: #f3d898;
+  font-size: clamp(8.5px, 1.25cqh, 10.5px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+}
+
+.bj-badge-tag:empty {
+  display: none;
+}
+
+.bj-badge.is-bust {
+  border-color: rgba(232, 137, 112, 0.55);
+  background: rgba(80, 25, 20, 0.55);
+}
+
+.bj-badge.is-bust .bj-badge-value {
+  color: #ffd8c5;
+}
+
+.bj-badge.is-bust .bj-badge-tag {
+  background: rgba(217, 103, 82, 0.36);
+  color: #ffe5d8;
+}
+
+/* ------------------------------------------------------------------ cards */
+.bj-hand {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--bj-gap);
+  width: 100%;
+  margin-inline: auto;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.bj-hand:empty {
+  display: none;
+}
+
+.bj-card {
+  position: relative;
+  flex: 0 1 var(--bj-card-w);
+  min-width: 0;
+  width: auto;
+  aspect-ratio: 5 / 7;
+  overflow: hidden;
+  border: 1px solid #dacaaa;
+  border-radius: 8.5% / 6.2%;
+  container-type: inline-size;
+  color: #23362e;
+  background:
+    radial-gradient(120% 100% at 18% 0%, #fffef9 0%, transparent 56%),
+    linear-gradient(155deg, #fffdf5 0%, #fbf5e6 55%, #efe4cb 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 0 0 0 1px rgba(255, 253, 244, 0.5),
+    inset 0 -5px 9px rgba(111, 82, 40, 0.12),
+    0 1px 1px rgba(14, 30, 23, 0.35),
+    0 7px 14px -6px rgba(3, 16, 12, 0.55);
+}
+
+.bj-card::before {
+  content: "";
+  position: absolute;
+  inset: 4.6%;
+  border: 1px solid rgba(160, 127, 73, 0.2);
+  border-radius: 6.2% / 4.5%;
+  pointer-events: none;
+}
+
+.bj-card-corner {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  line-height: 0.9;
+}
+
+.bj-card-corner-top {
+  top: 8%;
+  left: 9%;
+}
+
+.bj-card-corner-bottom {
+  right: 9%;
+  bottom: 8%;
+  transform: rotate(180deg);
+}
+
+.bj-card-rank {
+  font-family: var(--display, "Iowan Old Style", "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  font-size: clamp(11px, 24cqw, 25px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+}
+
+.bj-card-suit {
+  font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif;
+  font-size: clamp(8px, 16cqw, 17px);
+  line-height: 1;
+}
+
+.bj-card-pip {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-top: 2%;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif;
+  font-size: clamp(20px, 50cqw, 48px);
+  line-height: 1;
+  opacity: 0.9;
+}
+
+.bj-card[data-red="true"] .bj-card-corner,
+.bj-card[data-red="true"] .bj-card-pip {
+  color: #b23b32;
+}
+
+.bj-card[data-red="false"] .bj-card-corner,
+.bj-card[data-red="false"] .bj-card-pip {
+  color: #24362f;
+}
+
+/* Card back: oxblood leather with a gold lattice and a small spade seal. */
+.bj-card-back {
+  display: grid;
+  place-items: center;
+  border-color: #ecdbb5;
+  background:
+    radial-gradient(circle at 50% 42%, #8e3b37 0%, #692b2d 58%, #461a1f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 242, 208, 0.28),
+    inset 0 0 0 1px rgba(255, 232, 186, 0.16),
+    inset 0 -5px 9px rgba(20, 4, 6, 0.42),
+    0 1px 1px rgba(14, 30, 23, 0.45),
+    0 7px 14px -6px rgba(3, 16, 12, 0.6);
+}
+
+.bj-card-back::before {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  border: 1px solid rgba(244, 215, 158, 0.52);
+  border-radius: 6.2% / 4.5%;
+  background:
+    repeating-linear-gradient(45deg, rgba(244, 215, 158, 0.1) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(-45deg, rgba(244, 215, 158, 0.1) 0 1px, transparent 1px 6px);
+  pointer-events: none;
+}
+
+.bj-card-back::after {
+  content: "";
+  position: absolute;
+  inset: 15%;
+  border: 1px solid rgba(244, 215, 158, 0.34);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.bj-card-back-mark {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44%;
+  aspect-ratio: 1;
+  border: 1px solid rgba(244, 215, 158, 0.72);
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 28%, rgba(255, 232, 172, 0.25), transparent 60%), rgba(35, 10, 14, 0.32);
+  color: #f4dca2;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif;
+  font-size: clamp(12px, 28cqw, 28px);
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+/* ---------------------------------------------------------------- rail */
+.bj-rail {
+  flex: 0 0 auto;
+  min-width: 0;
+  height: clamp(14px, 2.8cqh, 22px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 1.2cqw, 12px);
+  color: rgba(238, 214, 160, 0.6);
+  font-size: clamp(9px, 1.35cqh, 11px);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.bj-rail::before,
+.bj-rail::after {
+  content: "";
+  flex: 1 1 20px;
+  height: 1px;
+  max-width: 160px;
+}
+
+.bj-rail::before {
+  background: linear-gradient(90deg, transparent, rgba(231, 198, 128, 0.3));
+}
+
+.bj-rail::after {
+  background: linear-gradient(90deg, rgba(231, 198, 128, 0.3), transparent);
+}
+
+.bj-rail-diamond {
+  color: rgba(238, 214, 160, 0.68);
+  font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", sans-serif;
+  font-size: 0.74em;
+  letter-spacing: 0;
+}
+
+/* ------------------------------------------------------------------- dock */
+.bj-dock {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(5px, 1cqh, 9px);
+}
+
+.bj-callout {
+  width: 100%;
+  max-width: 46rem;
+  margin-inline: auto;
+  padding: clamp(4px, 0.9cqh, 8px) clamp(10px, 1.8cqw, 16px);
+  border: 1px solid rgba(232, 204, 144, 0.16);
+  border-radius: clamp(9px, 1.5cqw, 13px);
+  background: rgba(5, 26, 21, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  color: #f1e7cf;
+  font-size: clamp(11.5px, 1.8cqh, 14px);
+  line-height: 1.55;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.bj-actions {
+  width: 100%;
+  max-width: 32rem;
+  margin-inline: auto;
+  display: flex;
+  gap: clamp(8px, 1.6cqw, 14px);
+}
+
+.bj-btn {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: clamp(46px, 8.4cqh, 60px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: clamp(5px, 0.9cqh, 9px) clamp(10px, 2cqw, 20px);
+  border: 1px solid transparent;
+  border-radius: clamp(11px, 1.8cqw, 15px);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  transition: transform 0.16s ease, box-shadow 0.2s ease, filter 0.2s ease, opacity 0.2s ease;
+}
+
+.bj-btn-main {
+  padding-left: 0.16em;
+  font-family: var(--display, "Iowan Old Style", "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  font-size: clamp(17px, 2.9cqh, 22px);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1.1;
+}
+
+.bj-btn-sub {
+  font-size: clamp(8.5px, 1.25cqh, 10px);
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  line-height: 1.25;
+  opacity: 0.68;
+  text-transform: uppercase;
+}
+
+.bj-btn-hit {
+  border-color: rgba(255, 246, 214, 0.55);
+  background: linear-gradient(180deg, #f6e3b0 0%, #e9c97f 52%, #d6ad5d 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -2px 4px rgba(111, 77, 24, 0.28),
+    0 7px 16px -8px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(80, 52, 18, 0.35);
+  color: #2b2414;
+}
+
+.bj-btn-hit .bj-btn-sub {
+  color: #5f451d;
+}
+
+.bj-btn-stand {
+  border-color: rgba(240, 216, 164, 0.5);
+  background: linear-gradient(180deg, rgba(44, 98, 80, 0.94), rgba(15, 57, 46, 0.96));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.28),
+    0 7px 16px -8px rgba(0, 0, 0, 0.5);
+  color: #f7eed8;
+}
+
+.bj-btn-stand .bj-btn-sub {
+  color: rgba(244, 228, 192, 0.72);
+}
+
+@media (hover: hover) {
+  .bj-btn:not(:disabled):hover {
+    transform: translateY(-2px);
+  }
+
+  .bj-btn-hit:not(:disabled):hover {
+    filter: brightness(1.035);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.8),
+      inset 0 -2px 4px rgba(111, 77, 24, 0.24),
+      0 10px 20px -9px rgba(0, 0, 0, 0.58),
+      0 0 0 1px rgba(80, 52, 18, 0.35);
+  }
+
+  .bj-btn-stand:not(:disabled):hover {
+    filter: brightness(1.08);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      inset 0 -2px 4px rgba(0, 0, 0, 0.28),
+      0 10px 20px -9px rgba(0, 0, 0, 0.54);
+  }
+}
+
+.bj-btn:not(:disabled):active {
+  transform: translateY(1px) scale(0.992);
+  filter: brightness(0.97);
+}
+
+.bj-btn:focus-visible {
+  outline: 2px solid #fff3cf;
+  outline-offset: 3px;
+}
+
+.bj-btn:disabled {
+  cursor: default;
+  opacity: 0.44;
+  filter: grayscale(0.2) saturate(0.72);
+  transform: none;
+}
+
+.bj-btn.is-pending {
+  opacity: 0.72;
+}
+
+/* --------------------------------------------------------------- result */
+.bj-result {
+  --bj-result-accent: #e7c680;
+  position: relative;
+  width: 100%;
+  max-width: 40rem;
+  margin-inline: auto;
+  padding: clamp(7px, 1.25cqh, 11px) clamp(12px, 2.2cqw, 22px) clamp(7px, 1.2cqh, 10px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(1px, 0.32cqh, 3px);
+  border: 1px solid rgba(231, 198, 128, 0.36);
+  border-radius: clamp(12px, 1.8cqw, 16px);
+  background: linear-gradient(180deg, rgba(9, 40, 32, 0.64), rgba(6, 28, 23, 0.76));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 20px -12px rgba(0, 0, 0, 0.55);
+  text-align: center;
+  animation: bj-result-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.bj-result::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 20%;
+  right: 20%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--bj-result-accent), transparent);
+  opacity: 0.8;
+}
+
+.bj-result[data-outcome="user_won"] {
+  --bj-result-accent: #f3d794;
+  border-color: rgba(243, 215, 148, 0.55);
+}
+
+.bj-result[data-outcome="bot_won"] {
+  --bj-result-accent: #e8b29f;
+  border-color: rgba(214, 150, 128, 0.42);
+}
+
+.bj-result[data-outcome="draw"] {
+  --bj-result-accent: #d9dac6;
+  border-color: rgba(212, 215, 193, 0.4);
+}
+
+.bj-result[data-outcome="stopped"] {
+  --bj-result-accent: #c9c3ad;
+  border-color: rgba(202, 198, 175, 0.32);
+}
+
+.bj-result-title {
+  color: var(--bj-result-accent);
+  font-family: var(--display, "Iowan Old Style", "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  font-size: clamp(21px, 4.1cqh, 31px);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.16;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.bj-result-score {
+  color: #f5ebd3;
+  font-size: clamp(12px, 1.9cqh, 14.5px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+}
+
+.bj-result-reason {
+  color: rgba(243, 233, 211, 0.78);
+  font-size: clamp(11px, 1.65cqh, 13px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.bj-result-note {
+  padding-top: clamp(1px, 0.3cqh, 3px);
+  color: rgba(231, 198, 128, 0.8);
+  font-size: clamp(10px, 1.45cqh, 11.5px);
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+}
+
+/* -------------------------------------------------------------- animation */
+.bj-card.is-enter {
+  animation: bj-card-enter 0.42s cubic-bezier(0.2, 0.72, 0.24, 1) both;
+  animation-delay: var(--bj-delay, 0ms);
+}
+
+.bj-card.is-dealt {
+  animation: bj-card-deal 0.34s cubic-bezier(0.2, 0.72, 0.24, 1) both;
+  animation-delay: var(--bj-delay, 0ms);
+}
+
+.bj-card.is-reveal {
+  animation: bj-card-reveal 0.48s cubic-bezier(0.2, 0.72, 0.24, 1) both;
+  animation-delay: var(--bj-delay, 0ms);
+}
+
+@keyframes bj-card-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) rotate(-3.5deg) scale(0.94);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bj-card-deal {
+  0% {
+    opacity: 0;
+    transform: translateY(-22px) rotate(2.5deg) scale(0.93);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bj-card-reveal {
+  0% {
+    opacity: 0.25;
+    transform: perspective(600px) rotateY(78deg) scale(0.97);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(600px) rotateY(0deg);
+  }
+}
+
+@keyframes bj-turn-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px rgba(232, 200, 134, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(232, 200, 134, 0.06);
+  }
+}
+
+@keyframes bj-result-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------- compact viewports */
+@container bj-stage (max-height: 500px) {
+  .bj-felt {
+    --bj-card-w: clamp(44px, 17.4cqh, 88px);
+    gap: clamp(3px, 0.75cqh, 6px);
+    padding: clamp(6px, 1.2cqh, 10px) clamp(10px, 2.2cqw, 24px);
+  }
+
+  .bj-table {
+    gap: 2px;
+  }
+
+  .bj-side {
+    gap: 3px;
+  }
+
+  .bj-rail {
+    height: 15px;
+    font-size: 9px;
+  }
+
+  .bj-callout {
+    padding: 4px 10px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .bj-dock {
+    gap: 5px;
+  }
+
+  .bj-btn {
+    min-height: 44px;
+    padding-block: 4px;
+  }
+
+  .bj-btn-main {
+    font-size: 17px;
+  }
+
+  .bj-result {
+    padding: 5px 12px 6px;
+    gap: 0;
+  }
+
+  .bj-result-title {
+    font-size: clamp(19px, 3.8cqh, 25px);
+  }
+
+  .bj-result-reason {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+}
+
+@container bj-stage (max-height: 400px) {
+  .bj-rail {
+    display: none;
+  }
+
+  .bj-result-note {
+    display: none;
+  }
+
+  .bj-felt {
+    gap: clamp(3px, 0.7cqh, 6px);
+  }
+}
+
+@container bj-stage (max-width: 430px) {
+  .bj-felt {
+    gap: clamp(4px, 1cqh, 8px);
+    padding-inline: clamp(9px, 3cqw, 14px);
+  }
+
+  .bj-side-head {
+    padding-inline: 1px;
+  }
+
+  .bj-side-name {
+    font-size: 13px;
+  }
+
+  .bj-badge {
+    padding: 3px 7px;
+  }
+
+  .bj-callout {
+    font-size: 12px;
+    line-height: 1.5;
+    padding-inline: 10px;
+  }
+
+  .bj-btn {
+    min-height: 52px;
+  }
+
+  .bj-btn-main {
+    font-size: 18px;
+  }
+
+  .bj-btn-sub {
+    letter-spacing: 0.1em;
+  }
+
+  .bj-rail {
+    letter-spacing: 0.1em;
+  }
+}
+
+/* -------------------------------------------------- short / narrow compact tier
+   QA (task-43) found that when the stage is only ~355px tall (320×568) or
+   ~170–244px tall (844×390), the regular vertical stack cannot fit two hands,
+   a two-line message and the 44px controls at the same time.  The old flex
+   layout then let the table children spill underneath the dock.
+
+   This tier is explicit:
+   - narrow & short (≤560 wide, ≤435 tall): tighten every gap/type step, use a
+     cqh-based card size so both stacked hands + a full (unclamped) callout fit,
+     hide the disabled action row while paused (the shared 继续游戏 button is
+     right below), and on the result drop the title bar + explanatory line;
+   - wide & short (≥561 wide, ≤355 tall): put dealer and player side by side in
+     two columns, use a cqw/cqh-bounded card size, and render the result as one
+     compact horizontal strip (title + score + one-line reason) once the title
+     bar is retired.  This keeps every card and button visible in one screen. */
+@container bj-stage (min-width: 561px) and (max-height: 355px),
+           bj-stage (max-width: 560px) and (max-height: 435px) {
+  .bj-rim {
+    padding: 5px;
+    border-radius: clamp(13px, 1.8cqw, 19px);
+  }
+
+  .bj-rim::before {
+    inset: 3px;
+    border-radius: clamp(9px, 1.4cqw, 14px);
+  }
+
+  .bj-felt {
+    --bj-card-w: clamp(40px, 15.2cqh, 58px);
+    --bj-gap: clamp(4px, 1.2cqw, 6px);
+    gap: 2px;
+    padding: 4px clamp(8px, 2.4cqw, 16px) 5px;
+    border-radius: clamp(10px, 1.5cqw, 14px);
+  }
+
+  /* The soft top glow is purely decorative; its overhanging box would make the
+     clipped felt report scrollable, so the compact tier drops it. */
+  .bj-felt::after {
+    display: none;
+  }
+
+  .bj-stage[data-mode="ended"] .bj-felt {
+    --bj-card-w: clamp(40px, 16.8cqw, 52px);
+  }
+
+  .bj-top {
+    gap: 4px;
+  }
+
+  .bj-brand {
+    gap: 5px;
+  }
+
+  .bj-mark {
+    width: 22px;
+    font-size: 11px;
+  }
+
+  .bj-kicker {
+    font-size: 7.5px;
+    letter-spacing: 0.18em;
+  }
+
+  .bj-title {
+    font-size: 15px;
+    letter-spacing: 0.07em;
+  }
+
+  .bj-top-right {
+    gap: 4px;
+  }
+
+  .bj-round {
+    font-size: 9.5px;
+  }
+
+  .bj-turn {
+    gap: 4px;
+    padding: 2px 7px;
+    font-size: 10.5px;
+  }
+
+  .bj-turn::before {
+    width: 5px;
+    height: 5px;
+  }
+
+  .bj-table {
+    gap: 1px;
+  }
+
+  .bj-side {
+    gap: 2px;
+  }
+
+  .bj-side-head {
+    gap: 4px;
+    padding-inline: 1px;
+  }
+
+  .bj-side-name {
+    gap: 4px;
+    font-size: 12px;
+    letter-spacing: 0.07em;
+  }
+
+  .bj-side-name small {
+    font-size: 0.56em;
+    letter-spacing: 0.12em;
+  }
+
+  .bj-side-mark {
+    font-size: 0.62em;
+  }
+
+  .bj-badge {
+    gap: 3px;
+    padding: 2px 6px;
+  }
+
+  .bj-badge-label {
+    font-size: 8.5px;
+  }
+
+  .bj-badge-value {
+    font-size: 15px;
+  }
+
+  .bj-badge-tag {
+    padding: 0 3px;
+    font-size: 8px;
+  }
+
+  .bj-rail {
+    display: none;
+  }
+
+  .bj-dock {
+    gap: 3px;
+  }
+
+  .bj-callout {
+    padding: 3px 8px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+
+  .bj-actions {
+    gap: 6px;
+  }
+
+  .bj-btn {
+    min-height: 48px;
+    padding: 3px 8px;
+    border-radius: 10px;
+  }
+
+  .bj-btn-main {
+    font-size: 16px;
+    letter-spacing: 0.1em;
+  }
+
+  .bj-btn-sub {
+    font-size: 8px;
+    letter-spacing: 0.08em;
+  }
+
+  .bj-result {
+    gap: 0;
+    padding: 3px 10px 4px;
+    border-radius: 10px;
+  }
+
+  .bj-result-title {
+    font-size: 19px;
+    letter-spacing: 0.06em;
+  }
+
+  .bj-result-score {
+    font-size: 12px;
+  }
+
+  .bj-result-reason,
+  .bj-result-note {
+    display: none;
+  }
+
+  /* The room heading already names the game and phase, so the in-table title
+     bar is the first thing to go when the result needs the height. */
+  .bj-stage[data-mode="ended"] .bj-top {
+    display: none;
+  }
+
+  /* Paused: the shared 继续游戏 button is the only useful control, so the
+     disabled 要牌/停牌 row must not steal the hand's height. */
+  .bj-stage[data-mode="paused"] .bj-actions,
+  .bj-stage[data-mode="waiting"] .bj-actions {
+    display: none;
+  }
+}
+
+/* Short landscape: dealer and player become two centred columns and the
+   result becomes a compact horizontal strip, so the 170px-tall finished
+   stage (844×390) can still show both hands plus the verdict without any
+   overlap. */
+@container bj-stage (min-width: 561px) and (max-height: 355px) {
+  .bj-felt {
+    --bj-card-w: clamp(42px, min(6.3cqw, 20.5cqh), 58px);
+  }
+
+  .bj-stage[data-mode="ended"] .bj-felt {
+    --bj-card-w: clamp(44px, min(7.2cqw, 31cqh), 62px);
+  }
+
+  .bj-table {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(10px, 4.2cqw, 46px);
+    max-width: 56rem;
+  }
+
+  .bj-table::before {
+    content: "";
+    position: absolute;
+    top: 8%;
+    bottom: 8%;
+    left: 50%;
+    width: 1px;
+    background: linear-gradient(180deg, transparent, rgba(231, 198, 128, 0.24) 22%, rgba(231, 198, 128, 0.24) 78%, transparent);
+    pointer-events: none;
+  }
+
+  .bj-side {
+    flex: 1 1 0;
+    max-width: 24rem;
+    justify-content: center;
+  }
+
+  .bj-stage[data-mode="ended"] .bj-result {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0 10px;
+    padding: 3px 8px;
+  }
+
+  .bj-stage[data-mode="ended"] .bj-result-reason {
+    display: block;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+}
+
+@media (max-height: 430px) {
+  .bj-rail {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bj-stage *,
+  .bj-stage *::before,
+  .bj-stage *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

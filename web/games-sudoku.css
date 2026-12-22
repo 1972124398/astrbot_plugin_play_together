@@ -1,0 +1,1127 @@
+/* 数独 — standalone stylesheet.
+   Every rule is scoped under .sd-root / .sd-*; no external fonts, images or CDNs.
+   Warm paper desk, deep-pine board frame and brass accents. Mobile is a single
+   column (HUD → level pills → board → keypad → tools); at container width
+   >= 680px the HUD/pills/keypad move into a left side panel next to a large board. */
+
+.sd-root {
+  --sd-ink: #25362d;
+  --sd-deep: #123a30;
+  --sd-pine: #1f5143;
+  --sd-moss: #3f7562;
+  --sd-brass: #b78a43;
+  --sd-gold: #ddb96f;
+  --sd-paper: #fcf8ec;
+  --sd-cream: #f5eedb;
+  --sd-given: #25312b;
+  --sd-player: #1b5b7a;
+  --sd-wrong: #b23a2b;
+  --sd-hint: #94631a;
+  --sd-grid-thin: rgba(84, 72, 46, 0.22);
+  --sd-grid-thick: #395747;
+  --sd-display: "Iowan Old Style", "Palatino Linotype", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --sd-num: "Palatino Linotype", "Iowan Old Style", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  container-type: inline-size;
+  container-name: sd-stage;
+  color: var(--sd-ink);
+}
+
+.sd-root *,
+.sd-root *::before,
+.sd-root *::after {
+  box-sizing: border-box;
+}
+
+.sd-root [hidden] {
+  display: none !important;
+}
+
+.sd-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ------------------------------------------------------------------ stage */
+
+.sd-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid #ddd3b8;
+  border-radius: 18px;
+  color: var(--sd-ink);
+  background:
+    radial-gradient(120% 90% at 102% -6%, rgba(203, 165, 88, 0.30), transparent 56%),
+    radial-gradient(95% 85% at -8% 106%, rgba(35, 88, 76, 0.18), transparent 62%),
+    radial-gradient(80% 70% at 48% 42%, rgba(255, 253, 243, 0.92), transparent 74%),
+    repeating-linear-gradient(90deg, rgba(108, 84, 44, 0.035) 0 1px, transparent 1px 9px),
+    linear-gradient(155deg, #faf3e1 0%, #f2ebd7 55%, #ebe4ce 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 0 0 5px rgba(255, 253, 245, 0.24),
+    inset 0 0 0 6px rgba(168, 144, 91, 0.14),
+    0 8px 22px -16px rgba(35, 55, 42, 0.5);
+}
+
+/* ------------------------------------------------------- mobile flex order
+   On narrow screens .sd-side/.sd-main become transparent so their children
+   are direct flex items of the stage and can be ordered into one column. */
+
+.sd-side,
+.sd-main {
+  display: contents;
+}
+
+.sd-brand { order: 1; }
+.sd-hud { order: 2; }
+.sd-levels { order: 3; }
+.sd-board-area { order: 4; }
+.sd-feedback { order: 5; }
+.sd-pad { order: 6; }
+.sd-actions { order: 7; }
+.sd-tip { order: 8; display: none; }
+
+/* ------------------------------------------------------------------ brand */
+
+.sd-brand {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sd-brand-mark {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  color: #f4dda2;
+  font-size: 17px;
+  line-height: 1;
+  background:
+    radial-gradient(120% 120% at 24% 12%, #3c7562, transparent 62%),
+    linear-gradient(158deg, #2c5d50 0%, #1b4b40 56%, #10352e 100%);
+  box-shadow:
+    0 6px 12px -7px rgba(15, 46, 38, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 0 0 1px rgba(244, 221, 162, 0.2);
+  text-shadow: 0 1px 2px rgba(8, 28, 22, 0.55);
+}
+
+.sd-brand-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.sd-eyebrow {
+  margin: 0;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #93805a;
+  white-space: nowrap;
+}
+
+.sd-title {
+  margin: 0;
+  font-family: var(--sd-display);
+  font-size: 20px;
+  font-weight: 750;
+  line-height: 1.05;
+  letter-spacing: 0.08em;
+  color: #213c32;
+  white-space: nowrap;
+}
+
+.sd-state {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid rgba(120, 100, 58, 0.22);
+  border-radius: 999px;
+  background: #f8f2e3;
+  color: #56634f;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.sd-state::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #a99c7e;
+}
+
+.sd-state[data-state="playing"] {
+  color: #1b5845;
+  background: #e9f1e6;
+  border-color: #b9d2bd;
+}
+
+.sd-state[data-state="playing"]::before {
+  background: #3f8a63;
+  box-shadow: 0 0 0 3px rgba(63, 138, 99, 0.16);
+}
+
+.sd-state[data-state="paused"] {
+  color: #7a531c;
+  background: #f8edd7;
+  border-color: #e4cfa4;
+}
+
+.sd-state[data-state="paused"]::before { background: #c08a3a; }
+
+.sd-state[data-state="finished"] {
+  color: #6f5217;
+  background: #f8ecc6;
+  border-color: #e2c98a;
+}
+
+.sd-state[data-state="finished"]::before { background: #c79a3e; }
+
+.sd-state[data-state="stopped"] {
+  color: #6b6355;
+  background: #efebe0;
+  border-color: #d9d2bf;
+}
+
+/* -------------------------------------------------------------------- HUD */
+
+.sd-hud {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr 0.95fr;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid rgba(122, 101, 58, 0.2);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 253, 245, 0.86), rgba(249, 243, 228, 0.68));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.sd-stat {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 5px 7px 5px 8px;
+}
+
+.sd-stat + .sd-stat {
+  border-left: 1px solid rgba(122, 101, 58, 0.14);
+}
+
+.sd-stat-label {
+  font-size: 9.5px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  color: #8a7b5c;
+  white-space: nowrap;
+}
+
+.sd-stat-value {
+  font-size: 13.5px;
+  font-weight: 750;
+  line-height: 1.25;
+  color: #263c32;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sd-stat-time .sd-stat-value {
+  color: #1c4c3e;
+  letter-spacing: 0.02em;
+}
+
+.sd-stat-best .sd-stat-value { color: #7b5a21; }
+
+.sd-stat.has-meter { padding-bottom: 8px; }
+
+.sd-meter {
+  position: absolute;
+  left: 8px;
+  right: 7px;
+  bottom: 4px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(91, 78, 48, 0.13);
+}
+
+.sd-meter-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4d856c, #b78a43);
+  transition: width 0.3s ease;
+}
+
+/* ---------------------------------------------------------- level pills */
+
+.sd-levels {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.sd-level {
+  appearance: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 5px 9px;
+  border: 1px solid rgba(125, 103, 57, 0.24);
+  border-radius: 13px;
+  background: rgba(255, 252, 242, 0.62);
+  color: #3d4f44;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease, color 0.18s ease;
+}
+
+.sd-level-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sd-level-name {
+  font-size: 12.5px;
+  font-weight: 760;
+  letter-spacing: 0.06em;
+  line-height: 1.25;
+  color: #2c473b;
+  white-space: nowrap;
+}
+
+.sd-level-meta {
+  font-size: 10px;
+  font-weight: 650;
+  color: #8b7a55;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sd-level-best {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  overflow: hidden;
+  font-size: 9.5px;
+  line-height: 1.15;
+  color: #8f8163;
+  white-space: nowrap;
+}
+
+.sd-level-best-label {
+  font-weight: 650;
+  letter-spacing: 0.05em;
+}
+
+.sd-level-best-time {
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: #4d5a4a;
+}
+
+.sd-level.is-current {
+  border-color: #3d6f5b;
+  background: linear-gradient(165deg, #2b6451 0%, #1c4a3c 100%);
+  box-shadow:
+    0 5px 12px -7px rgba(17, 48, 38, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.sd-level.is-current .sd-level-name { color: #fbf4df; }
+.sd-level.is-current .sd-level-meta { color: #d9c493; }
+.sd-level.is-current .sd-level-best { color: #d8c8a1; }
+.sd-level.is-current .sd-level-best-time { color: #f5dfa9; }
+
+.sd-level:not(:disabled):hover {
+  border-color: #b89c62;
+  background: rgba(255, 253, 246, 0.96);
+}
+
+.sd-level.is-current:not(:disabled):hover {
+  border-color: #c9ae72;
+  background: linear-gradient(165deg, #316b57 0%, #204f40 100%);
+}
+
+.sd-level:disabled {
+  opacity: 0.76;
+  cursor: default;
+}
+
+.sd-level.is-current:disabled { opacity: 1; }
+
+.sd-level:focus-visible {
+  outline: 2px solid #2f6a54;
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ board */
+
+.sd-board-area {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
+
+.sd-board-shell {
+  position: relative;
+  width: min(100%, 100cqh);
+  aspect-ratio: 1;
+  padding: clamp(5px, 1.6vw, 8px);
+  border-radius: clamp(9px, 2.4vw, 14px);
+  background:
+    linear-gradient(152deg, #2e6051 0%, #1f4c3f 46%, #113327 100%);
+  box-shadow:
+    0 11px 22px -15px rgba(12, 40, 31, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 1px rgba(221, 185, 111, 0.4);
+}
+
+.sd-board-shell::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: inherit;
+  border: 1px solid rgba(221, 185, 111, 0.18);
+  pointer-events: none;
+}
+
+.sd-board {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-rows: repeat(var(--sd-size, 6), minmax(0, 1fr));
+  overflow: hidden;
+  border-radius: clamp(4px, 1.1vw, 7px);
+  background: linear-gradient(158deg, #fffdf7 0%, #faf5e7 52%, #f5eedb 100%);
+  box-shadow: inset 0 0 0 1px rgba(68, 56, 32, 0.14);
+  font-family: var(--sd-num);
+}
+
+.sd-row {
+  display: grid;
+  grid-template-columns: repeat(var(--sd-size, 6), minmax(0, 1fr));
+  min-height: 0;
+}
+
+.sd-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--sd-grid-thin);
+  border-bottom: 1px solid var(--sd-grid-thin);
+  border-radius: 0;
+  background: transparent;
+  color: var(--sd-given);
+  font-family: var(--sd-num);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums lining-nums;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, opacity 0.2s ease;
+}
+
+.sd-row .sd-cell:last-child { border-right: 0; }
+.sd-row:last-child .sd-cell { border-bottom: 0; }
+
+.sd-cell.is-box-right { border-right: 2px solid var(--sd-grid-thick); }
+.sd-cell.is-box-bottom { border-bottom: 2px solid var(--sd-grid-thick); }
+
+.sd-stage[data-size="9"] .sd-cell { font-size: clamp(14.5px, 6.6cqmin, 31px); }
+.sd-stage[data-size="6"] .sd-cell { font-size: clamp(20px, 8.4cqmin, 38px); }
+.sd-stage[data-size="4"] .sd-cell { font-size: clamp(26px, 11cqmin, 46px); }
+
+.sd-cell.is-given {
+  color: var(--sd-given);
+  font-weight: 760;
+}
+
+.sd-cell:not(.is-given) { color: var(--sd-player); }
+
+.sd-cell.is-peer { background-color: rgba(66, 117, 95, 0.085); }
+.sd-cell.is-same { background-color: rgba(196, 154, 72, 0.2); }
+
+.sd-cell.is-wrong,
+.sd-cell.is-conflict {
+  color: var(--sd-wrong);
+  background-color: #fbe5dd;
+}
+
+.sd-cell.is-hint {
+  z-index: 1;
+  background: linear-gradient(180deg, #fcf2cc 0%, #f8e7ab 100%);
+  box-shadow: inset 0 0 0 2px rgba(184, 138, 50, 0.82);
+}
+
+.sd-cell.is-selected {
+  z-index: 2;
+  background-color: #f5e5ba;
+  box-shadow: inset 0 0 0 2px #2e6a55;
+}
+
+.sd-cell.is-hint.is-selected {
+  background: linear-gradient(180deg, #fcf2cc 0%, #f2dfa3 100%);
+  box-shadow: inset 0 0 0 2px #2e6a55, inset 0 0 0 4px rgba(190, 143, 53, 0.55);
+}
+
+.sd-cell.is-wrong.is-selected {
+  background-color: #f9e2d7;
+  box-shadow: inset 0 0 0 2px #a43d2d;
+}
+
+@media (hover: hover) {
+  .sd-cell:not(:disabled):not(.is-selected):not(.is-hint):hover {
+    box-shadow: inset 0 0 0 1.5px rgba(48, 102, 82, 0.5);
+  }
+}
+
+.sd-cell:focus-visible {
+  outline: 2px solid rgba(47, 106, 84, 0.85);
+  outline-offset: -4px;
+  z-index: 4;
+}
+
+.sd-cell:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+/* Paused: dim the grid underneath a calm overlay pill; the numbers stay readable. */
+.sd-stage.is-paused .sd-cell {
+  opacity: 0.5;
+  filter: saturate(0.72);
+}
+
+.sd-stage.is-paused .sd-board-shell::after {
+  content: "已暂停 · 计时冻结";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: rgba(14, 41, 32, 0.36);
+  color: #fcf2d8;
+  font-size: clamp(13px, 1.4vw, 17px);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Finished: a restrained brass glow around the frame. */
+.sd-stage.is-finished .sd-board-shell {
+  box-shadow:
+    0 0 0 2px rgba(221, 185, 111, 0.62),
+    0 14px 28px -14px rgba(83, 61, 24, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 1px rgba(221, 185, 111, 0.55);
+}
+
+/* --------------------------------------------------------------- feedback */
+
+.sd-feedback {
+  flex: 0 0 auto;
+  min-height: 18px;
+  margin: 0;
+  padding: 0 2px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #59695d;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sd-feedback[data-tone="ok"] { color: #2c604c; }
+.sd-feedback[data-tone="warn"] { color: #9a3f2f; }
+.sd-feedback[data-tone="hint"] { color: #8a5c16; }
+.sd-feedback[data-tone="win"] { color: #7b5817; font-weight: 760; }
+.sd-feedback[data-tone="paused"] { color: #855c24; }
+.sd-feedback[data-tone="idle"],
+.sd-feedback[data-tone="end"] { color: #6d7466; }
+
+/* ------------------------------------------------------------------ keypad */
+
+.sd-stage[data-size="4"] { --sd-pad-cols: 4; }
+.sd-stage[data-size="6"] { --sd-pad-cols: 6; }
+.sd-stage[data-size="9"] { --sd-pad-cols: 9; }
+
+.sd-pad {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(var(--sd-pad-cols, 6), minmax(0, 1fr));
+  gap: 4px;
+}
+
+.sd-key {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid rgba(120, 99, 56, 0.28);
+  border-radius: 11px;
+  background: linear-gradient(180deg, #fffdf5 0%, #f7efdc 100%);
+  color: #24483a;
+  font-family: var(--sd-num);
+  font-size: 20px;
+  font-weight: 760;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow:
+    0 2px 0 rgba(117, 91, 47, 0.18),
+    0 5px 10px -8px rgba(40, 55, 40, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+}
+
+.sd-key-num { pointer-events: none; }
+
+.sd-key:not(:disabled):hover {
+  border-color: #b9995d;
+  background: linear-gradient(180deg, #fffef9 0%, #fbf4e4 100%);
+}
+
+.sd-key:not(:disabled):active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(93, 71, 37, 0.2);
+}
+
+.sd-key:disabled {
+  opacity: 0.46;
+  cursor: default;
+  box-shadow: none;
+}
+
+.sd-key:focus-visible {
+  outline: 2px solid #2f6a54;
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------- tools */
+
+.sd-actions {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.sd-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 4px 8px;
+  border: 1px solid rgba(120, 99, 56, 0.24);
+  border-radius: 11px;
+  background: rgba(255, 252, 242, 0.62);
+  color: #3b5145;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease, opacity 0.16s ease;
+}
+
+.sd-tool-icon {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  color: #7b6b4a;
+}
+
+.sd-tool-icon svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sd-tool:not(:disabled):hover {
+  border-color: #b99c60;
+  background: rgba(255, 254, 247, 0.95);
+  color: #23493a;
+}
+
+.sd-tool:not(:disabled):hover .sd-tool-icon { color: #8a692b; }
+
+.sd-tool:not(:disabled):active { transform: translateY(1px); }
+
+.sd-tool:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.sd-tool:focus-visible {
+  outline: 2px solid #2f6a54;
+  outline-offset: 2px;
+}
+
+/* Finished / stopped: the shared result panel and “再来一局” take vertical
+   room below the stage, so the stage drops its brand line and tip, and (on
+   desktop) tightens its spacing to keep every control inside the frame. */
+.sd-stage:is(.is-finished, .is-stopped) .sd-brand,
+.sd-stage:is(.is-finished, .is-stopped) .sd-tip {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------- desktop */
+
+@container sd-stage (min-width: 680px) {
+  .sd-stage {
+    display: grid;
+    grid-template-columns: minmax(198px, 236px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    column-gap: clamp(12px, 2.2cqw, 28px);
+    row-gap: 8px;
+    padding: clamp(12px, 1.5cqw, 18px);
+    border-radius: 22px;
+  }
+
+  .sd-side {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(7px, 1.25dvh, 11px);
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .sd-main {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .sd-brand { gap: 10px; }
+
+  .sd-brand-mark {
+    width: 36px;
+    border-radius: 12px;
+    font-size: 20px;
+  }
+
+  .sd-brand-copy {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+
+  .sd-eyebrow { font-size: 9px; }
+  .sd-title { font-size: 23px; }
+
+  .sd-state {
+    padding: 4px 10px;
+    font-size: 11px;
+  }
+
+  .sd-hud {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: 14px;
+  }
+
+  .sd-stat {
+    gap: 2px;
+    padding: 8px 11px;
+  }
+
+  .sd-stat:nth-child(3) { border-left: 0; }
+  .sd-stat:nth-child(n + 3) { border-top: 1px solid rgba(122, 101, 58, 0.14); }
+
+  .sd-stat-label { font-size: 10px; }
+  .sd-stat-value { font-size: 16px; }
+  .sd-stat.has-meter { padding-bottom: 12px; }
+
+  .sd-meter {
+    left: 11px;
+    right: 9px;
+    bottom: 6px;
+    height: 3px;
+  }
+
+  .sd-levels { gap: 6px; }
+
+  .sd-level {
+    min-height: 50px;
+    padding: 7px 9px;
+    border-radius: 15px;
+  }
+
+  .sd-level-name { font-size: 13px; }
+  .sd-level-meta { font-size: 10.5px; }
+  .sd-level-best { font-size: 10px; }
+
+  .sd-stage[data-size="9"] { --sd-pad-cols: 3; }
+  .sd-stage[data-size="6"] { --sd-pad-cols: 3; }
+  .sd-stage[data-size="4"] { --sd-pad-cols: 4; }
+
+  .sd-pad { gap: 6px; }
+
+  .sd-key {
+    min-height: clamp(34px, 6.1dvh, 46px);
+    border-radius: 12px;
+    font-size: 21px;
+  }
+
+  .sd-actions { gap: 6px; }
+
+  .sd-tool {
+    min-height: clamp(32px, 5.1dvh, 40px);
+    font-size: 12.5px;
+  }
+
+  .sd-tip {
+    display: block;
+    margin: 0;
+    padding: 0 2px;
+    font-size: 10.5px;
+    line-height: 1.55;
+    text-align: left;
+    color: #85785d;
+    overflow-wrap: anywhere;
+  }
+
+  .sd-board-shell {
+    padding: 9px;
+    border-radius: 16px;
+  }
+
+  .sd-board { border-radius: 7px; }
+
+  .sd-stage[data-size="4"] .sd-board-shell { width: min(100%, 100cqh, 372px); }
+  .sd-stage[data-size="6"] .sd-board-shell { width: min(100%, 100cqh, 444px); }
+  .sd-stage[data-size="9"] .sd-board-shell { width: min(100%, 100cqh, 484px); }
+
+  .sd-feedback { font-size: 12px; }
+
+  .sd-stage:is(.is-finished, .is-stopped) .sd-side { gap: 6px; }
+
+  .sd-stage:is(.is-finished, .is-stopped) .sd-stat { padding: 4px 10px; }
+
+  .sd-stage:is(.is-finished, .is-stopped) .sd-stat.has-meter { padding-bottom: 8px; }
+
+  .sd-stage:is(.is-finished, .is-stopped) .sd-key {
+    min-height: 32px;
+    font-size: 18px;
+  }
+
+  .sd-stage:is(.is-finished, .is-stopped) .sd-tool { min-height: 32px; }
+}
+
+/* ------------------------------------------------- shared control stability
+   Paused and finished rounds show shared controls under the stage.  Reserve a
+   fixed 42px controls slot and drop the footer preview in that state (the
+   result / continue button already carries the message), so the board keeps
+   the size it had while playing instead of shrinking by up to 30%.  The
+   finished result is compacted to one slim row that fits the reserved slot. */
+.room-card:has(.sd-root):has(.game-controls:not([hidden])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) 42px;
+}
+
+.room-card:has(.sd-root):has(.game-controls:not([hidden])) > .room-heading { grid-row: 1; }
+
+.room-card:has(.sd-root):has(.game-controls:not([hidden])) > .game-view { grid-row: 2; }
+
+.room-card:has(.sd-root):has(.game-controls:not([hidden])) > .game-controls {
+  grid-row: 3;
+  align-self: center;
+  justify-self: stretch;
+  min-height: 0;
+}
+
+.room-card:has(.sd-root):has(.game-controls:not([hidden])) > .room-footer { display: none; }
+
+.room-card:has(.sd-root) .game-controls[data-state="finished"] {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 0;
+  padding: 3px 10px;
+  border-radius: 12px;
+  animation: none;
+}
+
+.room-card:has(.sd-root) .game-controls[data-state="finished"]::before {
+  inset-inline: 22%;
+  height: 2px;
+  opacity: 0.45;
+}
+
+.room-card:has(.sd-root) .game-controls[data-state="finished"] .result {
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 760;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.room-card:has(.sd-root) .game-controls[data-state="finished"] .result::before {
+  flex: 0 0 auto;
+  width: 22px;
+  font-size: 11px;
+}
+
+.room-card:has(.sd-root) .game-controls[data-state="finished"] .game-input {
+  display: block;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.room-card:has(.sd-root) .game-controls[data-state="finished"] .game-input > .primary {
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 16px;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+@media (min-width: 900px) {
+  .room-card:has(.sd-root) .game-controls[data-state="finished"] .result { font-size: 15px; }
+}
+
+/* ---------------------------------------------- narrow portrait phones
+   At 320–375px the stacked brand + HUD + pills + keypad used to eat all of the
+   game-view height, collapsing the board to a few pixels (worse still when
+   paused or finished).  Drop the in-stage brand line (the shared room heading
+   + phase pill still identify the game and state), compact every row, let the
+   board grow from the width and give it a hard min-height.  The stage may
+   scroll a little vertically in this mode; the page never scrolls sideways. */
+@container sd-stage (max-width: 344px) {
+  .sd-stage {
+    gap: 4px;
+    padding: 4px;
+    border-radius: 14px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120, 100, 58, 0.35) transparent;
+  }
+
+  .sd-brand { display: none !important; }
+
+  .sd-hud { border-radius: 10px; }
+  .sd-stat { gap: 0; padding: 3px 6px; }
+  .sd-stat-label { font-size: 8.5px; letter-spacing: 0.04em; }
+  .sd-stat-value { font-size: 12.5px; }
+  .sd-stat.has-meter { padding-bottom: 7px; }
+  .sd-meter { left: 6px; right: 5px; bottom: 3px; height: 2px; }
+
+  .sd-levels { gap: 3px; }
+  .sd-level { gap: 1px; min-height: 34px; padding: 3px 7px; border-radius: 10px; }
+  .sd-level-name { font-size: 11.5px; letter-spacing: 0.03em; }
+  .sd-level-meta { font-size: 9px; }
+  .sd-level-best { gap: 3px; font-size: 8.5px; }
+
+  /* Width comes first; 74cqw of the stage (~206px at 320px) keeps every cell
+     usable: 6×6 ≈ 32px, 9×9 ≈ 21px, 4×4 ≈ 48px.  `flex: 1 1 0` still lets it
+     grow taller when the stage has room (paused/finished use the extra space). */
+  .sd-board-area { flex: 1 1 0; min-height: min(74cqw, 52dvh); }
+  /* Cap the width at 78cqw (~217px at 320px) so playing, paused and finished
+     all land on the same ~35px (6×6) / ~23px (9×9) cells. */
+  .sd-board-shell { width: min(100%, 100cqh, 78cqw); padding: 5px; border-radius: 11px; }
+  .sd-board { border-radius: 5px; }
+
+  .sd-feedback { font-size: 10.5px; line-height: 15px; min-height: 15px; }
+
+  .sd-pad { gap: 2px; }
+  .sd-key { min-height: 34px; font-size: 17px; border-radius: 9px; }
+
+  .sd-actions { gap: 2px; }
+  .sd-tool { gap: 3px; min-height: 30px; padding: 2px 5px; border-radius: 9px; font-size: 11px; }
+  .sd-tool-icon { width: 11px; height: 11px; }
+
+  /* Paused / finished on a tiny portrait screen: the shared "继续游戏" button
+     or the compact result bar already explains the state (plus the pause veil
+     and the stage feedback).  Drop the now-disabled HUD / difficulty pills so
+     the board, keypad and tools stay on one screen without scrolling. */
+  .sd-stage:is(.is-paused, .is-finished, .is-stopped) .sd-hud,
+  .sd-stage:is(.is-paused, .is-finished, .is-stopped) .sd-levels {
+    display: none !important;
+  }
+}
+
+/* Tiny portrait phones: the footer previews (already truncated at 320px) are
+   the cheapest ~80px to give back to the board; the stage feedback and the
+   shared 更多 menu still carry the latest reply.  390px+ keeps the footer. */
+@media (max-width: 380px) {
+  .room-card:has(.sd-root) .room-footer { display: none !important; }
+}
+
+/* ------------------------------------------------------------------ landscape
+   Short viewports (phones on their side, small windows): trim vertical chrome so
+   the board and keypad stay on screen. The desktop 2-column layout still applies
+   when the stage is wide enough. */
+
+@media (max-height: 560px) {
+  /* Landscape phones: the footer preview is the cheapest 34px to give back to
+     the board (the stage feedback and the shared 更多 menu still carry the
+     conversation); without it 844×390 reaches 25px+ cells for 9×9. */
+  .room-card:has(.sd-root) .room-footer { display: none !important; }
+
+  .sd-stage {
+    gap: 4px;
+    padding: 4px;
+    border-radius: 14px;
+  }
+
+  .sd-brand { display: none; }
+  .sd-tip { display: none !important; }
+
+  /* Short stages: 9 keys in two rows (5 + 4) save ~34px so the side panel
+     fits beside the board without clipping on 844×390 phones; 6 keys fit in
+     one row. */
+  .sd-stage[data-size="9"] { --sd-pad-cols: 5; }
+  .sd-stage[data-size="6"] { --sd-pad-cols: 6; }
+  .sd-stage[data-size="4"] { --sd-pad-cols: 4; }
+  .sd-pad { gap: 4px; }
+  .sd-actions { gap: 4px; }
+  .sd-main { gap: 2px; }
+  .sd-side { gap: 5px; }
+
+  .sd-hud { border-radius: 10px; }
+  .sd-stat { padding: 3px 7px; gap: 0; }
+  .sd-stat-value { font-size: 12.5px; }
+  .sd-stat-label { font-size: 8.5px; }
+  .sd-stat.has-meter { padding-bottom: 7px; }
+  .sd-meter { bottom: 3px; height: 2px; }
+
+  .sd-level { min-height: 34px; padding: 3px 7px; border-radius: 10px; }
+  .sd-level-name { font-size: 11.5px; }
+  .sd-level-meta { font-size: 9px; }
+  .sd-level-best { font-size: 8.5px; }
+
+  .sd-key { min-height: 30px; font-size: 17px; border-radius: 9px; }
+  .sd-tool { min-height: 28px; padding: 2px 6px; font-size: 11px; border-radius: 9px; }
+  .sd-tool-icon { width: 12px; height: 12px; }
+
+  .sd-board-shell { padding: 5px; border-radius: 11px; }
+  .sd-board { border-radius: 5px; }
+
+  .sd-feedback { min-height: 13px; line-height: 13px; font-size: 10px; }
+
+  /* Short stages: reserve a slimmer 36px controls slot and hide the duplicated
+     feedback line while paused/finished (the pause veil / shared result bar
+     already say what happened).  This keeps 844×390 at 24px+ cells for 9×9 in
+     every state instead of dropping to ~21px when the result appears. */
+  .room-card:has(.sd-root):has(.game-controls:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) 36px; }
+  .room-card:has(.sd-root):has(.game-controls:not([hidden])) .game-input > .primary {
+    min-height: 30px;
+    padding: 3px 14px;
+    font-size: 12.5px;
+  }
+  .room-card:has(.sd-root) .game-controls[data-state="finished"] { gap: 6px; padding: 2px 10px; }
+  .room-card:has(.sd-root) .game-controls[data-state="finished"] .result { gap: 6px; font-size: 12.5px; }
+  .room-card:has(.sd-root) .game-controls[data-state="finished"] .result::before { width: 20px; font-size: 10px; }
+  .room-card:has(.sd-root) .game-controls[data-state="finished"] .game-input > .primary {
+    min-height: 28px;
+    padding: 3px 12px;
+    font-size: 12px;
+  }
+  .sd-stage:is(.is-paused, .is-finished, .is-stopped) .sd-feedback { display: none; }
+}
+
+/* ------------------------------------------------------------ reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .sd-stage *,
+  .sd-stage *::before,
+  .sd-stage *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

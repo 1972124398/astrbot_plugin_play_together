@@ -55,6 +55,21 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await self.runtime.send("test:FriendMessage:person", "来玩一局？"))
         self.context.send_message.assert_awaited_once()
 
+    async def test_newer_persona_resolver_signature_and_prompt_object_are_supported(self):
+        calls = []
+
+        async def resolve(**kwargs):
+            if "conversation_persona_id" in kwargs:
+                raise TypeError("unexpected keyword argument")
+            calls.append(kwargs)
+            return "new-friend", SimpleNamespace(prompt="新签名的人格"), False
+
+        self.context.persona_manager.resolve_selected_persona = resolve
+        view = await self.runtime.view("test:FriendMessage:person", "person")
+        self.assertEqual(view.persona, "新签名的人格")
+        self.assertEqual(view.persona_id, "new-friend")
+        self.assertEqual(calls, [{"umo": "test:FriendMessage:person", "platform_name": "test"}])
+
     async def test_board_identity_is_explicit_in_generation_system_prompt(self):
         view = await self.runtime.view("test:FriendMessage:person", "person")
         await self.runtime.generate(view, "按事实说话", {"player_roles": {"human": "用户执红方", "ai": "AI伙伴执黑方"}})

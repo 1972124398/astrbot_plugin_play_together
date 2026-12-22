@@ -18,13 +18,15 @@ def story_for_player(plugin, origin, player, room_id=""):
     scope = conversation_key(origin)
     room = plugin.state.rooms.get(scope)
     if room and room.player_id == player:
-        if (not room_id or room.uid == room_id) and room.game in INTERACTIVE_STORIES:
+        if ((not room_id or room.uid == room_id) and room.game in INTERACTIVE_STORIES
+                and "workshop_web" not in room.data):
             return {"id": room.uid, **room.data}
-        if not room_id and room.game == "story":
+        if not room_id and room.game == "story" and "workshop_web" not in room.data:
             return {}
     result = plugin.result_for(origin, player)
     previous = result.last_room if result else {}
-    if previous.get("game") in INTERACTIVE_STORIES and (not room_id or previous.get("id") == room_id):
+    if (previous.get("game") in INTERACTIVE_STORIES and (not room_id or previous.get("id") == room_id)
+            and "chapters" in previous.get("view", {})):
         return {"id": previous["id"], **previous.get("view", {})}
     return {}
 

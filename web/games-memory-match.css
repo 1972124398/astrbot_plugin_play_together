@@ -1,0 +1,810 @@
+/* 记忆翻牌 — standalone stylesheet. Every rule is scoped under .memory-stage
+   (plus its .game-view container); no external fonts, images or CDNs. */
+
+.game-view:has(.memory-stage) {
+  container-type: inline-size;
+  container-name: memory-view;
+}
+
+.memory-stage {
+  --memory-ink: #22382f;
+  --memory-green: #1e5040;
+  --memory-gold: #c39a45;
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: clamp(14px, 2.6cqw, 34px);
+  padding: clamp(12px, 2.2cqw, 24px);
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid #e4e0cc;
+  border-radius: 18px;
+  color: var(--memory-ink);
+  background:
+    radial-gradient(90% 120% at 90% -12%, rgba(212, 180, 112, 0.28), transparent 56%),
+    radial-gradient(80% 100% at 4% 110%, rgba(82, 131, 105, 0.19), transparent 58%),
+    radial-gradient(56% 66% at 52% 44%, rgba(255, 252, 240, 0.92), transparent 72%),
+    repeating-linear-gradient(45deg, rgba(123, 103, 63, 0.04) 0 1px, transparent 1px 14px),
+    linear-gradient(155deg, #f9f5e8 0%, #f0f1e3 56%, #e8ecdc 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 252, 0.92),
+    inset 0 0 0 6px rgba(255, 253, 245, 0.32),
+    0 6px 22px rgba(43, 58, 42, 0.08);
+}
+
+.memory-stage::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  z-index: 0;
+  border-radius: 13px;
+  border: 1px solid rgba(166, 139, 81, 0.2);
+  pointer-events: none;
+}
+
+.memory-stage [hidden] {
+  display: none !important;
+}
+
+/* ------------------------------------------------------------------ side */
+.memory-side {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 clamp(196px, 23cqw, 244px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(8px, 1.7cqw, 14px);
+}
+
+.memory-progress,
+.memory-stats {
+  border: 1px solid rgba(187, 169, 126, 0.46);
+  background: linear-gradient(160deg, rgba(255, 253, 246, 0.95), rgba(250, 246, 233, 0.88));
+  box-shadow:
+    0 6px 18px rgba(75, 62, 30, 0.07),
+    inset 0 1px 0 rgba(255, 255, 250, 0.88);
+  border-radius: 14px;
+}
+
+.memory-progress {
+  padding: 11px 14px 10px;
+}
+
+.memory-progress-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.memory-progress-title {
+  color: #6c6852;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  white-space: nowrap;
+}
+
+.memory-progress-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  color: var(--memory-green);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.memory-progress-count strong {
+  font-size: clamp(22px, 2.3cqw, 28px);
+  font-weight: 780;
+  letter-spacing: -0.01em;
+}
+
+.memory-progress-total {
+  color: #8a907e;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.memory-progress-track {
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: #e9e5d3;
+  box-shadow: inset 0 1px 2px rgba(86, 72, 38, 0.12);
+}
+
+.memory-progress-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #356f58 0%, #6b9c69 70%, #c9a455 100%);
+  box-shadow: 0 0 8px rgba(107, 156, 105, 0.35);
+  transition: width 0.42s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.memory-pips {
+  display: flex;
+  gap: 4px;
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memory-pip {
+  flex: 1 1 0;
+  min-width: 0;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px dashed #cec6aa;
+  background: #f3efe1;
+  color: #a9a487;
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "SimSun", serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  transition: background 0.32s ease, border-color 0.32s ease, color 0.32s ease, transform 0.32s ease;
+}
+
+.memory-pip-glyph {
+  display: block;
+  transform: translateY(0.02em);
+}
+
+.memory-pip.is-filled {
+  border-style: solid;
+  border-color: var(--face-tint, #6f9f5a);
+  background: var(--face-soft, #eff6e5);
+  color: var(--face-ink, #2f5a3a);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 252, 0.65),
+    0 1px 3px rgba(69, 56, 25, 0.12);
+  transform: scale(1.04);
+}
+
+.memory-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 8px 9px;
+}
+
+.memory-stat {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  min-width: 0;
+  padding: 4px 2px 5px;
+  border-radius: 9px;
+  background: rgba(238, 234, 217, 0.55);
+}
+
+.memory-stat dt {
+  color: #6c6852;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+}
+
+.memory-stat dd {
+  margin: 0;
+  color: var(--memory-green);
+  font-size: clamp(18px, 1.9cqw, 23px);
+  font-weight: 770;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.memory-stat-best dd.is-record {
+  color: #8a6722;
+}
+
+.memory-foot {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.memory-status {
+  margin: 0;
+  padding: 1px 2px;
+  min-height: 3.1em;
+  color: #3a4c42;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.memory-status:focus {
+  outline: none;
+}
+
+.memory-status:focus-visible {
+  outline: 2px solid #367761;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.memory-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(193, 156, 74, 0.45);
+  border-radius: 10px;
+  background: linear-gradient(150deg, #fff9e7, #fbf1d8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68), 0 4px 12px rgba(145, 112, 44, 0.09);
+  color: #6b5117;
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.memory-hint-label {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(193, 156, 74, 0.22);
+  color: #84601a;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.75;
+  letter-spacing: 0.05em;
+}
+
+.memory-hint-text {
+  min-width: 0;
+}
+
+/* ----------------------------------------------------------------- board */
+.memory-board-wrap {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
+.memory-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: clamp(6px, 1.8cqh, 11px);
+  width: min(100%, 81.6cqh, 540px);
+  aspect-ratio: 4 / 4.9;
+  max-height: 100%;
+}
+
+.memory-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  container-type: size;
+  perspective: 950px;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform 0.22s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.memory-card:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.memory-card.is-locked {
+  cursor: default;
+}
+
+.memory-card:focus-visible {
+  outline: 3px solid #b5852d;
+  outline-offset: 3px;
+  border-radius: 14px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .memory-card:not(.is-locked):hover {
+    transform: translateY(-3px);
+  }
+
+  .memory-card:not(.is-locked):hover .memory-card-back {
+    box-shadow:
+      inset 0 0 0 1px rgba(249, 233, 188, 0.58),
+      inset 0 0 0 4px rgba(13, 40, 33, 0.5),
+      inset 0 0 0 5px rgba(247, 229, 180, 0.24),
+      0 9px 16px rgba(24, 46, 36, 0.24),
+      0 16px 26px rgba(24, 46, 36, 0.14);
+  }
+
+  .memory-card:not(.is-locked):hover .memory-back-mark {
+    transform: scale(1.06) rotate(8deg);
+    border-color: rgba(249, 233, 188, 0.78);
+  }
+}
+
+.memory-card:not(.is-locked):active {
+  transform: translateY(0) scale(0.98);
+}
+
+.memory-card-inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 13px;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transform: rotateY(0deg);
+  transition: transform 0.46s cubic-bezier(0.2, 0.72, 0.22, 1);
+  will-change: transform;
+}
+
+.memory-card.is-face-up .memory-card-inner {
+  transform: rotateY(180deg);
+}
+
+.memory-card-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 13px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Card back: deep lacquer green, gold lattice, a small medallion. */
+.memory-card-back {
+  background:
+    radial-gradient(circle at 50% 46%, rgba(250, 228, 173, 0.22) 0 17%, transparent 54%),
+    repeating-linear-gradient(45deg, rgba(244, 224, 170, 0.1) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(-45deg, rgba(244, 224, 170, 0.1) 0 1px, transparent 1px 9px),
+    linear-gradient(155deg, #27564a 0%, #1c463b 42%, #14382f 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(247, 229, 180, 0.42),
+    inset 0 0 0 4px rgba(13, 40, 33, 0.5),
+    inset 0 0 0 5px rgba(247, 229, 180, 0.18),
+    0 4px 9px rgba(24, 46, 36, 0.22),
+    0 10px 18px rgba(24, 46, 36, 0.12);
+  transition: box-shadow 0.25s ease;
+}
+
+.memory-card-back::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(circle at 13% 13%, rgba(247, 225, 168, 0.62) 0 1.4px, transparent 2.4px),
+    radial-gradient(circle at 87% 13%, rgba(247, 225, 168, 0.62) 0 1.4px, transparent 2.4px),
+    radial-gradient(circle at 13% 87%, rgba(247, 225, 168, 0.62) 0 1.4px, transparent 2.4px),
+    radial-gradient(circle at 87% 87%, rgba(247, 225, 168, 0.62) 0 1.4px, transparent 2.4px);
+  pointer-events: none;
+}
+
+.memory-card-back::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(circle at 22% 12%, rgba(255, 246, 214, 0.2), transparent 42%);
+  pointer-events: none;
+}
+
+.memory-back-frame {
+  position: absolute;
+  inset: 8%;
+  z-index: 1;
+  border-radius: 9px;
+  border: 1px solid rgba(245, 226, 174, 0.26);
+  box-shadow: inset 0 0 14px rgba(8, 28, 22, 0.26);
+  pointer-events: none;
+}
+
+.memory-back-mark {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid rgba(245, 226, 174, 0.46);
+  background: radial-gradient(circle at 35% 30%, rgba(247, 229, 176, 0.22), rgba(10, 32, 26, 0.35) 72%);
+  box-shadow:
+    0 0 0 4px rgba(10, 32, 26, 0.28),
+    0 0 0 5px rgba(245, 226, 174, 0.22),
+    inset 0 0 12px rgba(252, 236, 190, 0.16);
+  color: #f2dfae;
+  font-family: "Songti SC", "SimSun", "PingFang SC", serif;
+  font-size: min(20cqh, 23cqw);
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(7, 24, 19, 0.62);
+  transition: transform 0.3s ease, border-color 0.3s ease;
+}
+
+/* Hinted, still hidden cards get a small gold ring and corner spark. */
+.memory-card.is-hinted .memory-card-back {
+  box-shadow:
+    inset 0 0 0 1px rgba(247, 229, 180, 0.42),
+    inset 0 0 0 4px rgba(13, 40, 33, 0.5),
+    inset 0 0 0 5px rgba(247, 229, 180, 0.18),
+    0 0 0 2px rgba(208, 165, 75, 0.88),
+    0 0 16px rgba(208, 165, 75, 0.42);
+}
+
+.memory-card.is-hinted::after {
+  content: "✦";
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  z-index: 4;
+  color: #f6dfa0;
+  font-size: 12px;
+  line-height: 1;
+  text-shadow: 0 1px 3px rgba(8, 28, 22, 0.6);
+  pointer-events: none;
+}
+
+/* Card front: warm paper with a per-symbol ink tone. */
+.memory-card-front {
+  transform: rotateY(180deg);
+  color: var(--face-ink, #1e5040);
+  background:
+    radial-gradient(circle at 50% 38%, #fffdf8 0 15%, transparent 56%),
+    radial-gradient(120% 92% at 50% 116%, var(--face-soft, #eef4e6), transparent 74%),
+    linear-gradient(158deg, #fffdf6 0%, #faf4e4 58%, #f1e8d2 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 252, 0.92),
+    0 4px 10px rgba(41, 50, 35, 0.18),
+    0 10px 18px rgba(41, 50, 35, 0.1);
+  transition: box-shadow 0.24s ease;
+}
+
+.memory-card-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(118deg, rgba(255, 255, 255, 0.34) 0 14%, transparent 34%);
+  pointer-events: none;
+}
+
+.memory-front-frame {
+  position: absolute;
+  inset: 7%;
+  border-radius: 9px;
+  border: 1px solid var(--face-edge, rgba(62, 124, 98, 0.42));
+  pointer-events: none;
+}
+
+.memory-front-frame::before,
+.memory-front-frame::after {
+  content: "";
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--face-tint, #3e7c62);
+  opacity: 0.7;
+}
+
+.memory-front-frame::before {
+  top: 5px;
+  left: 5px;
+}
+
+.memory-front-frame::after {
+  right: 5px;
+  bottom: 5px;
+}
+
+.memory-face-glyph {
+  position: relative;
+  z-index: 1;
+  display: block;
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "SimSun", "PingFang SC", serif;
+  font-size: min(50cqh, 56cqw);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--face-ink, #1e5040);
+  text-shadow:
+    0 1px 0 rgba(255, 255, 250, 0.82),
+    0 6px 14px var(--face-glow, rgba(62, 124, 98, 0.3));
+}
+
+.memory-match-seal {
+  position: absolute;
+  top: clamp(4px, 5%, 8px);
+  right: clamp(4px, 5%, 8px);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: clamp(16px, 22cqh, 24px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #579f7e, #23694f 65%, #1b5440);
+  color: #fdf8e8;
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: clamp(10px, 13cqh, 15px);
+  font-weight: 800;
+  line-height: 1;
+  box-shadow:
+    0 0 0 1.5px rgba(255, 252, 240, 0.9),
+    0 2px 6px rgba(18, 62, 45, 0.35);
+  opacity: 0;
+  transform: scale(0.4) rotate(-18deg);
+  transition: opacity 0.22s ease 0.16s, transform 0.32s cubic-bezier(0.2, 1.4, 0.4, 1) 0.14s;
+  pointer-events: none;
+}
+
+.memory-card.is-matched .memory-match-seal {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+/* Matched: jade wash, clear seal, gentle settle animation. */
+.memory-card.is-matched {
+  animation: memory-match-pop 0.46s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.memory-card.is-matched .memory-card-front {
+  background:
+    radial-gradient(circle at 50% 38%, #fffef8 0 15%, transparent 56%),
+    radial-gradient(120% 95% at 50% 116%, var(--face-soft, #e4f2e7), transparent 76%),
+    linear-gradient(158deg, #f6fbf3 0%, #e8f2e3 58%, #d9ead3 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(58, 116, 89, 0.44),
+    inset 0 0 0 3px rgba(255, 255, 250, 0.62),
+    0 3px 8px rgba(32, 82, 58, 0.18);
+}
+
+.memory-card.is-matched .memory-front-frame {
+  border-color: rgba(63, 130, 100, 0.4);
+}
+
+.memory-card.is-matched .memory-face-glyph {
+  opacity: 0.9;
+}
+
+@keyframes memory-match-pop {
+  0% { transform: scale(1); }
+  42% { transform: scale(1.075) translateY(-3px); }
+  100% { transform: scale(1); }
+}
+
+/* Mismatch preview: warm coral rim and a short, gentle shake. */
+.memory-card.is-mismatch {
+  animation: memory-mismatch-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.memory-card.is-mismatch .memory-card-front {
+  background:
+    radial-gradient(circle at 50% 38%, #fffdf9 0 15%, transparent 56%),
+    radial-gradient(120% 95% at 50% 116%, #fbe9e2, transparent 76%),
+    linear-gradient(158deg, #fffaf5 0%, #f9ede6 58%, #f2ded5 100%);
+  box-shadow:
+    inset 0 0 0 2px #cf6a55,
+    inset 0 0 0 4px rgba(255, 246, 240, 0.55),
+    0 5px 14px rgba(166, 69, 48, 0.24);
+}
+
+.memory-card.is-mismatch .memory-front-frame {
+  border-color: rgba(196, 86, 63, 0.58);
+}
+
+@keyframes memory-mismatch-shake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-3px) rotate(-0.7deg); }
+  36% { transform: translateX(3px) rotate(0.7deg); }
+  54% { transform: translateX(-2px); }
+  72% { transform: translateX(2px); }
+}
+
+.memory-stage.is-complete .memory-progress {
+  border-color: rgba(192, 156, 76, 0.72);
+  box-shadow:
+    0 0 0 1px rgba(192, 156, 76, 0.18),
+    0 8px 24px rgba(150, 112, 42, 0.14),
+    inset 0 1px 0 rgba(255, 255, 250, 0.9);
+}
+
+/* ---------------------------------------------------- compact (phone) layout */
+@container memory-view (max-width: 660px) {
+  .memory-stage {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 10px 10px 8px;
+    border-radius: 15px;
+  }
+
+  .memory-stage::before {
+    inset: 5px;
+    border-radius: 11px;
+  }
+
+  .memory-side {
+    flex: none;
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
+    align-items: center;
+  }
+
+  .memory-progress {
+    min-width: 0;
+    padding: 7px 10px 8px;
+    border-radius: 12px;
+  }
+
+  .memory-progress-title {
+    font-size: 11px;
+  }
+
+  .memory-progress-count strong {
+    font-size: 21px;
+  }
+
+  .memory-progress-total {
+    font-size: 12px;
+  }
+
+  .memory-progress-track {
+    height: 5px;
+    margin-top: 5px;
+  }
+
+  .memory-pips {
+    display: none;
+  }
+
+  .memory-stats {
+    gap: 3px;
+    padding: 5px;
+    border-radius: 12px;
+  }
+
+  .memory-stat {
+    gap: 1px;
+    padding: 3px 5px 4px;
+    border-radius: 8px;
+  }
+
+  .memory-stat dt {
+    font-size: 10px;
+  }
+
+  .memory-stat dd {
+    font-size: 17px;
+  }
+
+  .memory-foot {
+    display: contents;
+  }
+
+  .memory-status {
+    grid-column: 1 / -1;
+    min-height: 3em;
+    padding: 0 2px;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .memory-hint {
+    grid-column: 1 / -1;
+    padding: 6px 8px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .memory-board-wrap {
+    width: 100%;
+  }
+
+  .memory-card,
+  .memory-card-inner,
+  .memory-card-face {
+    border-radius: 11px;
+  }
+}
+
+/* Short landscape windows: keep the sidebar compact and scrollable if needed. */
+@media (max-height: 560px) {
+  .memory-stage {
+    padding: 8px 12px;
+    gap: 12px;
+  }
+
+  .memory-side {
+    gap: 5px;
+    max-height: 100%;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+
+  .memory-pips {
+    display: none;
+  }
+
+  .memory-progress {
+    padding: 6px 10px 7px;
+  }
+
+  .memory-stats {
+    padding: 5px;
+  }
+
+  .memory-stat dd {
+    font-size: 17px;
+  }
+
+  .memory-status {
+    min-height: 0;
+    font-size: 12px;
+  }
+}
+
+/* --------------------------------------------------------- reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .memory-card,
+  .memory-card-inner,
+  .memory-card-back,
+  .memory-back-mark,
+  .memory-match-seal,
+  .memory-progress-fill,
+  .memory-pip,
+  .memory-card-front {
+    transition: none !important;
+  }
+
+  .memory-card.is-matched,
+  .memory-card.is-mismatch {
+    animation: none !important;
+  }
+
+  .memory-card:not(.is-locked):hover {
+    transform: none;
+  }
+
+  .memory-card:not(.is-locked):hover .memory-back-mark {
+    transform: none;
+  }
+
+  .memory-card:not(.is-locked):active {
+    transform: none;
+  }
+}

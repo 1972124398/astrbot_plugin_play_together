@@ -341,3 +341,1168 @@
   .room-card:has(.board-container) .game-controls { grid-column: 2; grid-row: 2; }
   .room-card:has(.board-container) .room-footer { grid-column: 2; grid-row: 4; flex-direction: column; }
 }
+
+.workshop-frame {
+  display: block;
+  width: 100%;
+  height: clamp(22rem, 68vh, 44rem);
+  border: 0;
+  border-radius: 0.65rem;
+}
+
+.workshop-frame[hidden] {
+  display: none;
+}
+
+.adventure {
+  display: grid;
+  gap: 0.8rem;
+  max-width: 44rem;
+  margin-inline: auto;
+  padding-block: 0.8rem;
+}
+
+.adventure-title,
+.adventure-story,
+.adventure-note {
+  margin: 0;
+}
+
+.adventure-story {
+  line-height: 1.75;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.adventure-note {
+  font-size: 0.9rem;
+}
+
+.adventure-stats {
+  display: flex;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.9rem;
+}
+
+.adventure [hidden] {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   Shared game-table polish: welcome table, room heading, actions, footer,
+   result card and control bar. Game-specific interiors stay in their own
+   sections above; these rules only decorate the common shell.
+   -------------------------------------------------------------------------- */
+
+.welcome-stage {
+  --welcome-accent: #1e5040;
+  --welcome-halo: #fff0c980;
+  --welcome-glow: #dfeee1b8;
+  position: relative;
+  isolation: isolate;
+  gap: clamp(10px, 2dvh, 20px);
+  padding: clamp(12px, 3dvh, 38px) clamp(14px, 4vw, 46px);
+  border-color: #e2e8da;
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse 72% 68% at 14% 8%, var(--welcome-halo), transparent 70%),
+    radial-gradient(ellipse 66% 70% at 88% 92%, var(--welcome-glow), transparent 72%),
+    radial-gradient(ellipse at 50% 44%, #fbfcf6 6%, transparent 74%),
+    repeating-linear-gradient(0deg, transparent 0 42px, #4f6c5912 43px 44px),
+    repeating-linear-gradient(90deg, transparent 0 42px, #4f6c5912 43px 44px),
+    linear-gradient(155deg, #f5f7ed 0%, #eef2e6 58%, #e7eee1 100%);
+  box-shadow: inset 0 1px 0 #ffffffd9, inset 0 -28px 60px #1e504008, 0 12px 30px #1b302809;
+  transition: border-color .25s ease, box-shadow .25s ease;
+}
+.welcome-stage[data-category="casual"] { --welcome-accent: #1e5040; --welcome-halo: #fff0c98c; --welcome-glow: #dcecdfc4; }
+.welcome-stage[data-category="word"] { --welcome-accent: #3f5c34; --welcome-halo: #f8edc58c; --welcome-glow: #e3ecd3c4; }
+.welcome-stage[data-category="board"] { --welcome-accent: #4b5a32; --welcome-halo: #f4dfae99; --welcome-glow: #e9e4c7c4; }
+.welcome-stage[data-category="puzzle"] { --welcome-accent: #255a56; --welcome-halo: #f7e7b68c; --welcome-glow: #d5eae7c4; }
+.welcome-stage[data-category="story"] { --welcome-accent: #6a4835; --welcome-halo: #f6dfbd8c; --welcome-glow: #efe1cec4; }
+.welcome-stage[data-category="divination"] { --welcome-accent: #4d3e63; --welcome-halo: #f4e4c78c; --welcome-glow: #e3dcebc4; }
+.welcome-stage[data-category="studio"] { --welcome-accent: #3c515a; --welcome-halo: #f7e9c78c; --welcome-glow: #d9e8e7c4; }
+.welcome-stage[data-mode="occupied"] { --welcome-accent: #5d665d; --welcome-halo: #f2ead8a6; --welcome-glow: #e4e7ddc4; }
+.welcome-stage[data-mode="browse"] { --welcome-accent: #2c5a4d; --welcome-halo: #f9efcf8c; --welcome-glow: #dcecdfc4; }
+.welcome-stage[data-mode="empty"] { --welcome-accent: #446155; --welcome-halo: #f7efd39c; --welcome-glow: #e2ebdfc4; }
+
+/* Corner sunburst and a large paper watermark, kept inside the padding box so
+   they never create scrollbars on the scrollable welcome stage. */
+.welcome-stage::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  width: clamp(200px, 32vw, 380px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  border-start-end-radius: inherit;
+  background:
+    repeating-conic-gradient(from 12deg at 100% 0%, #1e504016 0 5deg, transparent 5deg 22deg),
+    radial-gradient(circle at 100% 0%, transparent 0 32%, #d7b56b33 33% 34%, transparent 35% 47%, #1e50401a 48% 49%, transparent 50%);
+  -webkit-mask-image: radial-gradient(circle at 100% 0%, #000 0 26%, transparent 68%);
+  mask-image: radial-gradient(circle at 100% 0%, #000 0 26%, transparent 68%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  opacity: .85;
+}
+.welcome-stage::after {
+  content: "✦";
+  position: absolute;
+  z-index: 0;
+  inset-block-end: clamp(18px, 4dvh, 40px);
+  inset-inline-start: 0;
+  padding: 0 0 0 clamp(4px, 1.4vw, 20px);
+  color: var(--welcome-accent);
+  font-size: clamp(78px, 14vw, 170px);
+  line-height: 1;
+  pointer-events: none;
+  opacity: .08;
+}
+.welcome-stage > * { position: relative; z-index: 1; }
+
+.welcome-mark {
+  width: clamp(54px, 13dvh, 100px);
+  position: relative;
+  isolation: isolate;
+  border-radius: 28%;
+  background:
+    radial-gradient(circle at 30% 22%, #ffffff3d 0 14%, transparent 38%),
+    linear-gradient(155deg, var(--welcome-accent) 0%, #16382d 100%);
+  color: #f7ead0;
+  font-size: clamp(26px, 6.8dvh, 50px);
+  outline: 1px solid #53796766;
+  outline-offset: 5px;
+  text-shadow: 0 2px 6px #09251b55;
+  box-shadow: 0 14px 30px #1e3e312e, 0 3px 8px #1e3e311f, inset 0 1px 0 #ffffff42, inset 0 -14px 24px #09251b38;
+  animation: room-welcome-bob 7s ease-in-out infinite;
+  transition: background .3s ease, outline-color .3s ease, box-shadow .3s ease;
+}
+.welcome-mark::before {
+  content: "";
+  position: absolute;
+  inset: 9%;
+  border-radius: 23%;
+  border: 1px dashed #f7ead04f;
+  pointer-events: none;
+}
+.welcome-mark::after {
+  content: "";
+  position: absolute;
+  width: 13%;
+  aspect-ratio: 1;
+  inset-block-start: 13%;
+  inset-inline-end: 14%;
+  border-radius: 50%;
+  background: #f6e4a9;
+  box-shadow: 0 0 0 3px #f6e4a933, 0 0 12px #f6e4a988;
+  pointer-events: none;
+}
+
+.welcome-copy { gap: 8px; }
+.welcome-copy h1 {
+  font-family: var(--display, "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  letter-spacing: .02em;
+  text-wrap: balance;
+  text-shadow: 0 1px 0 #ffffffb8;
+}
+.welcome-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border: 1px solid #d8e4d6;
+  border-radius: 999px;
+  background: #ffffffb8;
+  color: var(--welcome-accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  line-height: 1.4;
+  box-shadow: 0 2px 8px #1e50400a, inset 0 1px 0 #ffffffd9;
+  backdrop-filter: blur(4px);
+}
+.welcome-eyebrow::before { content: "✦"; color: #b58a45; font-size: 10px; line-height: 1; }
+.welcome-extra { display: grid; justify-items: center; gap: 8px; min-width: 0; margin-top: 1px; }
+.welcome-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 7px;
+  max-width: 100%;
+}
+.welcome-meta[hidden] { display: none; }
+.welcome-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  max-width: 100%;
+  padding: 2px 10px;
+  border: 1px solid #dce6d8;
+  border-radius: 999px;
+  background: #fffef8d9;
+  color: #3f5d50;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  box-shadow: 0 1px 2px #1b30280a, inset 0 1px 0 #ffffffd9;
+}
+.welcome-chip::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--welcome-accent);
+  box-shadow: 0 0 0 3px #1e504012;
+}
+.welcome-chip[data-kind="duration"]::before {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--welcome-accent);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+.welcome-chip[data-kind="edition"]::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--welcome-accent);
+  box-shadow: none;
+  transform: rotate(45deg);
+}
+.welcome-tip {
+  max-width: 28rem;
+  margin: 0;
+  color: #586b61;
+  font-size: 13px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.welcome-tip::before {
+  content: "✦";
+  margin-inline-end: 6px;
+  color: var(--welcome-accent);
+  font-size: 10px;
+  opacity: .6;
+  vertical-align: 1px;
+}
+
+.welcome-actions { gap: 9px; }
+.welcome-actions button {
+  min-height: 44px;
+  padding-inline: 20px;
+  transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease, border-color .18s ease;
+}
+.welcome-actions .primary {
+  border-color: #173c30;
+  background: linear-gradient(180deg, #27604d, var(--green) 62%, #184334);
+  box-shadow: 0 8px 20px #1b473830, inset 0 1px 0 #ffffff30;
+}
+.welcome-actions .primary:not(:disabled):hover {
+  background: linear-gradient(180deg, #2f6b57, #235744);
+  transform: translateY(-1px);
+  box-shadow: 0 11px 24px #1b473838, inset 0 1px 0 #ffffff3d;
+}
+.welcome-actions .primary:not(:disabled):active { transform: translateY(0); box-shadow: 0 4px 12px #1b47382b; }
+.welcome-actions .secondary {
+  border-color: #d6e1d4;
+  background: #fffef8d9;
+  color: var(--green);
+  box-shadow: 0 3px 10px #1b30280a;
+}
+.welcome-actions .secondary:not(:disabled):hover {
+  border-color: #bccfbe;
+  background: #fffef9;
+  transform: translateY(-1px);
+  box-shadow: 0 7px 16px #1b302812;
+}
+.welcome-actions button:disabled { transform: none; }
+
+/* Room heading and its small controls */
+.room-heading {
+  position: relative;
+  align-items: center;
+  border-bottom-color: #e3e9df;
+}
+.room-heading::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, #1e504033, #1e50400d 38%, transparent 72%);
+}
+.room-heading h1 {
+  font-family: var(--display, "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  letter-spacing: .02em;
+}
+.room-icon {
+  background:
+    radial-gradient(circle at 28% 20%, #ffffffd9 0 12%, transparent 42%),
+    linear-gradient(150deg, #f3f8f0, #dfece0);
+  box-shadow: inset 0 0 0 1px #ffffffa6, inset 0 -6px 10px #1e50400c, 0 5px 12px #1e504017;
+  transition: background .25s ease, color .25s ease, box-shadow .25s ease;
+}
+.room-heading[data-phase="paused"] .room-icon {
+  background: linear-gradient(150deg, #fcf4e5, #f1e4cb);
+  color: #85561f;
+  box-shadow: inset 0 0 0 1px #ffffffa6, 0 5px 12px #7b532018;
+}
+.room-heading[data-phase="finished"] .room-icon {
+  background: linear-gradient(150deg, #f5f6f1, #e6eae2);
+  color: #58675e;
+  box-shadow: inset 0 0 0 1px #ffffffa6;
+}
+
+.phase {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px 4px 8px;
+  border: 1px solid #d6e5d4;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f0f7ee, #e6f1e4);
+  color: #355d47;
+  font-weight: 650;
+  letter-spacing: .02em;
+  box-shadow: inset 0 1px 0 #ffffff70, 0 1px 3px #1e50400d;
+  transition: background .2s ease, color .2s ease, border-color .2s ease;
+}
+.phase::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px #2f6c521a;
+}
+.phase[data-phase="playing"]::before { animation: room-phase-pulse 2.4s ease-in-out infinite; }
+.phase[data-phase="paused"] {
+  border-color: #efdcbb;
+  background: linear-gradient(180deg, #fbf1df, #f6e6ca);
+  color: #7a5222;
+}
+.phase[data-phase="paused"]::before {
+  width: 6px;
+  height: 7px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, currentColor 0 38%, transparent 38% 62%, currentColor 62%);
+  box-shadow: none;
+}
+.phase[data-phase="finished"] {
+  border-color: #dfe3d9;
+  background: linear-gradient(180deg, #f3f4ee, #e9ece4);
+  color: #5c6a62;
+}
+.phase[data-phase="finished"]::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 0;
+  background: transparent;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  box-shadow: none;
+  transform: rotate(45deg);
+}
+
+.room-tools .thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 7px;
+  border: 1px solid #ead9b5;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fdf8ea, #f7edd7);
+  color: #73511d;
+  font-weight: 650;
+  box-shadow: inset 0 1px 0 #ffffffcc, 0 2px 6px #7b532010;
+  animation: room-thinking-in .2s ease-out;
+}
+.room-tools .thinking::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #e2c893;
+  border-top-color: #8a5e22;
+  border-radius: 50%;
+  animation: room-spin .85s linear infinite;
+}
+
+.room-tools .disclosure > summary {
+  border-color: #dbe4d9;
+  background: linear-gradient(180deg, #fafbf6, #f2f5ef);
+  color: var(--green);
+  box-shadow: 0 1px 2px #1b30280a, inset 0 1px 0 #ffffffcc;
+  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.room-tools .disclosure > summary:hover {
+  border-color: #cddbd0;
+  background: linear-gradient(180deg, #f6faf4, #e8f0e6);
+  box-shadow: 0 3px 9px #1b302812;
+}
+.room-tools .disclosure[open] > summary {
+  border-color: #c5d6c9;
+  background: linear-gradient(180deg, #eef5ec, #e5efe4);
+  box-shadow: inset 0 1px 2px #1b30280f;
+}
+.room-tools .disclosure > summary .chevron { transition: transform .18s ease; }
+#room-menu {
+  min-width: 144px;
+  gap: 2px;
+  padding: 6px;
+  border-color: #dfe6da;
+  border-radius: 14px;
+  background: #fffefafa;
+  box-shadow: 0 18px 44px #14291f2b, 0 3px 9px #14291f12, inset 0 1px 0 #ffffff;
+  transform-origin: top right;
+  animation: room-menu-in .16s cubic-bezier(.2, .8, .2, 1);
+  scrollbar-width: thin;
+}
+#room-menu button {
+  border-radius: 9px;
+  transition: background-color .15s ease, color .15s ease;
+}
+#room-menu button:not(:disabled):hover { background: #edf3ea; }
+#room-menu .danger { margin-top: 2px; border-top: 1px solid #edf0e8; border-radius: 0 0 9px 9px; }
+#room-menu .danger:not(:disabled):hover { background: #fbefeb; color: #873530; }
+
+/* Footer quick entries */
+.room-footer button {
+  position: relative;
+  border-color: #e4eadf;
+  background: linear-gradient(180deg, #fbfcf7, #f1f5ee);
+  box-shadow: inset 0 1px 0 #ffffffcc, 0 1px 2px #1b302808;
+  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, color .18s ease, transform .18s ease;
+}
+.room-footer button:not(:disabled):hover {
+  border-color: #cfdbd1;
+  background: linear-gradient(180deg, #f7faf4, #e9f1e7);
+  color: var(--ink);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px #1b302812, inset 0 1px 0 #ffffffdd;
+}
+.room-footer button:not(:disabled):active {
+  transform: translateY(0);
+  box-shadow: inset 0 1px 3px #1b302814;
+}
+.room-footer .footer-label {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e8f0e6;
+  font-size: 11px;
+  letter-spacing: .06em;
+  line-height: 1.6;
+}
+.room-footer .chevron { opacity: .55; transition: opacity .18s ease; }
+.room-footer button:not(:disabled):hover .chevron { opacity: 1; }
+
+/* Control bar, result card and shared choice buttons */
+.game-controls[data-state="finished"] {
+  --result-accent: #2f6a54;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 100%;
+  overflow: hidden;
+  padding: clamp(10px, 2dvh, 16px) clamp(12px, 3vw, 22px);
+  border: 1px solid #e2e8da;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 50% 0%, #fffdf4 0%, transparent 68%),
+    linear-gradient(180deg, #fdfdf7, #f2f5ec);
+  box-shadow: inset 0 1px 0 #ffffff, 0 6px 20px #1b302808;
+  animation: room-result-in .28s cubic-bezier(.2, .8, .2, 1);
+}
+.game-controls[data-state="finished"]::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 24%;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--result-accent), transparent);
+  opacity: .55;
+}
+.game-controls[data-state="finished"][data-tone="win"] { --result-accent: #b58a45; }
+.game-controls[data-state="finished"][data-tone="done"] { --result-accent: #4f7f66; }
+.game-controls[data-state="finished"][data-tone="draw"] { --result-accent: #76857b; }
+.game-controls[data-state="finished"][data-tone="over"] { --result-accent: #b07a3a; }
+.game-controls[data-state="finished"][data-tone="loss"] { --result-accent: #a06e4c; }
+.game-controls[data-state="finished"][data-tone="stopped"] { --result-accent: #8b968d; }
+.result {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  max-width: 100%;
+  margin: 0;
+  font-family: var(--display, "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  color: var(--ink);
+  font-size: clamp(14px, 1.55vw, 17px);
+  font-weight: 780;
+  letter-spacing: .02em;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.result::before {
+  content: "·";
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #2e6753, #1a4637);
+  color: #f7e6b5;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols", "Noto Sans Symbols 2", sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 #ffffff33, 0 4px 10px #1a3a2c2b;
+}
+.result[data-tone="win"]::before {
+  content: "✦";
+  background: linear-gradient(150deg, #35705a, #1b4738);
+  color: #ffe9a8;
+  box-shadow: 0 0 0 3px #b58a4520, inset 0 1px 0 #ffffff3d, 0 4px 12px #1a3a2c2b;
+}
+.result[data-tone="done"]::before { content: "✓"; background: linear-gradient(150deg, #5a8770, #35614d); color: #f8f3dd; }
+.result[data-tone="draw"]::before { content: "≡"; background: linear-gradient(150deg, #7e8d82, #58685e); color: #f6f1e2; }
+.result[data-tone="over"]::before { content: "○"; background: linear-gradient(150deg, #b98c51, #8e6330); color: #fff5df; font-size: 15px; }
+.result[data-tone="loss"]::before { content: "◇"; background: linear-gradient(150deg, #ae7d59, #835839); color: #fff2df; }
+.result[data-tone="stopped"]::before { content: "⌂"; background: linear-gradient(150deg, #969f97, #727d75); color: #f7f4e8; }
+.result[data-tone="unknown"]::before { content: "·"; }
+
+.game-controls[data-state="finished"] .game-input { display: grid; justify-items: center; }
+.game-controls[data-state="finished"] .game-input > .primary {
+  min-width: min(100%, 176px);
+  min-height: 42px;
+  padding-inline: 22px;
+  border-color: #173c30;
+  background: linear-gradient(180deg, #2b6350, #1b4738);
+  box-shadow: 0 8px 18px #1b47382e, inset 0 1px 0 #ffffff30;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.game-controls[data-state="finished"] .game-input > .primary:not(:disabled):hover {
+  background: linear-gradient(180deg, #326e59, #215240);
+  transform: translateY(-1px);
+  box-shadow: 0 11px 22px #1b473838, inset 0 1px 0 #ffffff3d;
+}
+.game-controls[data-state="finished"] .game-input > .primary:not(:disabled):active {
+  transform: translateY(0);
+  box-shadow: 0 4px 12px #1b47382b;
+}
+
+.move-choice {
+  box-shadow: 0 1px 2px #1b302808;
+  transition: background-color .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.move-choice:not(:disabled):hover {
+  border-color: #c5d9c9;
+  background: #dcebe0;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px #1b302812;
+}
+.move-choice:not(:disabled):active { transform: translateY(0); box-shadow: inset 0 1px 2px #1b302812; }
+
+.board-info {
+  border-color: #dfe5d7;
+  background: linear-gradient(180deg, #fffefb, #f7f8f1);
+  box-shadow: inset 0 1px 0 #ffffff, 0 3px 10px #1b302809;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.board-turn { display: flex; align-items: center; gap: 6px; letter-spacing: .01em; }
+.board-turn::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px #1e504014;
+}
+.board-player { transition: background-color .18s ease, border-color .18s ease, color .18s ease; }
+.board-player.is-turn { box-shadow: inset 0 0 0 1px #ffffffb3, 0 2px 7px #1e504017; }
+.board-player.is-turn strong { color: var(--green); }
+
+@keyframes room-welcome-bob {
+  0%, 100% { transform: translateY(0) rotate(-1.2deg); }
+  50% { transform: translateY(-4px) rotate(1.2deg); }
+}
+@keyframes room-spin { to { transform: rotate(360deg); } }
+@keyframes room-phase-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px #2f6c521a; }
+  50% { box-shadow: 0 0 0 5px #2f6c520c; }
+}
+@keyframes room-thinking-in {
+  from { opacity: 0; transform: translateY(-2px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes room-menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes room-result-in {
+  from { opacity: 0; transform: translateY(6px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 550px) {
+  .welcome-stage { gap: 14px; padding: 16px 14px; border-radius: 18px; }
+  .welcome-copy { gap: 7px; }
+  .welcome-copy h1 { font-size: clamp(25px, 7.6vw, 34px); }
+  .welcome-mark { width: clamp(64px, 12dvh, 88px); font-size: clamp(28px, 6.4dvh, 42px); }
+  .welcome-chip { min-height: 23px; padding-inline: 9px; font-size: 11.5px; }
+  .welcome-tip { font-size: 12.5px; }
+  .welcome-actions { width: 100%; gap: 8px; }
+  .welcome-actions button { flex: 1 1 132px; max-width: 240px; padding-inline: 14px; }
+  .game-controls[data-state="finished"] { gap: 10px; padding: 12px 12px 14px; }
+  .game-controls[data-state="finished"] .game-input { width: 100%; }
+  .game-controls[data-state="finished"] .game-input > .primary { width: min(100%, 220px); }
+  .result { font-size: 14px; }
+}
+
+@media (max-height: 660px) {
+  .welcome-eyebrow { display: none; }
+  .welcome-stage { gap: clamp(8px, 1.8dvh, 14px); padding-block: clamp(8px, 2.2dvh, 16px); }
+  .welcome-copy { gap: 6px; }
+}
+
+@media (max-height: 510px) {
+  .welcome-stage { gap: 8px; padding: 8px 12px; }
+  .welcome-copy { gap: 5px; }
+  .welcome-mark { width: 52px; font-size: 28px; outline-offset: 4px; }
+  .welcome-extra { gap: 4px; margin-top: 0; }
+  .welcome-chip { min-height: 21px; padding: 1px 8px; font-size: 11px; }
+  .welcome-tip { font-size: 12px; line-height: 1.5; }
+  .welcome-actions button { min-height: 34px; padding-inline: 14px; }
+  .welcome-stage::after { font-size: 64px; opacity: .06; }
+  .room-tools .thinking { padding: 2px 7px 2px 6px; }
+  .room-tools .thinking::before { width: 9px; height: 9px; border-width: 1.5px; }
+  .phase { padding-block: 2px; }
+  .room-footer .footer-label { padding: 0 6px; font-size: 10.5px; line-height: 1.5; }
+  #room-menu { min-width: 124px; max-height: min(200px, 46dvh); padding: 4px; }
+  #room-menu button { min-height: 32px; padding: 4px 8px; font-size: 13px; }
+  .game-controls[data-state="finished"] { gap: 5px; padding: 6px 10px; border-radius: 12px; }
+  .game-controls[data-state="finished"] .result { gap: 7px; font-size: 13px; }
+  .game-controls[data-state="finished"] .result::before { width: 22px; font-size: 11px; }
+  .game-controls[data-state="finished"] .result[data-tone="over"]::before { font-size: 13px; }
+  .game-controls[data-state="finished"] .game-input > .primary { min-height: 30px; padding: 3px 14px; font-size: 13px; }
+}
+
+@media (max-height: 430px) {
+  .welcome-stage::after { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-mark,
+  .phase[data-phase="playing"]::before,
+  .room-tools .thinking,
+  .room-tools .thinking::before,
+  #room-menu,
+  .game-controls[data-state="finished"] { animation: none !important; }
+  .welcome-stage,
+  .welcome-stage *,
+  .welcome-mark,
+  .welcome-mark::before,
+  .welcome-mark::after,
+  .room-heading,
+  .room-heading *,
+  .room-heading::after,
+  .phase,
+  .phase::before,
+  .room-tools .thinking,
+  .room-tools .thinking::before,
+  #room-menu,
+  #room-menu *,
+  .room-footer button,
+  .room-footer .footer-label,
+  .room-footer .chevron,
+  .game-controls,
+  .game-controls *,
+  .result,
+  .result::before,
+  .move-choice,
+  .board-info,
+  .board-player {
+    transition-duration: .01ms !important;
+  }
+}
+
+/* Keep the picture figure inside the word stage so the desktop / laptop layout
+   does not grow a vertical scrollbar; mobile keeps its existing compact sizing. */
+.game-view:has(.picture-stage) { container: word-stage / size; }
+@container word-stage (min-width: 571px) {
+  .picture-stage .idiom-figure { max-height: max(140px, calc(100cqh - 2 * clamp(10px, 4vw, 42px))); }
+}
+
+/* --------------------------------------------------------------------------
+   Idiom picture without an image backend: a readable, intentional placeholder
+   instead of a blank figure; guessing, hint and reveal stay in the panel/menu.
+   -------------------------------------------------------------------------- */
+.puzzle-placeholder {
+  align-content: center;
+  width: 100%;
+  max-width: 100%;
+  min-height: 0;
+  margin: 0;
+  gap: 8px;
+}
+.puzzle-placeholder > p {
+  max-width: 30rem;
+  margin: 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.puzzle-placeholder-lead {
+  color: var(--ink);
+  font-family: var(--display, "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  font-size: clamp(18px, 2.4vw, 24px);
+  font-weight: 760;
+  letter-spacing: .02em;
+}
+.puzzle-placeholder-note {
+  color: #7a857c;
+  font-size: 12px;
+  line-height: 1.5 !important;
+}
+.idiom-figure[data-state="no-backend"] {
+  overflow: auto;
+  scrollbar-width: thin;
+  border-style: dashed;
+  border-color: #d6d0bc;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 14px, #5269570a 14px 15px),
+    radial-gradient(ellipse at 50% 40%, #fbf9ef, #f0edde);
+}
+.idiom-figure[data-state="no-backend"] .puzzle-placeholder {
+  padding: clamp(12px, 2.4vw, 22px);
+  gap: 8px;
+  color: #4f6259;
+}
+.idiom-figure[data-state="no-backend"] .puzzle-placeholder::before {
+  content: "猜";
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid #cfd9c8;
+  border-radius: 14px;
+  background: #fffdf4;
+  color: var(--green);
+  font: 800 21px/1 "KaiTi", "Songti SC", "Microsoft YaHei", serif;
+  box-shadow: 0 5px 12px #1b30280f, inset 0 1px 0 #ffffffcc;
+}
+
+@container word-stage (max-width: 360px) {
+  .idiom-figure[data-state="no-backend"] .puzzle-placeholder { gap: 5px; padding: 10px; }
+  .idiom-figure[data-state="no-backend"] .puzzle-placeholder::before {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    font-size: 17px;
+  }
+  .idiom-figure[data-state="no-backend"] .puzzle-placeholder-lead { font-size: 18px; }
+}
+@container word-stage (max-width: 330px) {
+  .idiom-figure[data-state="no-backend"] .puzzle-placeholder { gap: 5px; padding: 8px 10px; }
+  .idiom-figure[data-state="no-backend"] .puzzle-placeholder::before { display: none; }
+}
+
+@media (max-height: 510px) {
+  .idiom-figure[data-state="no-backend"] {
+    width: 100%;
+    max-width: none;
+    max-height: 100%;
+    aspect-ratio: auto;
+    align-self: stretch;
+  }
+  .idiom-figure[data-state="no-backend"] .puzzle-placeholder {
+    gap: 4px;
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+  .idiom-figure[data-state="no-backend"] .puzzle-placeholder > p { line-height: 1.45; }
+  .idiom-figure[data-state="no-backend"] .puzzle-placeholder::before,
+  .idiom-figure[data-state="no-backend"] .puzzle-placeholder-lead { display: none; }
+  .idiom-figure[data-state="no-backend"] .puzzle-placeholder-note { font-size: 11px; }
+}
+
+/* --------------------------------------------------------------------------
+   Short landscape boards: give 五子棋 / 象棋 their side info rail so the board
+   uses the full stage height instead of losing ~30px to a stacked info row.
+   -------------------------------------------------------------------------- */
+@media (min-width: 620px) and (max-height: 510px) {
+  .room-card:has(.board-container) .board-table {
+    grid-template-columns: minmax(0, 1fr) clamp(104px, 24%, 140px);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .room-card:has(.board-container) .board-table .board-container { grid-column: 1; grid-row: 1; }
+  .room-card:has(.board-container) .board-info {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    display: grid;
+    gap: 6px;
+    padding: 7px;
+    max-height: 100%;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .room-card:has(.board-container) .board-turn { font-size: 14px; }
+  .room-card:has(.board-container) .board-sides { display: grid; gap: 4px; }
+  .room-card:has(.board-container) .board-player { gap: 5px; padding: 5px; font-size: 11.5px; background: #f6f7f0; }
+  .room-card:has(.board-container) .board-player-piece {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    margin-inline-start: auto;
+  }
+  .room-card:has(.board-container) .board-latest,
+  .room-card:has(.board-container) .board-stats { font-size: 11px; }
+}
+
+/* --------------------------------------------------------------------------
+   Desktop stability: reserve one fixed controls slot (paused button or the
+   compact result bar) so board stages keep the same height in playing,
+   paused and finished states instead of shrinking when a result appears.
+   Scoped to desktop-sized viewports; phones and short landscape are untouched.
+   -------------------------------------------------------------------------- */
+@media (min-width: 900px) and (min-height: 600px) {
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) 42px auto;
+  }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) > .room-heading { grid-row: 1; }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) > .game-view { grid-row: 2; }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) > .game-controls { grid-row: 3; align-self: center; }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) > .room-footer { grid-row: 4; }
+
+  /* Keep the finished result at the same compact height as the paused
+     "继续游戏" button so the reserved 42px row fits both. */
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) .game-controls[data-state="finished"] {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 0;
+    padding: 3px 12px;
+    border-radius: 12px;
+    animation: none;
+  }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) .game-controls[data-state="finished"]::before {
+    inset-inline: 28%;
+    height: 2px;
+    opacity: .5;
+  }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) .game-controls[data-state="finished"] .result {
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 760;
+    line-height: 1.35;
+  }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) .game-controls[data-state="finished"] .result::before {
+    width: 24px;
+    font-size: 12px;
+  }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) .game-controls[data-state="finished"] .game-input {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+  .room-card:is(
+    :has(.board-container),
+    :has(.c4-stage),
+    :has(.minesweeper-stage),
+    :has(.memory-stage),
+    :has(.rv-stage),
+    :has(.soko-stage)
+  ) .game-controls[data-state="finished"] .game-input > .primary {
+    min-width: 0;
+    min-height: 32px;
+    padding: 4px 18px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+
+  /* 扫雷's finished rule deliberately shrinks its board via --ms-board-max.
+     Keep it close to the playing board while still fitting the shortened stage. */
+  .room-card:has(.minesweeper-stage) .minesweeper-stage { --ms-board-max: clamp(250px, 43.5dvh, 360px); }
+  .room-card:has(.minesweeper-stage) .minesweeper-stage[data-phase="finished"] {
+    --ms-board-max: clamp(250px, 43.5dvh, 360px);
+  }
+}
+
+/* ------------------------------------------------------------ 猜数字终局 */
+.number-panel.is-finished { gap: clamp(8px, 1.8dvh, 16px); }
+.number-panel.is-finished::before {
+  content: "✦";
+  display: grid;
+  place-items: center;
+  width: clamp(46px, 8dvh, 64px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fff8dd, #f3dba3 56%, #dfb96f);
+  color: #7a571d;
+  font-size: clamp(19px, 3.4dvh, 26px);
+  box-shadow: inset 0 1px 0 #ffffffc4, inset 0 -4px 8px #bd8c3c33, 0 8px 18px -8px #7b5a2459;
+}
+.number-panel.is-finished .number-label {
+  color: var(--ink);
+  font-family: var(--display, "Palatino Linotype", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif);
+  font-size: clamp(21px, 2.6vw, 30px);
+  font-weight: 760;
+  letter-spacing: .02em;
+}
+.number-finish-note {
+  max-width: 28rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(13px, 1.4vw, 15px);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+/* --------------------------------------------------------------------------
+   Multi-player tables (PvP): lobby seats, in-room seat strip and read-only
+   spectator state. Shared shell only; each game's board stays in its own CSS.
+   -------------------------------------------------------------------------- */
+.multi-lobby { display: grid; justify-items: center; gap: 8px; width: min(100%, 34rem); margin-inline: auto; }
+.multi-lobby-status { color: var(--muted); font-size: 13px; line-height: 1.5; text-align: center; }
+.multi-share { min-height: 36px; padding-inline: 14px; font-size: 13px; }
+.multi-seats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.multi-seat {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px 7px;
+  min-width: 0; padding: 8px 10px; border: 1px solid #d7e0d2; border-radius: 12px;
+  background: #fbfcf5; color: var(--ink); text-align: center;
+  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+}
+.multi-seat-role { flex: 0 0 auto; padding: 1px 6px; border-radius: 999px; background: #e9f0e4; color: #476152; font-size: 11px; letter-spacing: .04em; }
+.multi-seat-name { min-width: 0; max-width: 100%; overflow-wrap: anywhere; font-size: 14px; font-weight: 700; line-height: 1.35; }
+.multi-seat-note { color: #2f6a55; font-size: 11px; font-weight: 700; }
+.multi-seat-turn { color: #8a5a1f; font-size: 11px; font-weight: 700; }
+.multi-seat.is-empty { border-style: dashed; background: #f6f8f0; }
+.multi-seat.is-empty .multi-seat-name { color: #7b8a80; font-size: 12.5px; font-weight: 600; }
+.multi-seat.is-me { border-color: #9dbba8; background: #f4f9ef; }
+.multi-seat.is-turn { border-color: #c89042; background: #fff7e6; box-shadow: 0 0 0 2px #c890421f; }
+.multi-seat.is-winner { border-color: #1e5040; background: #eaf5ec; box-shadow: 0 0 0 2px #1e504022; }
+.multi-bar {
+  display: grid; gap: 6px; flex: 0 0 auto; padding: 8px 10px;
+  border: 1px solid #dde5d6; border-radius: 14px;
+  background: linear-gradient(180deg, #fbfcf5, #f3f6ec);
+}
+.multi-bar-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.multi-badge { padding: 2px 8px; border-radius: 999px; background: var(--green); color: #f8eed8; font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+.multi-tag { color: #50645a; font-size: 11.5px; letter-spacing: .04em; }
+.multi-spectator { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: #f6ead2; color: #7a5520; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.multi-bar-status { margin: 0; color: #3a5347; font-size: 12.5px; line-height: 1.45; text-align: center; }
+.multi-bar .multi-seat { padding: 6px 8px; background: #fffdf8; }
+.multi-bar .multi-seat-name { font-size: 13px; }
+.multi-bar[data-state="paused"] .multi-bar-status { color: #7a5a2a; }
+.multi-bar[data-state="finished"] .multi-bar-status { color: var(--muted); }
+
+@media (max-width: 550px) {
+  .multi-seat { padding: 6px 7px; gap: 2px 5px; }
+  .multi-seat-name { font-size: 13px; }
+  .multi-bar { padding: 6px 8px; gap: 5px; }
+  .multi-bar-status { font-size: 12px; }
+}
+@media (max-height: 510px) {
+  .multi-bar { padding: 4px 8px; gap: 3px; }
+  .multi-bar .multi-seat { padding: 3px 6px; }
+  .multi-bar-status { font-size: 11.5px; }
+}
+
+/* Compact in-room strip: one row on wide screens so the board keeps its size. */
+.multi-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; padding: 6px 10px; }
+.multi-bar-head { flex: 0 0 auto; }
+.multi-seats.multi-bar-seats { flex: 1 1 15rem; width: auto; max-width: 28rem; gap: 6px; }
+.multi-bar-status { flex: 1 1 11rem; text-align: left; }
+.multi-bar .multi-seat { padding: 3px 8px; }
+.multi-bar .multi-seat-role { padding: 0 5px; }
+.multi-bar .multi-seat-note, .multi-bar .multi-seat-turn { font-size: 10.5px; }
+@media (max-width: 700px) {
+  .multi-bar { gap: 4px 8px; padding: 5px 8px; }
+  .multi-bar-status { flex-basis: 100%; text-align: center; }
+  .multi-seats.multi-bar-seats { flex-basis: 100%; max-width: none; }
+}
+
+/* Short landscape screens (e.g. 844x390): keep the PvP lobby's two calls to
+   action ("复制邀请链接" and "开始游戏") above the fold. Scoped to the lobby
+   mode only, so solo / occupied / browse welcome stages keep their layout. */
+@media (max-height: 640px) {
+  .welcome-stage[data-mode="lobby"] { gap: 4px; padding-block: 6px; }
+  .welcome-stage[data-mode="lobby"] > .welcome-mark { display: none; }
+  .welcome-stage[data-mode="lobby"] .welcome-copy { gap: 2px; }
+  .welcome-stage[data-mode="lobby"] .welcome-copy h1 { font-size: clamp(22px, 5.4dvh, 30px); line-height: 1.1; }
+  .welcome-stage[data-mode="lobby"] .welcome-copy p { font-size: 12.5px; line-height: 1.4; }
+  .welcome-stage[data-mode="lobby"] .welcome-extra { display: none; }
+  .welcome-stage[data-mode="lobby"] .multi-lobby { gap: 4px; }
+  .welcome-stage[data-mode="lobby"] .multi-lobby .multi-seat { padding-block: 3px; }
+  .welcome-stage[data-mode="lobby"] .multi-lobby-status { font-size: 12px; line-height: 1.35; }
+  .welcome-stage[data-mode="lobby"] .multi-share { min-height: 30px; padding: 3px 12px; font-size: 12px; }
+  .welcome-stage[data-mode="lobby"] .welcome-actions { gap: 6px; }
+  .welcome-stage[data-mode="lobby"] .welcome-actions button { min-height: 32px; padding-block: 4px; font-size: 13px; }
+}
+
+/* --------------------------------------------------------------------------
+   Party (co-op) tables: 4 seat slots reuse the PvP lobby / in-game strip,
+   plus the generic read-only shield for watchers (most game renderers only
+   know the solo view, so the shared shell makes #game-view inert for them).
+   -------------------------------------------------------------------------- */
+#game-view[inert], .game-view[inert] { pointer-events: none; user-select: none; -webkit-user-select: none; }
+@media (min-width: 700px) {
+  .multi-seats[data-slots="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .multi-bar .multi-seats[data-slots="4"] { max-width: 38rem; }
+  /* Four teammates on a wide lobby can all carry a 16-character nickname:
+     keep the intro copy, but drop the secondary chips/tip (already explained
+     by the description) so "复制邀请链接" and "开始游戏" stay above the fold. */
+  .welcome-stage[data-mode="lobby"]:has(.multi-seats[data-slots="4"]) .welcome-extra { display: none; }
+  .welcome-stage[data-mode="lobby"]:has(.multi-seats[data-slots="4"]) { gap: 8px; }
+}
+
+/* --------------------------------------------------------------------------
+   0.32.0 multi-player lobby 2.0: editable seat nickname + visible invite-link
+   fallback dialog.  Names are rendered as textContent (never innerHTML) and a
+   16-char nickname must wrap inside its seat slot on narrow screens.
+   -------------------------------------------------------------------------- */
+.multi-share-error { margin: 0; color: #9a4b36; font-size: 12px; line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
+.multi-seat-edit {
+  flex: 0 0 auto; display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 5px;
+  border: 1px solid #cfdac9; border-radius: 8px; background: #fffdf8; color: #3f6151; font-size: 12px; line-height: 1;
+}
+.multi-seat-edit:hover { background: #eef5e9; border-color: #9dbba8; }
+.multi-seat-edit:focus-visible { outline: 2px solid #367761; outline-offset: 1px; }
+.multi-seat .multi-seat-name { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.rename-dialog, .invite-link-dialog { width: min(92vw, 420px); max-width: 420px; border-radius: 18px; }
+.rename-dialog .dialog-body, .invite-link-dialog .dialog-body { gap: 10px; }
+.rename-hint { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.rename-input {
+  width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid #cfdac9; border-radius: 10px;
+  background: #fffdf8; color: var(--ink); font: inherit; font-size: 15px;
+}
+.rename-input:focus-visible { outline: 2px solid #367761; outline-offset: 1px; }
+.rename-input[aria-invalid="true"] { border-color: #b96a43; }
+.rename-error { margin: 0; color: #9a4b36; font-size: 12.5px; line-height: 1.45; }
+.invite-link-url { font-size: 12.5px; color: #3f5148; }
+@media (max-width: 550px) {
+  .multi-seat-edit { min-width: 26px; height: 26px; }
+  .rename-dialog .dialog-actions button, .invite-link-dialog .dialog-actions button { flex: 1 1 110px; min-height: 38px; }
+}
+
+/* 0.32.0: a 16-char nickname must never grow a seat into multi-line heights.
+   The lobby/bar seat keeps the full name in `title` and aria-label, and shows
+   a single-line ellipsis; the seat box stays compact at 1366/390x844/844x390
+   so “复制邀请链接” and “开始游戏” remain above the fold. */
+.multi-seat { min-width: 0; }
+.multi-seat .multi-seat-name {
+  flex: 0 1 auto; min-width: 0; max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal;
+}
+
+/* 0.33.0: in-table "邀请朋友" button (members only, playing/paused) + inline error.
+   Lives in .multi-bar-head; margin-left:auto keeps it at the right edge without
+   changing the existing badge/seats/status layout. */
+.multi-invite {
+  margin-left: auto; min-height: 26px; padding: 2px 9px; border: 1px solid #b9cdbd; border-radius: 999px;
+  background: #fffdf8; color: #2f5b49; font: inherit; font-size: 11.5px; line-height: 1.2; font-weight: 700;
+  white-space: nowrap; cursor: pointer;
+}
+.multi-invite:hover { background: #eef5e9; }
+.multi-invite:focus-visible { outline: 2px solid #367761; outline-offset: 1px; }
+.multi-invite:disabled { opacity: .65; cursor: default; }
+.multi-invite-error { margin: 0; flex: 1 1 100%; color: #9a4b36; font-size: 11.5px; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
+@media (max-height: 640px) {
+  .multi-invite { min-height: 24px; padding: 1px 8px; font-size: 11px; }
+}

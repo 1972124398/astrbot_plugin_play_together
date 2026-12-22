@@ -1,0 +1,806 @@
+/* 推箱子 Sokoban — standalone renderer styles.  Everything is scoped to
+   .soko-*; no external fonts, images or CDNs are used.  The mossy warehouse
+   stones, paper tiles, flower targets, wooden crates and the little gardener
+   are drawn with CSS gradients and one inline SVG. */
+
+.soko-stage {
+  --soko-ink: #213a30;
+  --soko-deep: #173c31;
+  --soko-green: #2e6550;
+  --soko-honey: #c28a43;
+  --soko-terracotta: #b56f4a;
+  --soko-cream: #f8f2e2;
+  --soko-line: #d9d2bb;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  color: var(--soko-ink);
+  container-type: size;
+  container-name: soko-stage;
+}
+
+.soko-stage *,
+.soko-stage *::before,
+.soko-stage *::after { box-sizing: border-box; }
+.soko-stage [hidden] { display: none !important; }
+
+.soko-layout {
+  position: relative;
+  flex: 1 1 0;
+  width: 100%;
+  max-width: 36rem;
+  min-width: 0;
+  min-height: 0;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "hud" "board" "controls";
+  gap: clamp(5px, 1.25cqh, 11px);
+  padding: clamp(7px, 1.5cqh, 15px) clamp(7px, 1.7cqw, 15px);
+  overflow: hidden;
+  border: 1px solid #d6d8c3;
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 85% at 12% 0%, #fffdf3 0%, transparent 56%),
+    radial-gradient(95% 80% at 100% 100%, #e3ebd9 0%, transparent 58%),
+    repeating-linear-gradient(0deg, transparent 0 26px, rgba(64, 92, 72, .032) 27px 28px),
+    repeating-linear-gradient(90deg, transparent 0 26px, rgba(64, 92, 72, .032) 27px 28px),
+    linear-gradient(158deg, #f8f6ec 0%, #edf0e3 100%);
+  box-shadow: inset 0 1px 0 #ffffffd9, inset 0 0 0 1px #ffffff66, 0 7px 20px #1b302812;
+}
+
+/* ---- HUD: level ribbon, blossom pips and three compact counters ---------- */
+.soko-hud {
+  grid-area: hud;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(5px, 1.4cqw, 12px);
+  min-width: 0;
+}
+
+.soko-level {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.soko-level-index {
+  color: #8a6a3e;
+  font-size: clamp(.6rem, 1.5cqh, .72rem);
+  font-weight: 750;
+  letter-spacing: .13em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.soko-level-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.soko-level-name {
+  min-width: 0;
+  overflow: hidden;
+  color: #1c4335;
+  font-family: var(--display, "Songti SC", "SimSun", serif);
+  font-size: clamp(1.02rem, 2.55cqh, 1.4rem);
+  font-weight: 760;
+  letter-spacing: .03em;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.soko-pips {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+}
+
+.soko-pip {
+  width: clamp(6px, 1.35cqh, 9px);
+  aspect-ratio: 1;
+  border: 1.5px solid #c79867;
+  border-radius: 50%;
+  background: #fbf6e8;
+  box-shadow: inset 0 0 0 1px #ffffff99;
+  transition: background .22s ease, box-shadow .22s ease, transform .22s ease;
+}
+
+.soko-pip.is-filled {
+  border-color: #9c6c2e;
+  background: radial-gradient(circle at 35% 30%, #ffedb0, #d9a548 58%, #a9762b 100%);
+  box-shadow: 0 0 5px #e2b254aa, inset 0 0 0 1px #fff2c388;
+}
+
+.soko-keys {
+  overflow: hidden;
+  color: #7c8677;
+  font-size: clamp(.58rem, 1.35cqh, .69rem);
+  letter-spacing: .03em;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.soko-stats {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(3px, .9cqw, 8px);
+  min-width: 0;
+}
+
+.soko-stat {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: clamp(3.05rem, 14cqw, 4.6rem);
+  padding: clamp(2px, .85cqh, 6px) clamp(5px, 1.4cqw, 11px);
+  border: 1px solid #ded6c1;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #fffef9, #f3eddd);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px #3e352011;
+}
+
+.soko-stat-label {
+  color: #7b8170;
+  font-size: clamp(.56rem, 1.35cqh, .69rem);
+  font-weight: 650;
+  letter-spacing: .05em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.soko-stat-line {
+  display: flex;
+  align-items: baseline;
+  gap: 1px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.soko-stat-value {
+  color: #20483a;
+  font-size: clamp(.98rem, 2.55cqh, 1.32rem);
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.soko-stat-tail {
+  color: #776a52;
+  font-size: clamp(.66rem, 1.6cqh, .8rem);
+  font-weight: 700;
+}
+
+.soko-stat-goal {
+  border-color: #173b2f;
+  background: linear-gradient(155deg, #2d6652 0%, #1f4d3d 58%, #173b2f 100%);
+  box-shadow: inset 0 1px 0 #ffffff2e, 0 3px 9px #173b2f33;
+}
+
+.soko-stat-goal .soko-stat-label { color: #d5e4d1; }
+.soko-stat-goal .soko-stat-value { color: #ffe5a3; }
+.soko-stat-goal .soko-stat-tail { color: #d9c695; }
+
+/* ---- Board: wooden tray, mossy stones, paper tiles, blossom targets ------ */
+.soko-board-wrap {
+  grid-area: board;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  container-name: soko-board-wrap;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.soko-frame {
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--soko-ratio, 1)), 32rem);
+  aspect-ratio: var(--soko-ratio, 1);
+  padding: clamp(4px, 1.3cqh, 9px);
+  border-radius: clamp(12px, 2.4cqh, 18px);
+  background:
+    linear-gradient(90deg, transparent 0 47%, #4a2f1844 47% 53%, transparent 53%) 0 0 / 22% 100%,
+    linear-gradient(155deg, #b6864f 0%, #9a6c3d 38%, #7c532c 72%, #6a4624 100%);
+  box-shadow:
+    inset 0 1px 0 #f5d7a488,
+    inset 0 -2px 0 #3b271466,
+    inset 0 0 0 1px #5d3d2055,
+    0 9px 20px #2f2a1a33,
+    0 2px 4px #2f2a1a26;
+}
+
+.soko-frame::before,
+.soko-frame::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 12%;
+  height: 22%;
+  border-radius: 99px;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, #d7b57e, #8e6539 55%, #5f421f);
+  box-shadow: inset 0 1px 0 #f8e0b588, 0 1px 2px #2b1c0e66;
+  opacity: .9;
+  pointer-events: none;
+}
+.soko-frame::before { left: -4%; }
+.soko-frame::after { right: -4%; }
+
+.soko-board {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: clamp(8px, 1.6cqh, 12px);
+  background: #e9dfc7;
+  box-shadow: inset 0 2px 6px #33251244, inset 0 0 0 1px #4a321c55;
+}
+
+.soko-cells {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--soko-cols, 7), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--soko-rows, 7), minmax(0, 1fr));
+}
+
+.soko-cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.soko-cell.is-floor {
+  background: linear-gradient(150deg, #fbf6e9 0%, #f3ebd8 100%);
+  box-shadow: inset 0 0 0 .5px #cbbc9c55;
+}
+
+.soko-cell.is-floor.is-alt {
+  background: linear-gradient(150deg, #f6efde 0%, #ede3cc 100%);
+}
+
+.soko-cell.is-target {
+  background:
+    radial-gradient(circle at 50% 50%, #ffe7bdcc 0%, #f8e1ba66 38%, transparent 68%),
+    linear-gradient(150deg, #fbf4e3 0%, #f1e5cd 100%);
+}
+
+.soko-cell.is-target::before {
+  content: "";
+  position: absolute;
+  inset: 24%;
+  border: 2px dashed #bc8355;
+  border-radius: 50%;
+  opacity: .82;
+  transition: opacity .25s ease;
+}
+
+.soko-cell.is-target::after {
+  content: "";
+  position: absolute;
+  inset: 41%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f0bd8b, #c58251 62%, #a5673b 100%);
+  box-shadow: 0 0 0 2px #fff8e8cc, 0 0 0 4px #c78f5e4d, 0 1px 2px #6c421f55;
+}
+
+.soko-cell.is-wall {
+  background: linear-gradient(150deg, #4c6754, #3a5342);
+}
+
+.soko-cell.is-wall::before {
+  content: "";
+  position: absolute;
+  inset: 4%;
+  border-radius: 22%;
+  background:
+    radial-gradient(circle at 76% 72%, #93b58866 0 13%, transparent 14%),
+    radial-gradient(circle at 28% 78%, #8bad8055 0 9%, transparent 10%),
+    radial-gradient(circle at 22% 28%, #b1cb9f44 0 10%, transparent 11%),
+    linear-gradient(150deg, #7b977e 0%, #5f7c66 45%, #4a6552 100%);
+  box-shadow:
+    inset 0 1px 0 #d6e8cf80,
+    inset 0 -2px 3px #203428aa,
+    0 1px 0 #1b2d2277;
+}
+
+.soko-cell.is-wall::after {
+  content: "";
+  position: absolute;
+  top: 17%;
+  left: 18%;
+  width: 42%;
+  height: 8%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #e1efdb00, #e1efdb88 30%, #a5c3a055 80%, #e1efdb00);
+  opacity: .85;
+}
+
+/* ---- Pieces: wooden crates, golden home crates, the little gardener ------ */
+.soko-pieces {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.soko-box,
+.soko-player {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% / var(--soko-cols, 7));
+  height: calc(100% / var(--soko-rows, 7));
+  transform: translate(calc(var(--c, 0) * 100%), calc(var(--r, 0) * 100%));
+  transition: transform 150ms cubic-bezier(.22, .75, .3, 1);
+  will-change: transform;
+}
+
+.soko-box { z-index: 2; }
+
+.soko-box-art {
+  position: absolute;
+  inset: 9%;
+  overflow: hidden;
+  border: 1.5px solid #6c411d;
+  border-radius: 18%;
+  background:
+    radial-gradient(circle at 14% 16%, #f6d49c99 0 4%, transparent 5%),
+    radial-gradient(circle at 86% 16%, #f6d49c99 0 4%, transparent 5%),
+    radial-gradient(circle at 14% 84%, #3f251266 0 4%, transparent 5%),
+    radial-gradient(circle at 86% 84%, #3f251266 0 4%, transparent 5%),
+    linear-gradient(150deg, #d69a5b 0%, #b97b41 42%, #9a612f 78%, #8a5528 100%);
+  box-shadow:
+    inset 0 1px 0 #ffe0b0aa,
+    inset 0 -3px 5px #5a341488,
+    inset 2px 0 0 #f3c48c55,
+    0 3px 5px #35220f33,
+    0 1px 1px #35220f26;
+  transition: background .25s ease, border-color .25s ease, box-shadow .25s ease;
+}
+
+.soko-box-slats {
+  position: absolute;
+  inset: 8% 7%;
+  border-radius: 10%;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 20%, rgba(74, 44, 19, .58) 20% 24%),
+    linear-gradient(90deg, #5c381855 0 5%, transparent 5% 95%, #5c381855 95%);
+}
+
+.soko-box-brace {
+  position: absolute;
+  top: 45%;
+  left: 8%;
+  width: 84%;
+  height: 10%;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #a56e3c, #7e4e26);
+  box-shadow: 0 1px 0 #eec58e88, 0 -1px 0 #4d2d12aa;
+  transform: rotate(-37deg);
+}
+
+.soko-box-star {
+  position: absolute;
+  top: 3%;
+  right: 3%;
+  display: none;
+  width: 31%;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1.5px solid #8a5a1e;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff5cd, #edbd5c 58%, #bd832c 100%);
+  box-shadow: 0 0 0 1.5px #fff1bdcc, 0 1px 3px #5f3c1088;
+}
+
+.soko-box-star::before {
+  content: "";
+  width: 42%;
+  height: 24%;
+  margin-top: -10%;
+  border-bottom: 2.2px solid #5b3a10;
+  border-left: 2.2px solid #5b3a10;
+  transform: rotate(-45deg);
+}
+
+.soko-box.is-on-goal .soko-box-art {
+  border-color: #8a591d;
+  background:
+    radial-gradient(circle at 14% 16%, #fff6d0cc 0 4%, transparent 5%),
+    radial-gradient(circle at 86% 16%, #fff6d0cc 0 4%, transparent 5%),
+    radial-gradient(circle at 14% 84%, #7a4d1366 0 4%, transparent 5%),
+    radial-gradient(circle at 86% 84%, #7a4d1366 0 4%, transparent 5%),
+    linear-gradient(150deg, #ffe8a4 0%, #f1c662 38%, #d69e3c 72%, #b77e2c 100%);
+  box-shadow:
+    0 0 0 2px #ffeab1cc,
+    0 0 14px #f2c65e99,
+    inset 0 1px 0 #fff9e4dd,
+    inset 0 -3px 4px #91601b77;
+  animation: soko-settle 320ms cubic-bezier(.25, .8, .3, 1.12);
+}
+
+.soko-box.is-on-goal .soko-box-slats {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 20%, rgba(128, 82, 22, .5) 20% 24%),
+    linear-gradient(90deg, #8e5b1b55 0 5%, transparent 5% 95%, #8e5b1b55 95%);
+}
+
+.soko-box.is-on-goal .soko-box-brace {
+  background: linear-gradient(180deg, #c18c3a, #996a23);
+}
+
+.soko-box.is-on-goal .soko-box-star { display: grid; }
+
+@keyframes soko-settle {
+  0% { filter: brightness(1.28); }
+  50% { filter: brightness(1.08); }
+  100% { filter: brightness(1); }
+}
+
+.soko-player { z-index: 3; }
+
+.soko-player-art {
+  position: absolute;
+  inset: 2%;
+  filter: drop-shadow(0 2px 2px #2c231755);
+  transform-origin: 50% 88%;
+}
+
+.soko-player-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.soko-board.is-bumped .soko-player-art {
+  animation: soko-bump 230ms cubic-bezier(.3, .6, .4, 1);
+}
+
+@keyframes soko-bump {
+  0% { transform: translate(0, 0); }
+  40% { transform: translate(var(--soko-bump-x, 0%), var(--soko-bump-y, 0%)); }
+  100% { transform: translate(0, 0); }
+}
+
+/* ---- Controls: direction pad, undo / reset, next-level, status ----------- */
+.soko-controls {
+  grid-area: controls;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(8px, 2cqw, 18px);
+  min-width: 0;
+}
+
+.soko-dpad {
+  --soko-pad: clamp(44px, calc(5.8cqh + 1.4cqw), 54px);
+  display: grid;
+  grid-template-columns: repeat(3, var(--soko-pad));
+  grid-template-rows: repeat(3, var(--soko-pad));
+  gap: clamp(3px, .8cqh, 6px);
+  flex: 0 0 auto;
+}
+
+.soko-dir-up { grid-area: 1 / 2; }
+.soko-dir-left { grid-area: 2 / 1; }
+.soko-dpad-core { grid-area: 2 / 2; }
+.soko-dir-right { grid-area: 2 / 3; }
+.soko-dir-down { grid-area: 3 / 2; }
+
+.soko-dpad-core {
+  display: grid;
+  place-items: center;
+  color: #b3c6b0;
+  font-size: clamp(14px, 2.3cqh, 20px);
+  line-height: 1;
+  opacity: .78;
+  user-select: none;
+}
+
+.soko-dir,
+.soko-action {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  border: 1px solid #cbb891;
+  color: #355744;
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 100ms ease, box-shadow 120ms ease, background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.soko-dir {
+  padding: 0;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fffdf5 0%, #f2e9d5 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 2px 3px #3a2f1c1a, 0 1px 0 #c8b38d;
+  font-size: clamp(1.15rem, 3.1cqh, 1.5rem);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.soko-dir-icon { display: block; transform: translateY(-.02em); }
+
+.soko-dir:not(:disabled):hover,
+.soko-action:not(:disabled):hover {
+  background: linear-gradient(180deg, #fffef9, #f8f0dd);
+  color: #1c4f3d;
+}
+
+.soko-dir:not(:disabled):active,
+.soko-action:not(:disabled):active {
+  transform: translateY(1.5px) scale(.975);
+  box-shadow: inset 0 2px 4px #3a2f1c2c;
+}
+
+.soko-dir:focus-visible,
+.soko-action:focus-visible {
+  outline: 2px solid #2e7059;
+  outline-offset: 2px;
+}
+
+.soko-dir:disabled,
+.soko-action:disabled {
+  cursor: default;
+  opacity: .42;
+  filter: saturate(.5);
+  box-shadow: inset 0 1px 0 #fff8;
+  transform: none;
+}
+
+.soko-dir.is-hinted {
+  border-color: #c08a3e;
+  color: #8b5a1c;
+  background: linear-gradient(180deg, #fff7db, #f6e2a7);
+  box-shadow: 0 0 0 2px #e9c47088, 0 0 15px #f1cc7899, inset 0 1px 0 #fff;
+  animation: soko-hint-pulse 1.5s ease-in-out infinite;
+}
+
+.soko-dir.is-hinted:disabled { animation: none; opacity: .6; }
+
+@keyframes soko-hint-pulse {
+  0%, 100% { box-shadow: 0 0 0 2px #e9c47077, 0 0 10px #f1cc7777, inset 0 1px 0 #fff; }
+  50% { box-shadow: 0 0 0 4px #e9c47055, 0 0 18px #f4ce7988, inset 0 1px 0 #fff; }
+}
+
+.soko-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(4px, 1cqh, 8px);
+  min-width: 0;
+}
+
+.soko-status {
+  display: flex;
+  align-items: center;
+  min-height: 2.9em;
+  margin: 0;
+  color: #4d6056;
+  font-size: clamp(.7rem, 1.65cqh, .82rem);
+  font-weight: 550;
+  line-height: 1.42;
+  letter-spacing: .015em;
+  transition: color .2s ease;
+}
+
+.soko-status[data-tone="hint"] { color: #8a5a1c; font-weight: 700; }
+.soko-status[data-tone="complete"] { color: #1c5a40; font-weight: 700; }
+.soko-status[data-tone="win"] { color: #1c5a40; font-weight: 700; }
+.soko-status[data-tone="blocked"] { color: #9a5a34; }
+.soko-status[data-tone="paused"],
+.soko-status[data-tone="stopped"] { color: #6b766e; }
+
+.soko-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(4px, 1.1cqw, 8px);
+  min-width: 0;
+}
+
+.soko-action {
+  flex: 0 0 auto;
+  gap: .3em;
+  min-height: clamp(34px, 5.4cqh, 42px);
+  padding: 0 clamp(8px, 1.6cqw, 15px);
+  border-radius: 11px;
+  background: linear-gradient(180deg, #fffdf6, #f1e8d4);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px #3a2f1c14;
+  font-size: clamp(.76rem, 1.8cqh, .9rem);
+  font-weight: 750;
+  letter-spacing: .03em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.soko-action-icon {
+  display: inline-block;
+  font-size: 1.08em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.soko-action-next {
+  border-color: #96621f;
+  color: #fff8e6;
+  background: linear-gradient(180deg, #dba955 0%, #c08a39 55%, #a97428 100%);
+  box-shadow: inset 0 1px 0 #ffe8b4aa, 0 2px 5px #6f4a1a44, 0 0 0 2px #f1d38d55;
+  text-shadow: 0 1px 0 #7a521b66;
+}
+
+.soko-action-next:not(:disabled):hover {
+  color: #fffdf2;
+  background: linear-gradient(180deg, #e5b660 0%, #cc9641 55%, #b37d2e 100%);
+}
+
+.soko-action-next .soko-action-icon { transform: translateX(.05em); }
+
+/* When a level is cleared (waiting for "next"), only the golden next button
+   and the completion message remain: disabled undo/reset controls are hidden
+   rather than shown as dead buttons.  After the round is truly finished the
+   shared result bar takes over. */
+.soko-layout[data-status="level_complete"] .soko-action-undo,
+.soko-layout[data-status="level_complete"] .soko-action-reset { display: none; }
+
+.soko-layout[data-phase="finished"] .soko-actions { display: none; }
+
+/* A soft win shimmer, only during the celebration window. */
+.soko-layout.is-celebrating .soko-box.is-on-goal .soko-box-art {
+  animation: soko-glow 900ms ease;
+}
+
+.soko-layout.is-celebrating .soko-pip.is-filled {
+  animation: soko-pip-pop 700ms ease;
+}
+
+@keyframes soko-glow {
+  0% { box-shadow: 0 0 0 0 #ffeab100, 0 0 10px #f2c65e66, inset 0 1px 0 #fff9e4dd; }
+  38% { box-shadow: 0 0 0 5px #ffeab1cc, 0 0 24px #f4ca66dd, inset 0 1px 0 #fff9e4dd; }
+  100% { box-shadow: 0 0 0 2px #ffeab1cc, 0 0 14px #f2c65e99, inset 0 1px 0 #fff9e4dd; }
+}
+
+@keyframes soko-pip-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.45); }
+  100% { transform: scale(1); }
+}
+
+/* ---- Responsive tuning ---------------------------------------------------- */
+@media (max-width: 560px) {
+  .soko-layout {
+    gap: 5px;
+    padding: 6px;
+    border-radius: 14px;
+  }
+  .soko-keys { display: none; }
+  .soko-level { gap: 0; }
+  .soko-stats { gap: 3px; }
+  .soko-stat {
+    min-width: 0;
+    padding: 2px 5px;
+    border-radius: 9px;
+  }
+  .soko-level-index { font-size: .6rem; letter-spacing: .09em; }
+  .soko-level-name { font-size: clamp(.95rem, 2.5cqh, 1.22rem); }
+  .soko-controls { gap: 7px; }
+  .soko-dpad { --soko-pad: clamp(42px, calc(5.2cqh + 2.8cqw), 52px); gap: 3px; }
+  .soko-side { gap: 4px; }
+  .soko-status { min-height: 2.9em; font-size: clamp(.68rem, 1.72cqh, .78rem); line-height: 1.36; }
+  .soko-action {
+    min-height: 36px;
+    padding: 0 9px;
+    font-size: clamp(.74rem, 1.9cqh, .84rem);
+    border-radius: 10px;
+  }
+}
+
+@media (max-width: 370px) {
+  .soko-stat { min-width: 0; padding-inline: 4px; }
+  .soko-key { display: none; }
+  .soko-stat-label { letter-spacing: 0; }
+}
+
+@media (max-height: 660px) {
+  .soko-layout { gap: 4px; padding: 6px 8px; }
+  .soko-board-wrap { padding-block: 1px; }
+  .soko-keys { display: none; }
+  .soko-dpad { --soko-pad: clamp(38px, calc(5cqh + 3.2cqw), 48px); gap: 3px; }
+  .soko-dir { border-radius: 11px; }
+  .soko-status { min-height: 2.7em; font-size: .72rem; line-height: 1.34; }
+  .soko-action { min-height: 32px; padding-inline: 9px; font-size: .78rem; }
+  .soko-level-name { font-size: clamp(.95rem, 2.45cqh, 1.18rem); }
+  .soko-stat-value { font-size: clamp(.92rem, 2.5cqh, 1.12rem); }
+}
+
+@media (max-height: 510px) and (min-width: 620px) {
+  /* Short, wide landscape windows: the pad sits beside the board instead of
+     stacking under it, keeping the whole game on one screen. */
+  .soko-layout {
+    max-width: 54rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "hud hud" "board controls";
+    column-gap: 12px;
+  }
+  .soko-controls { grid-template-columns: auto; justify-items: center; align-content: center; gap: 6px; }
+  .soko-side { max-width: 10.5rem; }
+  .soko-status { font-size: .68rem; min-height: 2.6em; }
+  .soko-dpad { --soko-pad: 40px; }
+}
+
+/* Wide desktop room: put the pad and buttons in a side column so the board can
+   grow tall and fill the table instead of floating in a mostly empty card. */
+@media (min-width: 880px) {
+  .soko-layout {
+    max-width: 58rem;
+    grid-template-columns: minmax(0, 1fr) minmax(10.5rem, 13.5rem);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "hud hud" "board controls";
+    column-gap: clamp(12px, 1.8cqw, 24px);
+  }
+  .soko-hud { gap: 18px; }
+  .soko-level-index { font-size: .74rem; }
+  .soko-level-name { font-size: clamp(1.25rem, 3.4cqh, 1.6rem); }
+  .soko-keys { font-size: .7rem; }
+  .soko-stats { gap: 8px; }
+  .soko-stat { min-width: 4.4rem; padding: 5px 12px; }
+  .soko-controls {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    justify-items: center;
+    gap: clamp(9px, 1.8cqh, 16px);
+    padding-right: 2px;
+  }
+  .soko-side { width: 100%; max-width: 13.5rem; gap: 8px; }
+  .soko-status { min-height: 3.4em; font-size: .84rem; line-height: 1.5; }
+  .soko-actions { justify-content: center; }
+  .soko-action { min-height: 40px; padding-inline: 13px; font-size: .86rem; }
+  .soko-dpad { --soko-pad: clamp(46px, calc(6.2cqh + .6cqw), 56px); }
+}
+
+@media (max-height: 430px) {
+  .soko-layout { gap: 3px; padding: 4px; }
+  .soko-hud { gap: 4px; }
+  .soko-stat { padding: 1px 5px; }
+  .soko-dpad { --soko-pad: 34px; gap: 2px; }
+  .soko-side { gap: 2px; }
+  .soko-status { font-size: .64rem; min-height: 2.4em; }
+  .soko-action { min-height: 28px; font-size: .7rem; padding-inline: 7px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .soko-stage *,
+  .soko-stage *::before,
+  .soko-stage *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

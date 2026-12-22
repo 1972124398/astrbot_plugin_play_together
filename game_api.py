@@ -16,6 +16,7 @@ class GameCategory:
 
 CASUAL_GAMES = GameCategory("casual", "轻松互动", 10)
 BOARD_GAMES = GameCategory("board", "棋类对弈", 20)
+PUZZLE_GAMES = GameCategory("puzzle", "益智挑战", 25)
 STORY_GAMES = GameCategory("story", "故事创作", 30)
 
 
@@ -63,8 +64,30 @@ class Game:
     def concede(self, data):
         return Turn("这局先放在这里，下次再一起玩。", "relaxed", True, "stopped")
 
+    def hint(self, data):
+        """Default hint for small custom games that have no special strategy."""
+        return Turn("这一局暂时没有额外提示，可以继续试试，也可以和伙伴聊聊思路。", generated=True)
+
     def restart(self, config, rng, previous_view):
         return self.start(config, rng)
+
+    def on_pause(self, data, now):
+        """Optional hook called when a playing room is paused at *now*.
+
+        Timed games may use the epoch-seconds timestamp to freeze their clock
+        in this room's private ``data``.  The default is a side-effect-free
+        no-op; hooks are synchronous, fast and must not touch shared state.
+        A game that records state here is expected to override
+        :meth:`on_resume` as well and stay compatible with old saves.
+        """
+
+    def on_resume(self, data, now):
+        """Optional hook called when a paused room returns to playing at *now*.
+
+        The counterpart of :meth:`on_pause`: timed games can exclude the
+        paused interval from ``data`` here.  The default is a side-effect-free
+        no-op; malformed or repeated notifications must be tolerated.
+        """
 
     async def prepare_start(self, data, job, speak):
         """Optional AI initiative before the opening (e.g. a story seed)."""

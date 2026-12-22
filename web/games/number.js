@@ -1,9 +1,18 @@
 import { el } from "../ui.js";
 
 export function render(root, room) {
-  const view = room.view;
+  const view = room.view || {};
   const panel = el("div", "number-panel");
   root.append(panel);
+  if (room.phase === "finished") {
+    panel.classList.add("is-finished");
+    panel.append(el("div", "number-label", "本局已结束"));
+    const used = Number.isFinite(view.attempts) && Number.isFinite(view.chances_left)
+      ? Math.max(0, Math.min(view.attempts, view.attempts - view.chances_left)) : 0;
+    panel.append(el("p", "number-finish-note",
+      used > 0 ? `这局用了 ${used} 次机会，点“再来一局”再玩一次吧。` : "点“再来一局”再玩一次吧。"));
+    return;
+  }
   panel.append(el("div", "number-label", "当前范围"));
   const range = el("div", "number-range");
   range.append(document.createTextNode(String(view.range[0])), el("span", "", "—"), document.createTextNode(String(view.range[1])));

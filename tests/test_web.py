@@ -77,6 +77,119 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status, expected, data)
             return data, body
 
+    async def test_workshop_routes_reviews_publishes_and_pins_open_games(self):
+        from astrbot.api.provider import LLMResponse
+        from astrbot.core.platform.message_session import MessageSession
+        from astrbot.core.provider.provider import Provider
+        from astrbot_plugin_play_together.studio import Workshop
+
+        config = self.plugin.config
+        config["workshop"] = {"enabled": True, "interval_hours": 0, "provider_id": "studio-model",
+                              "designer_provider_id": "game-designer", "reviewer_provider_id": "game-reviewer"}
+        store = self.plugin.workshop
+        context = object.__new__(Context)
+        context.__dict__.update(vars(self.plugin.context))
+        self.plugin.context = context
+        self.plugin.runtime.platform = lambda origin: (
+            MessageSession.from_str(origin),
+            SimpleNamespace(bot_self_id="bot", meta=lambda: self.fixture.event().platform_meta),
+        )
+        calls = []
+
+        adventure = {
+            "name": "灯塔寻路", "description": "带着一盏灯选择下一步。",
+            "start": "dock", "stats": {"light": {"label": "灯光", "initial": 20, "max": 30}},
+            "nodes": {
+                "dock": {"title": "码头", "text": "你在雾里听见海浪。",
+                         "choices": [{"label": "点灯上塔", "to": "tower", "requires": {"light": 1},
+                                      "effects": {"light": -20}}, {"label": "在码头等等", "to": "dock"}]},
+                "tower": {"title": "点亮雾海", "text": "塔灯亮了。", "ending": "win"},
+            },
+        }
+
+        def request_tool(name, arguments):
+            return LLMResponse(role="assistant", completion_text="", tools_call_name=[name],
+                               tools_call_args=[arguments], tools_call_ids=[uuid.uuid4().hex])
+
+        async def model(**kwargs):
+            latest = kwargs["contexts"][-1]
+            if latest.role != "user":
+                return LLMResponse(role="assistant", completion_text="已完成本轮。")
+            payload = json.loads(latest.content)
+            names = [tool.name for tool in kwargs["func_tool"].tools]
+            calls.append((names, payload))
+            if names == ["delegate"]:
+                key = "number" if "猜数字" in payload["goal"] else "studio_lighthouse"
+                return request_tool("delegate", {"game_key": key, "brief": payload["goal"]})
+            if names == ["submit_candidate"]:
+                if payload["game"] == "number":
+                    definition = {"settings": {"upper": 500}} if not payload["version"] else {"settings": {"attempts": 1}}
+                else:
+                    definition = copy.deepcopy(adventure)
+                    if payload["feedback"]:
+                        definition["nodes"]["dock"]["hint"] = "先看灯光余量。"
+                    if payload["version"]:
+                        definition["nodes"]["tower"]["text"] = "远方船只向你鸣笛。"
+                return request_tool("submit_candidate", {"definition": json.dumps(definition), "change_note": "试玩版"})
+            candidate = payload["candidate"]["definition"]
+            needs_hint = payload["game"] == "studio_lighthouse" and not candidate["nodes"]["dock"].get("hint")
+            return request_tool("review_candidate", {"verdict": "revise" if needs_hint else "approve",
+                                                    "reasoning": "补上灯光提示" if needs_hint else "已推演两条路线"})
+
+        provider = Mock(spec=Provider)
+        provider.provider_config = {"id": "mock-provider", "max_context_tokens": 0}
+        provider.get_model.return_value = "mock-model"
+        provider.text_chat = AsyncMock(side_effect=model)
+        context.provider_manager = SimpleNamespace(get_provider_by_id=AsyncMock(return_value=provider))
+        context.tool_loop_agent = MethodType(Context.tool_loop_agent, context)
+        event = self.fixture.event("做一款灯塔游戏")
+        self.assertIn("管理员私聊", await self.plugin.model_workshop(event, "start", event.message_str))
+        event.role = "admin"
+        self.assertIn("已受理", await self.plugin.model_workshop(event, "start", event.message_str))
+        key = "studio_lighthouse"
+
+        async def until(predicate):
+            async with asyncio.timeout(5):
+                while not predicate():
+                    await asyncio.sleep(0.02)
+
+        store.start()
+        await until(lambda: key in self.plugin.games() or any(job["state"] == "failed" for job in store.data["jobs"].values()))
+        self.assertIn(key, self.plugin.games(), store.status(event.unified_msg_origin))
+        catalog = (await self.state())["games"]
+        self.assertEqual(next(item for item in catalog if item["key"] == key)["edition"], 1)
+        opened, _ = await self.action("start", key)
+        room = opened["room"]
+        self.assertEqual(room["view"]["edition"], 1)
+        self.assertNotIn("nodes", room["view"])
+        self.assertEqual(room["controls"]["choices"][0]["label"], "点灯上塔")
+        hinted, _ = await self.action("hint")
+        self.assertEqual(hinted["room"]["view"]["hint"], "先看灯光余量。")
+
+        store.submit(event.unified_msg_origin, "继续扩展灯塔结局")
+        store.submit(event.unified_msg_origin, "把猜数字上限改成 500")
+        store.submit(event.unified_msg_origin, "把猜数字改成只猜一次")
+        await until(lambda: getattr(self.plugin.game_registry["number"], "edition", 0) == 2
+                    and self.plugin.game_registry[key].edition == 2)
+        finished, _ = await self.action("move", "0")
+        self.assertEqual(finished["previous"]["view"]["text"], "塔灯亮了。")
+        self.assertEqual(finished["previous"]["view"]["stats"][0]["value"], 0)
+        replay, _ = await self.action("again")
+        self.assertEqual(replay["room"]["view"]["edition"], 2)
+        config["workshop"]["enabled"] = False
+        self.assertEqual(store.rollback(key), f"{key} 已切换至 v1。")
+        restored = Workshop(self.plugin, store.path.parent)
+        self.assertEqual(restored.registry[key].edition, 1)
+        self.assertEqual(self.plugin.options("number")["number_upper"], 500)
+        self.assertEqual(self.plugin.options("number")["number_attempts"], 1)
+        selected = {call.args[0] for call in context.provider_manager.get_provider_by_id.await_args_list}
+        self.assertEqual(selected, {"studio-model", "game-designer", "game-reviewer"})
+        game_prompts = [payload for names, payload in calls if names == ["submit_candidate"]]
+        self.assertTrue(any(prompt["game"] == key and prompt["version"] == 1 and prompt["history"] for prompt in game_prompts))
+        self.assertTrue(any(prompt["game"] == "number" and not prompt["history"] for prompt in game_prompts))
+        async with self.client.get(self.base + "/assets/games/adventure.js") as response:
+            self.assertEqual(response.status, 200)
+
     async def test_web_chat_moves_chat_and_replay_share_one_room(self):
         initial, start = await self.action("start", "number")
         room = self.plugin.state.rooms[self.fixture.origin]
@@ -99,6 +212,314 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         await self.action("move", body=body)  # retry the old winning HTTP request
         self.assertEqual((await self.state())["room"]["id"], replay["room"]["id"])
         self.assertEqual((await self.state())["room"]["view"]["chances_left"], 6)
+
+    async def test_game_records_are_personal_persisted_and_never_leak(self):
+        self.assertEqual((await self.state())["game_records"], {})
+        catalog = (await self.state())["games"]
+        self.assertTrue(all("game_records" not in item and "stats" not in item for item in catalog))
+        # Starting, hinting and an unfinished guess must not count as played.
+        await self.action("start", "number")
+        await self.action("hint")
+        self.plugin.state.rooms[self.fixture.origin].data["answer"] = 17
+        await self.action("move", "12")
+        self.assertEqual((await self.state())["game_records"], {})
+        stopped, _ = await self.action("stop")
+        self.assertEqual(stopped["previous"]["outcome"], "stopped")
+        self.assertEqual((await self.state())["game_records"], {})
+        await self.action("again")
+        self.plugin.state.rooms[self.fixture.origin].data["answer"] = 17
+        finished, win_body = await self.action("move", "17")
+        self.assertEqual(finished["previous"]["outcome"], "user_won")
+        expected = {"number": {"played": 1, "wins": 1, "losses": 0, "draws": 0, "completed": 0,
+                               "pvp_played": 0, "pvp_wins": 0, "pvp_losses": 0, "pvp_draws": 0,
+                               "party_played": 0, "party_wins": 0, "party_losses": 0, "party_draws": 0,
+                               "party_completed": 0}}
+        self.assertEqual(finished["game_records"], expected)
+        await self.action("move", body=win_body)  # an HTTP retry of the winning move
+        self.assertEqual((await self.state())["game_records"], expected)
+        # Persisting and reloading keeps the footprint.
+        await self.plugin.persist()
+        self.plugin.state = Store(self.fixture.folder.name).load()
+        self.assertEqual((await self.state())["game_records"], expected)
+        # Another player on the same origin cannot see or inherit these records.
+        other = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True))
+        self.addAsyncCleanup(other.close)
+        other_url = self.plugin.web.issue(self.fixture.origin, self.fixture.origin, "other", "另一位朋友")
+        other_state = await self.login(other, other_url)
+        self.assertEqual(other_state["game_records"], {})
+        self.assertIsNone(other_state["previous"])
+        # Nor does another conversation expose the same player's records.
+        outsider = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True))
+        self.addAsyncCleanup(outsider.close)
+        outsider_url = self.plugin.web.issue("test:FriendMessage:someone", "test:FriendMessage:someone", "person", "朋友")
+        outsider_state = await self.login(outsider, outsider_url)
+        self.assertEqual(outsider_state["game_records"], {})
+        self.assertIsNone(outsider_state["previous"])
+
+    async def test_twentyfour_http_accepts_safe_expression_and_records_win(self):
+        import itertools
+        from astrbot_plugin_play_together.twentyfour import ExpressionError, check_expression, solve_24
+
+        state, _ = await self.action("start", "twentyfour")
+        cards = state["room"]["view"]["cards"]
+        self.assertEqual(len(cards), 4)
+        self.assertEqual(state["room"]["view"]["attempts"], 0)
+        self.assertEqual(state["room"]["script"], "games/twentyfour.js")
+
+        wrong = None
+        for ops in itertools.product("+-*/", repeat=3):
+            candidate = f"{cards[0]}{ops[0]}{cards[1]}{ops[1]}{cards[2]}{ops[2]}{cards[3]}"
+            try:
+                checked = check_expression(candidate, cards)
+            except ExpressionError:
+                continue
+            if checked.value != 24:
+                wrong = candidate
+                break
+        self.assertIsNotNone(wrong)
+        guessed, _ = await self.action("move", wrong)
+        self.assertIsNotNone(guessed["room"])
+        self.assertEqual(guessed["room"]["view"]["attempts"], 1)
+        self.assertEqual(guessed["room"]["phase"], "playing")
+        # An expression that is not built from these cards is rejected without
+        # spending an attempt or ending the game.
+        invalid, _ = await self.action("move", "not-an-expression")
+        self.assertEqual(invalid["room"]["view"]["attempts"], 1)
+        # Submitting the exact same illegal expression again gets the exact
+        # same server reply (the renderer must still display it; its DOM
+        # harness covers the repeated-identical-error regression).
+        repeated, _ = await self.action("move", "not-an-expression")
+        self.assertEqual(repeated["room"]["view"]["attempts"], 1)
+        self.assertTrue(repeated["room"]["last_reply"])
+        self.assertEqual(repeated["room"]["last_reply"], invalid["room"]["last_reply"])
+        hinted, _ = await self.action("hint")
+        self.assertIn("=", hinted["room"]["view"]["hint"])
+
+        solutions = solve_24(cards, limit=1)
+        self.assertTrue(solutions)
+        finished, _ = await self.action("move", solutions[0])
+        self.assertEqual(finished["previous"]["outcome"], "puzzle_win")
+        self.assertTrue(finished["previous"]["view"]["expression"])
+        self.assertEqual(finished["previous"]["view"]["attempts"], 1)
+        self.assertEqual((await self.state())["game_records"]["twentyfour"]["wins"], 1)
+
+    async def test_cross_game_bests_survive_switching_games_and_reload(self):
+        from astrbot_plugin_play_together.twentyfour import solve_24
+
+        # 24 点：零失误解出，最佳成绩应为 0 次试错。
+        started, _ = await self.action("start", "twentyfour")
+        self.assertIsNone(started["room"]["view"]["best_attempts"])
+        solutions = solve_24(started["room"]["view"]["cards"], limit=1)
+        self.assertTrue(solutions)
+        solved, _ = await self.action("move", solutions[0])
+        self.assertEqual(solved["previous"]["outcome"], "puzzle_win")
+        self.assertEqual(solved["previous"]["view"]["best_attempts"], 0)
+        target = self.plugin.state.targets[self.fixture.origin]
+        player = target.last_player
+        self.assertTrue(player)
+        self.assertEqual(target.game_bests, {player: {"twentyfour": {"best_attempts": 0}}})
+
+        # 最佳成绩是玩家存档的一部分，不只是内存里的 last_room。
+        await self.plugin.persist()
+        self.plugin.state = Store(self.fixture.folder.name).load()
+        target = self.plugin.state.targets[self.fixture.origin]
+        self.assertEqual(target.game_bests, {player: {"twentyfour": {"best_attempts": 0}}})
+        self.assertEqual((await self.state())["game_records"]["twentyfour"]["wins"], 1)
+
+        # 中间玩一局猜数字并答对：Target 的 last_game 变成 number。
+        await self.action("start", "number")
+        self.plugin.state.rooms[self.fixture.origin].data["answer"] = 17
+        guessed, _ = await self.action("move", "17")
+        self.assertEqual(guessed["previous"]["outcome"], "user_won")
+        target = self.plugin.state.targets[self.fixture.origin]
+        self.assertEqual(target.last_game, "number")
+        self.assertEqual(target.game_bests[player]["twentyfour"], {"best_attempts": 0})
+
+        # 再回 24 点：旧实现只在 last_game == key 时沿用 last_room，切游戏后
+        # 最佳就丢了；现在应从 game_bests 恢复 best_attempts=0。
+        reopened, _ = await self.action("start", "twentyfour")
+        self.assertEqual(reopened["room"]["game"], "twentyfour")
+        self.assertEqual(reopened["room"]["view"]["attempts"], 0)
+        self.assertEqual(reopened["room"]["view"]["best_attempts"], 0)
+        self.assertNotEqual(reopened["room"]["id"], started["room"]["id"])
+
+        # 同游戏连续的“再来一局”仍沿用最佳成绩。
+        stopped, _ = await self.action("concede")
+        self.assertEqual(stopped["previous"]["outcome"], "stopped")
+        again, _ = await self.action("again", "twentyfour")
+        self.assertEqual(again["room"]["view"]["best_attempts"], 0)
+        # The same-game last_room view is still merged on top, so the restart
+        # avoids dealing the exact same hand again as before this change.
+        self.assertNotEqual(again["room"]["view"]["cards"], stopped["previous"]["view"]["cards"])
+
+    async def test_clear_records_only_clears_counts_and_keeps_best_scores(self):
+        from astrbot_plugin_play_together.twentyfour import solve_24
+
+        started, _ = await self.action("start", "twentyfour")
+        solution = solve_24(started["room"]["view"]["cards"], limit=1)[0]
+        solved, _ = await self.action("move", solution)
+        self.assertEqual(solved["previous"]["outcome"], "puzzle_win")
+        self.assertEqual(solved["game_records"]["twentyfour"]["wins"], 1)
+        target = self.plugin.state.targets[self.fixture.origin]
+        player = target.last_player
+        bests = copy.deepcopy(target.game_bests)
+        self.assertEqual(bests, {player: {"twentyfour": {"best_attempts": 0}}})
+
+        # 清空战绩只移除个人计数；各玩法最佳成绩原样保留。
+        cleared, _ = await self.action("clear_records")
+        self.assertEqual(cleared["game_records"], {})
+        self.assertEqual(self.plugin.state.targets[self.fixture.origin].game_bests, bests)
+        self.assertEqual(self.plugin.state.targets[self.fixture.origin].game_bests[player]["twentyfour"],
+                         {"best_attempts": 0})
+
+        reopened, _ = await self.action("start", "twentyfour")
+        self.assertEqual(reopened["room"]["view"]["best_attempts"], 0)
+
+    async def test_legacy_save_without_game_bests_uses_the_last_room_fallback(self):
+        from astrbot_plugin_play_together.twentyfour import solve_24
+
+        started, _ = await self.action("start", "twentyfour")
+        solution = solve_24(started["room"]["view"]["cards"], limit=1)[0]
+        solved, _ = await self.action("move", solution)
+        self.assertEqual(solved["previous"]["view"]["best_attempts"], 0)
+        await self.plugin.persist()
+        store = Store(self.fixture.folder.name)
+        payload = json.loads(store.path.read_text(encoding="utf-8"))
+        self.assertIn("game_bests", payload["targets"][self.fixture.origin])
+        payload["targets"][self.fixture.origin].pop("game_bests")
+        store.path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        self.plugin.state = store.load()
+        target = self.plugin.state.targets[self.fixture.origin]
+        self.assertEqual(target.game_bests, {})
+        self.assertEqual(target.last_game, "twentyfour")
+        self.assertEqual(target.last_room["view"]["best_attempts"], 0)
+
+        # 旧存档没有 game_bests，但 last_game 仍是 24 点：走 last_room 回退。
+        restarted, _ = await self.action("again", "twentyfour")
+        self.assertEqual(restarted["room"]["view"]["best_attempts"], 0)
+
+    async def test_merge_2048_best_score_survives_switching_games(self):
+        started, _ = await self.action("start", "merge_2048")
+        self.assertEqual(started["room"]["view"]["best_score"], 0)
+        room = self.plugin.state.rooms[self.fixture.origin]
+        room.data["board"] = [[64, 64, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
+        room.data.update(score=0, moves=0, best_score=0, over="")
+        moved, _ = await self.action("move", "left")
+        best = moved["room"]["view"]["best_score"]
+        self.assertGreaterEqual(best, 128)
+        self.assertEqual(moved["room"]["view"]["score"], best)
+        conceded, _ = await self.action("concede")
+        self.assertEqual(conceded["previous"]["outcome"], "stopped")
+        self.assertEqual(conceded["previous"]["view"]["best_score"], best)
+        target = self.plugin.state.targets[self.fixture.origin]
+        player = target.last_player
+        self.assertEqual(target.game_bests[player]["merge_2048"], {"best_score": best})
+
+        await self.action("start", "number")
+        self.plugin.state.rooms[self.fixture.origin].data["answer"] = 23
+        guessed, _ = await self.action("move", "23")
+        self.assertEqual(guessed["previous"]["outcome"], "user_won")
+        self.assertEqual(self.plugin.state.targets[self.fixture.origin].last_game, "number")
+
+        reopened, _ = await self.action("start", "merge_2048")
+        self.assertEqual(reopened["room"]["game"], "merge_2048")
+        self.assertEqual(reopened["room"]["view"]["score"], 0)
+        self.assertEqual(reopened["room"]["view"]["best_score"], best)
+
+    async def test_clear_records_only_removes_current_players_own_records(self):
+        expected = {"number": {"played": 1, "wins": 1, "losses": 0, "draws": 0, "completed": 0,
+                               "pvp_played": 0, "pvp_wins": 0, "pvp_losses": 0, "pvp_draws": 0,
+                               "party_played": 0, "party_wins": 0, "party_losses": 0, "party_draws": 0,
+                               "party_completed": 0}}
+
+        async def win_number(client, origin, answer=17):
+            await self.action("start", "number", client=client)
+            self.plugin.state.rooms[origin].data["answer"] = answer
+            finished, _ = await self.action("move", str(answer), client=client)
+            self.assertEqual(finished["previous"]["outcome"], "user_won")
+            return finished
+
+        await win_number(self.client, self.fixture.origin)
+        self.assertEqual((await self.state())["game_records"], expected)
+        # A second player on the same shared origin/Target builds their own record.
+        other = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True))
+        self.addAsyncCleanup(other.close)
+        other_url = self.plugin.web.issue(self.fixture.origin, self.fixture.origin, "other", "另一位朋友")
+        self.assertEqual((await self.login(other, other_url))["game_records"], {})
+        await win_number(other, self.fixture.origin, 23)
+        self.assertEqual((await self.state(other))["game_records"], expected)
+        # The same player id in another conversation has an independent footprint.
+        elsewhere = "test:FriendMessage:elsewhere"
+        outside = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True))
+        self.addAsyncCleanup(outside.close)
+        elsewhere_url = self.plugin.web.issue(elsewhere, elsewhere, "person", "朋友")
+        self.assertEqual((await self.login(outside, elsewhere_url))["game_records"], {})
+        await win_number(outside, elsewhere)
+        self.assertEqual((await self.state(outside))["game_records"], expected)
+
+        before = await self.state()
+        shared = self.plugin.state.targets[self.fixture.origin]
+        before_room = copy.deepcopy(shared.last_room)
+        before_recent = copy.deepcopy(shared.recent)
+        before_chats = copy.deepcopy(shared.chats)
+        before_room_id, before_last_player = shared.last_room_id, shared.last_player
+        stranger = {"action": "clear_records", "value": "", "id": uuid.uuid4().hex, "room_id": None,
+                    "revision": None, "player_id": "person"}
+        async with aiohttp.ClientSession() as anonymous:
+            async with anonymous.post(self.base + "/api/action", json=stranger) as response:
+                self.assertEqual(response.status, 401)
+        async with self.client.post(self.base + "/api/action", json={**stranger, "id": uuid.uuid4().hex},
+                                    headers={"Origin": "https://foreign.example"}) as response:
+            self.assertEqual(response.status, 403)
+        self.assertEqual((await self.state())["game_records"], expected)
+
+        # No room fields/revision are needed. Forged identity/session fields in
+        # the body must never widen the target beyond the authenticated access.
+        forged = {"action": "clear_records", "value": "", "id": uuid.uuid4().hex,
+                  "room_id": None, "revision": None,
+                  "player_id": "other", "origin": elsewhere, "scope": elsewhere,
+                  "player": "other", "conversation": "forged"}
+        cleared, body = await self.action("clear_records", body=forged)
+        self.assertEqual(cleared["game_records"], {})
+        self.assertEqual(cleared["messages"], before["messages"])
+        # The shared Target keeps the finished-room projection, history and the
+        # neighbour's entry: only this player's own counters were removed.
+        self.assertEqual(shared.last_room, before_room)
+        self.assertEqual(shared.last_room_id, before_room_id)
+        self.assertEqual(shared.last_player, before_last_player)
+        self.assertEqual(shared.recent, before_recent)
+        self.assertEqual(shared.chats, before_chats)
+        self.assertEqual(set(shared.game_records), {"other"})
+        self.assertEqual(shared.game_records["other"], {"number": {"played": 1, "wins": 1, "losses": 0, "draws": 0, "completed": 0}})
+        self.assertEqual((await self.state())["game_records"], {})
+        # The shared-origin neighbour and the same player elsewhere keep theirs.
+        self.assertEqual((await self.state(other))["game_records"], expected)
+        self.assertEqual((await self.state(outside))["game_records"], expected)
+        # Repeating the clear, with a new id or the old receipt id, is a 200 empty result.
+        repeated, _ = await self.action("clear_records", client=self.client)
+        self.assertEqual(repeated["game_records"], {})
+        replayed, _ = await self.action("clear_records", body=body)
+        self.assertEqual(replayed["game_records"], {})
+        # Persisted state keeps the other footprints while this one stays cleared.
+        await self.plugin.persist()
+        self.plugin.state = Store(self.fixture.folder.name).load()
+        self.assertEqual((await self.state())["game_records"], {})
+        self.assertEqual((await self.state(other))["game_records"], expected)
+        self.assertEqual((await self.state(outside))["game_records"], expected)
+        # A fresh game after clearing starts the personal count from one again.
+        await win_number(self.client, self.fixture.origin, 11)
+        self.assertEqual((await self.state())["game_records"], expected)
+        # Clearing during an active room leaves the room itself untouched; the
+        # next finished game is counted once more.
+        started, _ = await self.action("start", "number")
+        room_id = started["room"]["id"]
+        active, _ = await self.action("clear_records", body={"action": "clear_records", "value": "", "id": uuid.uuid4().hex})
+        self.assertEqual(active["room"]["id"], room_id)
+        self.assertEqual(active["game_records"], {})
+        self.plugin.state.rooms[self.fixture.origin].data["answer"] = 13
+        finished, _ = await self.action("move", "13")
+        self.assertEqual(finished["previous"]["outcome"], "user_won")
+        self.assertEqual(finished["game_records"], expected)
 
     async def test_standalone_voice_uses_astrbot_models_for_the_inviting_session(self):
         room = await self.fixture.start("number", group="shared")
@@ -522,6 +943,22 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(answer, calls[0]["prompt"])
         self.assertIn("不要出现文字", calls[0]["prompt"])
 
+    async def test_picture_puzzle_without_image_backend_keeps_hint_and_reveal_available(self):
+        state, _ = await self.action("start", "idiom_picture")
+        view = state["room"]["view"]
+        self.assertFalse(view["can_illustrate"])
+        self.assertFalse(view["picture_ready"])
+
+        hinted, _ = await self.action("hint")
+        self.assertIn("hint", hinted["room"]["view"])
+        self.assertEqual(hinted["room"]["view"]["chances_left"], 5)
+
+        finished, _ = await self.action("concede")
+        self.assertEqual(finished["previous"]["outcome"], "bot_won")
+        self.assertTrue(finished["previous"]["view"]["answer"])
+        restarted, _ = await self.action("again", "idiom_picture")
+        self.assertFalse(restarted["room"]["view"]["can_illustrate"])
+
     async def test_default_game_settings_migrate_without_changing_custom_selection(self):
         words = {"idiom_picture", "idiom_chain"}
         self.plugin.config["games"] = [name for name in GAMES if name not in words]
@@ -531,6 +968,280 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         await self.plugin.migrate_game_settings()
         self.assertEqual(self.plugin.config["games"], ["story", "number"])
 
+    async def test_previous_defaults_gain_puzzle_games_without_touching_custom_selection(self):
+        self.plugin.state.story_config_migrated = True
+        self.plugin.state.word_games_config_migrated = True
+        self.plugin.state.puzzle_games_config_migrated = False
+        previous_default = ["number", "idiom_chain", "idiom_picture", "story", "serial_story",
+                            "roleplay", "gomoku", "xiangqi", "coin_cast", "fortune"]
+        self.plugin.config["games"] = list(previous_default)
+        await self.plugin.migrate_game_settings()
+        migrated = self.plugin.config["games"]
+        self.assertEqual(migrated.index("merge_2048"), migrated.index("roleplay") + 1)
+        self.assertEqual(migrated.index("memory_match"), migrated.index("merge_2048") + 1)
+        self.assertEqual(set(self.plugin.config["games"]), set(GAMES))
+        self.assertTrue(self.plugin.state.puzzle_games_config_migrated)
+
+        self.plugin.state.puzzle_games_config_migrated = False
+        self.plugin.config["games"] = ["number", "gomoku"]
+        await self.plugin.migrate_game_settings()
+        self.assertEqual(self.plugin.config["games"], ["number", "gomoku"])
+        self.assertTrue(self.plugin.state.puzzle_games_config_migrated)
+
+    async def test_word_era_default_gets_words_and_puzzle_games_in_order(self):
+        self.plugin.state.story_config_migrated = True
+        self.plugin.state.word_games_config_migrated = False
+        self.plugin.state.puzzle_games_config_migrated = False
+        self.plugin.config["games"] = ["number", "story", "serial_story", "roleplay",
+                                       "gomoku", "xiangqi", "coin_cast", "fortune"]
+        await self.plugin.migrate_game_settings()
+        self.assertEqual(set(self.plugin.config["games"]), set(GAMES))
+        for key in ("idiom_chain", "idiom_picture", "merge_2048", "memory_match"):
+            self.assertIn(key, self.plugin.config["games"])
+
+    async def test_previous_defaults_gain_expansion_games_in_their_shelves(self):
+        self.plugin.state.story_config_migrated = True
+        self.plugin.state.word_games_config_migrated = True
+        self.plugin.state.puzzle_games_config_migrated = True
+        self.plugin.state.expansion_games_config_migrated = False
+        self.plugin.state.sokoban_games_config_migrated = False
+        self.plugin.state.reversi_games_config_migrated = False
+        self.plugin.state.slide_games_config_migrated = False
+        previous_default = [key for key in GAMES if key not in (
+            "minesweeper", "connect_four", "sokoban", "reversi", "slide_puzzle")]
+        self.plugin.config["games"] = list(previous_default)
+        await self.plugin.migrate_game_settings()
+        migrated = self.plugin.config["games"]
+        self.assertEqual(migrated.index("minesweeper"), migrated.index("memory_match") + 1)
+        self.assertEqual(migrated.index("connect_four"), migrated.index("xiangqi") + 1)
+        self.assertEqual(set(migrated), set(GAMES))
+        self.assertTrue(self.plugin.state.expansion_games_config_migrated)
+
+        self.plugin.state.expansion_games_config_migrated = False
+        self.plugin.config["games"] = ["number", "gomoku"]
+        await self.plugin.migrate_game_settings()
+        self.assertEqual(self.plugin.config["games"], ["number", "gomoku"])
+        self.assertTrue(self.plugin.state.expansion_games_config_migrated)
+
+    async def test_previous_defaults_gain_sokoban_without_touching_custom_selection(self):
+        self.plugin.state.story_config_migrated = True
+        self.plugin.state.word_games_config_migrated = True
+        self.plugin.state.puzzle_games_config_migrated = True
+        self.plugin.state.expansion_games_config_migrated = True
+        self.plugin.state.sokoban_games_config_migrated = False
+        self.plugin.state.reversi_games_config_migrated = False
+        self.plugin.state.slide_games_config_migrated = False
+        previous_default = [key for key in GAMES if key not in ("sokoban", "reversi", "slide_puzzle")]
+        self.plugin.config["games"] = list(previous_default)
+        await self.plugin.migrate_game_settings()
+        migrated = self.plugin.config["games"]
+        self.assertEqual(migrated.index("sokoban"), migrated.index("minesweeper") + 1)
+        self.assertEqual(set(migrated), set(GAMES))
+        self.assertTrue(self.plugin.state.sokoban_games_config_migrated)
+
+        self.plugin.state.sokoban_games_config_migrated = False
+        self.plugin.config["games"] = ["number", "gomoku"]
+        await self.plugin.migrate_game_settings()
+        self.assertEqual(self.plugin.config["games"], ["number", "gomoku"])
+        self.assertTrue(self.plugin.state.sokoban_games_config_migrated)
+
+    async def test_previous_defaults_gain_reversi_without_touching_custom_selection(self):
+        self.plugin.state.story_config_migrated = True
+        self.plugin.state.word_games_config_migrated = True
+        self.plugin.state.puzzle_games_config_migrated = True
+        self.plugin.state.expansion_games_config_migrated = True
+        self.plugin.state.sokoban_games_config_migrated = True
+        self.plugin.state.reversi_games_config_migrated = False
+        self.plugin.state.slide_games_config_migrated = False
+        previous_default = [key for key in GAMES if key not in ("reversi", "slide_puzzle")]
+        self.plugin.config["games"] = list(previous_default)
+        await self.plugin.migrate_game_settings()
+        migrated = self.plugin.config["games"]
+        self.assertEqual(migrated.index("reversi"), migrated.index("connect_four") + 1)
+        self.assertEqual(set(migrated), set(GAMES))
+        self.assertTrue(self.plugin.state.reversi_games_config_migrated)
+
+        self.plugin.state.reversi_games_config_migrated = False
+        self.plugin.config["games"] = ["number", "gomoku"]
+        await self.plugin.migrate_game_settings()
+        self.assertEqual(self.plugin.config["games"], ["number", "gomoku"])
+        self.assertTrue(self.plugin.state.reversi_games_config_migrated)
+
+    async def test_previous_defaults_gain_slide_puzzle_without_touching_custom_selection(self):
+        self.plugin.state.story_config_migrated = True
+        self.plugin.state.word_games_config_migrated = True
+        self.plugin.state.puzzle_games_config_migrated = True
+        self.plugin.state.expansion_games_config_migrated = True
+        self.plugin.state.sokoban_games_config_migrated = True
+        self.plugin.state.reversi_games_config_migrated = True
+        self.plugin.state.slide_games_config_migrated = False
+        previous_default = [key for key in GAMES if key != "slide_puzzle"]
+        self.plugin.config["games"] = list(previous_default)
+        await self.plugin.migrate_game_settings()
+        migrated = self.plugin.config["games"]
+        self.assertEqual(migrated.index("slide_puzzle"), migrated.index("sokoban") + 1)
+        self.assertEqual(set(migrated), set(GAMES))
+        self.assertTrue(self.plugin.state.slide_games_config_migrated)
+
+        self.plugin.state.slide_games_config_migrated = False
+        self.plugin.config["games"] = ["number", "gomoku"]
+        await self.plugin.migrate_game_settings()
+        self.assertEqual(self.plugin.config["games"], ["number", "gomoku"])
+        self.assertTrue(self.plugin.state.slide_games_config_migrated)
+
+    async def test_previous_defaults_gain_twentyfour_without_touching_custom_selection(self):
+        self.plugin.state.story_config_migrated = True
+        self.plugin.state.word_games_config_migrated = True
+        self.plugin.state.puzzle_games_config_migrated = True
+        self.plugin.state.expansion_games_config_migrated = True
+        self.plugin.state.sokoban_games_config_migrated = True
+        self.plugin.state.reversi_games_config_migrated = True
+        self.plugin.state.slide_games_config_migrated = True
+        self.plugin.state.twentyfour_games_config_migrated = False
+        previous_default = [key for key in GAMES if key != "twentyfour"]
+        self.plugin.config["games"] = list(previous_default)
+        await self.plugin.migrate_game_settings()
+        migrated = self.plugin.config["games"]
+        self.assertEqual(migrated.index("twentyfour"), migrated.index("slide_puzzle") + 1)
+        self.assertEqual(set(migrated), set(GAMES))
+        self.assertTrue(self.plugin.state.twentyfour_games_config_migrated)
+
+        self.plugin.state.twentyfour_games_config_migrated = False
+        self.plugin.config["games"] = ["number", "gomoku"]
+        await self.plugin.migrate_game_settings()
+        self.assertEqual(self.plugin.config["games"], ["number", "gomoku"])
+        self.assertTrue(self.plugin.state.twentyfour_games_config_migrated)
+
+    async def test_previous_defaults_gain_sudoku_and_link_match_without_touching_custom_selection(self):
+        for flag in ("story_config_migrated", "word_games_config_migrated", "puzzle_games_config_migrated",
+                     "expansion_games_config_migrated", "sokoban_games_config_migrated",
+                     "reversi_games_config_migrated", "slide_games_config_migrated",
+                     "twentyfour_games_config_migrated"):
+            setattr(self.plugin.state, flag, True)
+        self.plugin.state.sudoku_games_config_migrated = False
+        self.plugin.state.link_games_config_migrated = False
+        previous_default = [key for key in GAMES if key not in ("sudoku", "link_match")]
+        self.plugin.config["games"] = list(previous_default)
+        await self.plugin.migrate_game_settings()
+        migrated = self.plugin.config["games"]
+        self.assertEqual(migrated.index("sudoku"), migrated.index("twentyfour") + 1)
+        self.assertEqual(migrated.index("link_match"), migrated.index("sudoku") + 1)
+        self.assertEqual(set(migrated), set(GAMES))
+        self.assertTrue(self.plugin.state.sudoku_games_config_migrated)
+        self.assertTrue(self.plugin.state.link_games_config_migrated)
+
+    async def test_previous_defaults_gain_jungle_chess_without_touching_custom_selection(self):
+        for flag in ("story_config_migrated", "word_games_config_migrated", "puzzle_games_config_migrated",
+                     "expansion_games_config_migrated", "sokoban_games_config_migrated",
+                     "reversi_games_config_migrated", "slide_games_config_migrated",
+                     "twentyfour_games_config_migrated", "sudoku_games_config_migrated",
+                     "link_games_config_migrated"):
+            setattr(self.plugin.state, flag, True)
+        self.plugin.state.jungle_games_config_migrated = False
+        self.plugin.config["games"] = [key for key in GAMES if key != "jungle_chess"]
+        await self.plugin.migrate_game_settings()
+        migrated = self.plugin.config["games"]
+        self.assertEqual(migrated.index("jungle_chess"), migrated.index("link_match") + 1)
+        self.assertEqual(set(migrated), set(GAMES))
+        self.assertTrue(self.plugin.state.jungle_games_config_migrated)
+
+    async def test_previous_defaults_gain_blackjack_and_hanoi_without_touching_custom_selection(self):
+        for flag in ("story_config_migrated", "word_games_config_migrated", "puzzle_games_config_migrated",
+                     "expansion_games_config_migrated", "sokoban_games_config_migrated",
+                     "reversi_games_config_migrated", "slide_games_config_migrated",
+                     "twentyfour_games_config_migrated", "sudoku_games_config_migrated",
+                     "link_games_config_migrated", "jungle_games_config_migrated"):
+            setattr(self.plugin.state, flag, True)
+        self.plugin.state.blackjack_games_config_migrated = False
+        self.plugin.state.hanoi_games_config_migrated = False
+        self.plugin.config["games"] = [key for key in GAMES if key not in ("blackjack", "hanoi")]
+        await self.plugin.migrate_game_settings()
+        migrated = self.plugin.config["games"]
+        self.assertEqual(migrated.index("blackjack"), migrated.index("number") + 1)
+        self.assertEqual(migrated.index("hanoi"), migrated.index("link_match") + 1)
+        self.assertEqual(set(migrated), set(GAMES))
+        self.assertTrue(self.plugin.state.blackjack_games_config_migrated)
+        self.assertTrue(self.plugin.state.hanoi_games_config_migrated)
+
+        self.plugin.state.blackjack_games_config_migrated = False
+        self.plugin.state.hanoi_games_config_migrated = False
+        self.plugin.config["games"] = ["number", "gomoku"]
+        await self.plugin.migrate_game_settings()
+        self.assertEqual(self.plugin.config["games"], ["number", "gomoku"])
+        self.assertTrue(self.plugin.state.blackjack_games_config_migrated)
+        self.assertTrue(self.plugin.state.hanoi_games_config_migrated)
+
+        self.plugin.state.jungle_games_config_migrated = False
+        self.plugin.config["games"] = ["number", "gomoku"]
+        await self.plugin.migrate_game_settings()
+        self.assertEqual(self.plugin.config["games"], ["number", "gomoku"])
+        self.assertTrue(self.plugin.state.jungle_games_config_migrated)
+
+        self.plugin.state.sudoku_games_config_migrated = False
+        self.plugin.state.link_games_config_migrated = False
+        self.plugin.config["games"] = ["number", "gomoku"]
+        await self.plugin.migrate_game_settings()
+        self.assertEqual(self.plugin.config["games"], ["number", "gomoku"])
+        self.assertTrue(self.plugin.state.sudoku_games_config_migrated)
+        self.assertTrue(self.plugin.state.link_games_config_migrated)
+
+    async def test_previous_defaults_gain_number_bomb_memory_duel_dots_boxes_and_idiom_wordle_in_order(self):
+        for flag in ("story_config_migrated", "word_games_config_migrated", "puzzle_games_config_migrated",
+                     "expansion_games_config_migrated", "sokoban_games_config_migrated",
+                     "reversi_games_config_migrated", "slide_games_config_migrated",
+                     "twentyfour_games_config_migrated", "sudoku_games_config_migrated",
+                     "link_games_config_migrated", "jungle_games_config_migrated",
+                     "blackjack_games_config_migrated", "hanoi_games_config_migrated"):
+            setattr(self.plugin.state, flag, True)
+        new_flags = ("number_bomb_games_config_migrated", "memory_duel_games_config_migrated",
+                     "dots_boxes_games_config_migrated", "idiom_wordle_games_config_migrated")
+        for flag in new_flags:
+            self.assertFalse(getattr(self.plugin.state, flag), flag)
+        # The previous default ended at hanoi; the 0.31/0.32/0.33 games are
+        # appended in schema order: number_bomb, memory_duel, dots_boxes, idiom_wordle.
+        self.plugin.config["games"] = [key for key in GAMES
+                                       if key not in ("number_bomb", "memory_duel", "dots_boxes", "idiom_wordle")]
+        await self.plugin.migrate_game_settings()
+        migrated = self.plugin.config["games"]
+        self.assertEqual(set(migrated), set(GAMES))
+        self.assertEqual(migrated.index("number_bomb"), migrated.index("hanoi") + 1)
+        self.assertEqual(migrated.index("memory_duel"), migrated.index("number_bomb") + 1)
+        self.assertEqual(migrated.index("dots_boxes"), migrated.index("memory_duel") + 1)
+        self.assertEqual(migrated.index("idiom_wordle"), migrated.index("dots_boxes") + 1)
+        for flag in new_flags:
+            self.assertTrue(getattr(self.plugin.state, flag), flag)
+
+        # A custom selection is never widened; all four stages still record as run.
+        for flag in new_flags:
+            setattr(self.plugin.state, flag, False)
+        self.plugin.config["games"] = ["number", "gomoku"]
+        await self.plugin.migrate_game_settings()
+        self.assertEqual(self.plugin.config["games"], ["number", "gomoku"])
+        for flag in new_flags:
+            self.assertTrue(getattr(self.plugin.state, flag), flag)
+
+        # A default that already had number_bomb + memory_duel adds dots_boxes + idiom_wordle.
+        for flag in new_flags:
+            setattr(self.plugin.state, flag, False)
+        self.plugin.config["games"] = [key for key in GAMES if key not in ("dots_boxes", "idiom_wordle")]
+        await self.plugin.migrate_game_settings()
+        self.assertEqual(self.plugin.config["games"], list(GAMES))
+
+        # One that already had number_bomb but not memory_duel gains the rest in order.
+        for flag in new_flags:
+            setattr(self.plugin.state, flag, False)
+        self.plugin.config["games"] = [key for key in GAMES if key not in ("memory_duel", "dots_boxes", "idiom_wordle")]
+        await self.plugin.migrate_game_settings()
+        self.assertEqual(self.plugin.config["games"], list(GAMES))
+
+        # A default that already had dots_boxes only gains idiom_wordle at the end.
+        for flag in new_flags:
+            setattr(self.plugin.state, flag, False)
+        self.plugin.config["games"] = [key for key in GAMES if key != "idiom_wordle"]
+        await self.plugin.migrate_game_settings()
+        self.assertEqual(self.plugin.config["games"], list(GAMES))
+        for flag in new_flags:
+            self.assertTrue(getattr(self.plugin.state, flag), flag)
     async def test_literary_exchange_appends_without_resetting_progress_and_confirms_replacement(self):
         peer = SimpleNamespace(config={}, companion_room_exchange=AsyncMock())
         self.plugin.link.peer = lambda role, origin: peer if role == "literary_arts" else None
@@ -696,6 +1407,29 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(state["previous"]["view"]["chapters"], active["room"]["view"]["chapters"])
         self.assertEqual(state["previous"]["outcome"], "stopped")
 
+    async def test_web_stop_settles_sudoku_status_and_clears_the_table(self):
+        started, _ = await self.action("start", "sudoku")
+        self.assertEqual(started["room"]["view"]["status"], "ready")
+        stopped, _ = await self.action("stop")
+        self.assertIsNone(stopped["room"])
+        self.assertEqual(stopped["previous"]["outcome"], "stopped")
+        self.assertEqual(stopped["previous"]["view"]["status"], "stopped")
+        self.assertIsNone((await self.state())["room"])
+
+    async def test_paused_link_match_expiry_settles_game_status(self):
+        started, _ = await self.action("start", "link_match")
+        paused, _ = await self.action("pause")
+        self.assertEqual(paused["room"]["phase"], "paused")
+        room = self.plugin.state.rooms[self.fixture.origin]
+        self.plugin.state.expire(room.expires)
+        link = self.plugin.web.issue(self.fixture.origin, self.fixture.origin, "person", "朋友")
+        await self.login(self.client, link)
+        state = await self.state()
+        self.assertIsNone(state["room"])
+        self.assertEqual(state["previous"]["id"], started["room"]["id"])
+        self.assertEqual(state["previous"]["outcome"], "stopped")
+        self.assertEqual(state["previous"]["view"]["status"], "stopped")
+
     async def test_disabled_paused_game_releases_table_and_can_be_restored(self):
         await self.plugin.migrate_game_settings()
         started, _ = await self.action("start", "number")
@@ -713,6 +1447,111 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(restored["id"], room_id)
         self.assertEqual(restored["view"], started["room"]["view"])
 
+    async def test_minesweeper_actual_http_pause_resume_freezes_elapsed(self):
+        await self.action("start", "minesweeper")
+        origin = self.fixture.origin
+        first, _ = await self.action("move", json.dumps({"action": "reveal", "index": 40}))
+        self.assertEqual(first["room"]["phase"], "playing")
+        self.assertTrue(first["room"]["view"]["started"])
+        room = self.plugin.state.rooms[origin]
+        # Pin a known amount of accrued play time instead of waiting ten seconds.
+        room.data["started_at"] = time.time() - 10.0
+        started_before_pause = room.data["started_at"]
+        paused, _ = await self.action("pause")
+        self.assertEqual(paused["room"]["phase"], "paused")
+        room = self.plugin.state.rooms[origin]
+        paused_at = room.data["paused_at"]
+        self.assertIsNotNone(paused_at)
+        paused_elapsed = paused["room"]["view"]["elapsed"]
+        self.assertGreaterEqual(paused_elapsed, 10)
+        self.assertEqual(paused["room"]["view"]["status"], "playing")
+        self.assertTrue(paused["room"]["view"]["started"])
+        await asyncio.sleep(1.2)
+        during = await self.state()
+        self.assertEqual(during["room"]["phase"], "paused")
+        self.assertEqual(during["room"]["view"]["elapsed"], paused_elapsed)
+        self.assertEqual(self.plugin.state.rooms[origin].data["paused_at"], paused_at)
+        # Pausing again while already paused must not move the marker or duplicate hooks.
+        again, _ = await self.action("pause")
+        self.assertEqual(again["room"]["view"]["elapsed"], paused_elapsed)
+        self.assertEqual(self.plugin.state.rooms[origin].data["paused_at"], paused_at)
+        resumed, _ = await self.action("resume")
+        resume_done = time.time()
+        self.assertEqual(resumed["room"]["phase"], "playing")
+        room = self.plugin.state.rooms[origin]
+        self.assertIsNone(room.data["paused_at"])
+        pause_shift = room.data["started_at"] - started_before_pause
+        self.assertGreaterEqual(pause_shift, 1.0)
+        self.assertLessEqual(pause_shift, resume_done - paused_at)
+        self.assertGreaterEqual(resumed["room"]["view"]["elapsed"], paused_elapsed)
+        self.assertLessEqual(resumed["room"]["view"]["elapsed"], paused_elapsed + 1)
+        self.assertEqual(resumed["room"]["view"]["best_times"],
+                         {"easy": None, "standard": None, "expert": None})
+        await asyncio.sleep(1.05)
+        later = await self.state()
+        self.assertGreater(later["room"]["view"]["elapsed"], paused_elapsed)
+        self.assertEqual(later["room"]["view"]["status"], "playing")
+        self.assertEqual(later["room"]["view"]["started_at"], room.data["started_at"])
+        self.assertGreater(later["room"]["view"]["started_at"], started_before_pause)
+
+    async def test_minesweeper_idle_expiry_pauses_with_frozen_clock_then_resumes(self):
+        await self.action("start", "minesweeper")
+        origin = self.fixture.origin
+        await self.action("move", json.dumps({"action": "reveal", "index": 40}))
+        room = self.plugin.state.rooms[origin]
+        room.data["started_at"] = time.time() - 6.0
+        started_before_pause = room.data["started_at"]
+        room.expires = time.time() - 1.0
+        now = time.time()
+        self.assertEqual(self.plugin.state.expire(now, self.plugin.game_registry), [origin])
+        room = self.plugin.state.rooms[origin]
+        self.assertEqual(room.phase, "paused")
+        paused_at = room.data["paused_at"]
+        self.assertIsNotNone(paused_at)
+        self.assertEqual(paused_at, now)
+        frozen = (await self.state())["room"]["view"]["elapsed"]
+        self.assertGreaterEqual(frozen, 6)
+        await asyncio.sleep(1.05)
+        still = await self.state()
+        self.assertEqual(still["room"]["phase"], "paused")
+        self.assertEqual(still["room"]["view"]["elapsed"], frozen)
+        resumed, _ = await self.action("resume")
+        self.assertEqual(resumed["room"]["phase"], "playing")
+        room = self.plugin.state.rooms[origin]
+        self.assertIsNone(room.data["paused_at"])
+        self.assertGreater(room.data["started_at"], started_before_pause)
+        self.assertGreaterEqual(resumed["room"]["view"]["elapsed"], frozen)
+        await asyncio.sleep(1.05)
+        self.assertGreater((await self.state())["room"]["view"]["elapsed"], frozen)
+
+    async def test_minesweeper_saved_playing_room_pauses_with_hook_on_initialize(self):
+        await self.action("start", "minesweeper")
+        origin = self.fixture.origin
+        await self.action("move", json.dumps({"action": "reveal", "index": 40}))
+        room = self.plugin.state.rooms[origin]
+        room.data["started_at"] = time.time() - 12.0
+        saved_start = room.data["started_at"]
+        await self.plugin.persist()
+        self.plugin.state = Store(self.fixture.folder.name).load()
+        self.assertIsNone(self.plugin.state.rooms[origin].data.get("paused_at"))
+        await self.plugin.initialize()
+        current = self.plugin.state.rooms[origin]
+        self.assertEqual(current.phase, "paused")
+        self.assertIsNotNone(current.data["paused_at"])
+        frozen = (await self.state())["room"]["view"]["elapsed"]
+        self.assertGreaterEqual(frozen, 12)
+        self.assertLess(frozen, 15)
+        await asyncio.sleep(1.05)
+        self.assertEqual((await self.state())["room"]["view"]["elapsed"], frozen)
+        resumed, _ = await self.action("resume")
+        self.assertEqual(resumed["room"]["phase"], "playing")
+        current = self.plugin.state.rooms[origin]
+        self.assertIsNone(current.data["paused_at"])
+        self.assertGreater(current.data["started_at"], saved_start)
+        self.assertLess(abs(current.data["started_at"] - saved_start), 5.0)
+        await asyncio.sleep(1.05)
+        self.assertGreater((await self.state())["room"]["view"]["elapsed"], frozen)
+
     async def test_security_headers_protect_pages_errors_and_keep_existing_cookie(self):
         for path, expected in (("/", 200), ("/assets/app.js", 200), ("/assets/missing.js", 404)):
             async with self.client.get(self.base + path) as response:
@@ -724,6 +1563,32 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status, 200)
         async with self.client.get(self.base + "/api/state", headers={"Sec-Fetch-Site": "cross-site"}) as response:
             self.assertEqual(response.status, 403)
+
+    async def test_pwa_assets_are_served_with_manifest_and_icon_types(self):
+        async with self.client.get(self.base + "/") as response:
+            page = await response.text()
+        self.assertIn('rel="manifest" href="./assets/manifest.webmanifest"', page)
+        self.assertIn('href="./assets/icon.svg"', page)
+        self.assertIn('href="./assets/apple-touch-icon.png"', page)
+        for path, expected_type in (
+                ("/assets/manifest.webmanifest", "application/manifest+json"),
+                ("/assets/icon.svg", "image/svg+xml"),
+                ("/assets/icon-192.png", "image/png"),
+                ("/assets/apple-touch-icon.png", "image/png"),
+                ("/assets/favicon.ico", None)):
+            async with self.client.get(self.base + path) as response:
+                self.assertEqual(response.status, 200, path)
+                content_type = response.headers["Content-Type"].split(";")[0]
+                if expected_type is not None:
+                    self.assertEqual(content_type, expected_type, path)
+                else:
+                    self.assertIn(content_type, {"image/x-icon", "image/vnd.microsoft.icon", "image/ico"})
+                self.assertGreater(len(await response.read()), 500, path)
+        async with self.client.get(self.base + "/assets/manifest.webmanifest") as response:
+            manifest = await response.json(content_type=None)
+        self.assertEqual(manifest["start_url"], "../")
+        self.assertEqual(manifest["scope"], "../")
+        self.assertTrue(any(icon["sizes"] == "512x512" for icon in manifest["icons"]))
 
     async def test_multiple_invites_cannot_run_parallel_chat_for_one_player(self):
         from astrbot_plugin_play_together.prompts import WEB_CHAT_SYSTEM
@@ -1096,9 +1961,45 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
     async def test_catalog_contains_only_enabled_games_and_shared_categories(self):
         games = {item["key"]: item for item in (await self.state())["games"]}
         self.assertEqual(set(games), {"number", "idiom_chain", "idiom_picture", "story", "serial_story",
-                                      "roleplay", "gomoku", "xiangqi", "coin_cast", "fortune"})
+                                      "roleplay", "merge_2048", "memory_match", "minesweeper", "sokoban",
+                                      "slide_puzzle", "twentyfour", "sudoku", "link_match", "jungle_chess", "gomoku",
+                                      "xiangqi", "connect_four", "reversi",
+                                      "coin_cast", "fortune", "blackjack", "hanoi", "number_bomb", "memory_duel",
+                                      "dots_boxes", "idiom_wordle"})
         self.assertEqual(games["gomoku"]["category_id"], games["xiangqi"]["category_id"])
+        self.assertEqual(games["connect_four"]["category_id"], games["gomoku"]["category_id"])
+        self.assertEqual(games["reversi"]["category_id"], games["gomoku"]["category_id"])
+        self.assertEqual(games["jungle_chess"]["category_id"], games["gomoku"]["category_id"])
+        self.assertEqual(games["blackjack"]["category_id"], "casual")
+        self.assertEqual(games["hanoi"]["category_id"], "puzzle")
         self.assertEqual(games["story"]["category_id"], "story")
+        self.assertEqual(games["merge_2048"]["category_id"], "puzzle")
+        self.assertEqual(games["memory_match"]["category_id"], "puzzle")
+        self.assertEqual(games["minesweeper"]["category_id"], "puzzle")
+        self.assertEqual(games["sokoban"]["category_id"], "puzzle")
+        self.assertEqual(games["slide_puzzle"]["category_id"], "puzzle")
+        self.assertEqual(games["twentyfour"]["category_id"], "puzzle")
+        self.assertEqual(games["sudoku"]["category_id"], "puzzle")
+        self.assertEqual(games["link_match"]["category_id"], "puzzle")
+        self.assertIn("扫雷", games["minesweeper"]["aliases"])
+        self.assertIn("推箱子", games["sokoban"]["aliases"])
+        self.assertIn("数字华容道", games["slide_puzzle"]["aliases"])
+        self.assertIn("24点", games["twentyfour"]["aliases"])
+        self.assertIn("数独", games["sudoku"]["aliases"])
+        self.assertIn("连连看", games["link_match"]["aliases"])
+        self.assertIn("斗兽棋", games["jungle_chess"]["aliases"])
+        self.assertIn("blackjack", games["blackjack"]["aliases"])
+        self.assertIn("hanoi", games["hanoi"]["aliases"])
+        self.assertIn("数字炸弹", games["number_bomb"]["aliases"])
+        self.assertIn("记忆对决", games["memory_duel"]["aliases"])
+        self.assertIn("点格棋", games["dots_boxes"]["aliases"])
+        self.assertIn("成语密语", games["idiom_wordle"]["aliases"])
+        self.assertEqual(games["number_bomb"]["category_id"], games["blackjack"]["category_id"])
+        self.assertEqual(games["memory_duel"]["category_id"], "puzzle")
+        self.assertEqual(games["dots_boxes"]["category_id"], games["gomoku"]["category_id"])
+        self.assertEqual(games["idiom_wordle"]["category_id"], games["idiom_chain"]["category_id"])
+        self.assertIn("四子棋", games["connect_four"]["aliases"])
+        self.assertIn("黑白棋", games["reversi"]["aliases"])
         self.assertIn("象棋", games["xiangqi"]["aliases"])
         self.plugin.config["games"] = ["xiangqi", "xiangqi", "unavailable"]
         self.assertEqual([item["key"] for item in (await self.state())["games"]], ["xiangqi"])
