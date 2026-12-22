@@ -448,6 +448,8 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
   let recommended = "";
   let records = new Map();
   let recordsSignature = "[]";
+  let history = [];
+  let historySignature = "[]";
   let availability = "";
   let catalogSignature;
   let singleMatch = false;
@@ -483,7 +485,7 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
   recordsClear.id = "library-records-clear";
   recordsClear.hidden = true;
   recordsClear.setAttribute("aria-label", "清空我的战绩");
-  recordsClear.title = "清空我的战绩（只清当前会话中你的对局统计，不影响最佳成绩）";
+  recordsClear.title = "清空我的战绩（清空当前会话中你的对局统计与对局手账，不影响最佳成绩）";
   recordsClear.append(trashIcon(), el("span", "library-records-clear-label", "清空战绩"));
   const eligibleToggle = button("", "library-eligible-toggle", () => setEligible(!onlyEligible));
   eligibleToggle.id = "library-eligible-toggle";
@@ -500,6 +502,21 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
   recordsFeedback.setAttribute("aria-live", "polite");
   recordsFeedback.hidden = true;
   if (status?.parentElement) status.parentElement.insertBefore(recordsFeedback, status);
+
+  // 0.35.0: 对局手账 — a small read-only ledger opened from the library header.
+  // The server returns only this player's newest rows; this layer sanitizes
+  // them again so an older server or a partial response can never break the
+  // library.  Opening the sheet never sends a game action.
+  const historyOpen = get("library-history");
+  const historyDialog = get("history-dialog");
+  const historyList = get("history-list");
+  const historyEmpty = get("history-empty");
+  const historySummary = get("history-summary");
+  const historyScroll = get("history-scroll");
+  const historyBadge = get("library-history-count");
+  const HISTORY_LIMIT = 30;
+  const HISTORY_RESULTS = { win: "胜", loss: "负", draw: "和", completed: "完成" };
+  const HISTORY_MODES = { solo: "单人", pvp: "双人对战", party: "多人同乐" };
 
   // ---------- Table modes: 单人 / 双人对战 / 多人同乐 (0.33.0) ----------
   // The segmented control is static once built (so aria/tabindex and focus are
@@ -829,7 +846,7 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
   recordsForm.method = "dialog";
   const recordsTitle = el("h2", "", "清空我的战绩？");
   recordsTitle.id = "records-dialog-title";
-  const recordsNote = el("p", "library-records-note", "只会清空你在当前小屋会话里所有游戏的“已玩 / 胜 / 负 / 和 / 完成”统计（含多人大桌与多人同乐的场次）；各玩法最佳成绩、收藏、最近玩过和进行中的对局都不受影响。清空后无法恢复。");
+  const recordsNote = el("p", "library-records-note", "只会清空你在当前小屋会话里所有游戏的“已玩 / 胜 / 负 / 和 / 完成”统计（含多人大桌与多人同乐的场次）以及最近对局手账；各玩法最佳成绩、收藏、最近玩过和进行中的对局都不受影响。清空后无法恢复。");
   recordsNote.id = "records-dialog-note";
   const recordsError = el("p", "library-records-error");
   recordsError.setAttribute("role", "alert");
@@ -857,7 +874,7 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
   });
 
   function openRecordsConfirm() {
-    if (!clearRecords || !records.size || clearingRecords) return;
+    if (!clearRecords || (!records.size && !history.length) || clearingRecords) return;
     recordsError.hidden = true;
     recordsError.textContent = "";
     recordsConfirm.disabled = false;
@@ -879,7 +896,7 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
       await clearRecords();
       showRecordsFeedback("已清空我的战绩。");
       if (recordsDialog.open) recordsDialog.close("confirm");
-      if (dialog.open) (records.size ? recordsClear : search).focus({ preventScroll: true });
+      if (dialog.open) ((records.size || history.length) ? recordsClear : search).focus({ preventScroll: true });
     } catch (error) {
       const message = error?.message || "清空没有成功，请再试一次。";
       if (recordsDialog.open) {
@@ -898,6 +915,113 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
       // after a failure, hand focus back to the enabled retry button.
       if (recordsDialog.open && !recordsError.hidden) recordsConfirm.focus({ preventScroll: true });
     }
+  }
+
+  // ---------- 对局手账 ----------
+  function readHistory(raw) {
+    if (!Array.isArray(raw)) return [];
+    const cleaned = [];
+    for (const item of raw) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const game = typeof item.game === "string" ? item.game.trim() : "";
+      const mode = typeof item.mode === "string" && Object.hasOwn(HISTORY_MODES, item.mode) ? item.mode : "";
+      const result = typeof item.result === "string" && Object.hasOwn(HISTORY_RESULTS, item.result) ? item.result : "";
+      if (!game || !mode || !result) continue;
+      const rawTime = Number(item.time);
+      const time = Number.isFinite(rawTime) && rawTime > 0 ? Math.min(Math.floor(rawTime), 10 ** 12) : 0;
+      const rawPlayers = Number(item.players);
+      const players = Number.isInteger(rawPlayers) && rawPlayers >= 1 && rawPlayers <= 4
+        ? rawPlayers : (mode === "solo" ? 1 : 2);
+      cleaned.push({ game, mode, result, time, players });
+      if (cleaned.length >= HISTORY_LIMIT) break;
+    }
+    return cleaned;
+  }
+
+  function historyTimeText(stamp) {
+    const date = new Date(stamp * 1000);
+    if (!stamp || Number.isNaN(date.getTime())) return "时间未知";
+    const now = new Date();
+    const dayNumber = value => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+    const delta = Math.round((dayNumber(now) - dayNumber(date)) / 86400000);
+    const hh = String(date.getHours()).padStart(2, "0");
+    const mm = String(date.getMinutes()).padStart(2, "0");
+    if (delta === 0) return `今天 ${hh}:${mm}`;
+    if (delta === 1) return `昨天 ${hh}:${mm}`;
+    if (date.getFullYear() === now.getFullYear()) return `${date.getMonth() + 1}月${date.getDate()}日 ${hh}:${mm}`;
+    return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+  }
+
+  function historyModeText(entry) {
+    const base = HISTORY_MODES[entry.mode] || "对局";
+    return entry.mode === "party" ? `${base} · ${entry.players} 人` : base;
+  }
+
+  function syncHistoryBadge() {
+    if (!historyOpen) return;
+    const count = history.length;
+    if (historyBadge) {
+      historyBadge.hidden = count === 0;
+      historyBadge.textContent = count > 99 ? "99+" : String(count);
+    }
+    historyOpen.setAttribute("aria-label", count ? `对局手账（${count} 场）` : "对局手账");
+    historyOpen.title = count ? `对局手账 · 最近 ${count} 场` : "对局手账";
+  }
+
+  function renderHistory() {
+    if (!historyList) return;
+    const catalog = new Map((Array.isArray(games) ? games : []).map(game => [game.key, game]));
+    const rows = history.map(entry => {
+      const game = catalog.get(entry.game);
+      const gameName = game?.name || entry.game || "对局";
+      const modeText = historyModeText(entry);
+      const resultText = HISTORY_RESULTS[entry.result] || "对局";
+      const timeText = historyTimeText(entry.time);
+      const row = el("li", "history-row");
+      row.dataset.result = entry.result;
+      row.dataset.mode = entry.mode;
+      row.dataset.category = typeof game?.category_id === "string" ? game.category_id : "";
+      row.setAttribute("aria-label", `${gameName}，${modeText}，${resultText}，${timeText}`);
+      const art = el("span", "history-art", game?.icon || "✦");
+      art.setAttribute("aria-hidden", "true");
+      const main = el("div", "history-main");
+      const name = el("span", "history-game", gameName);
+      const meta = el("div", "history-meta");
+      const mode = el("span", "history-mode", modeText);
+      mode.dataset.mode = entry.mode;
+      const time = el("time", "history-time", timeText);
+      if (entry.time) {
+        try { time.dateTime = new Date(entry.time * 1000).toISOString(); } catch { /* keep text */ }
+      }
+      meta.append(mode, time);
+      main.append(name, meta);
+      const result = el("span", "history-result", resultText);
+      row.append(art, main, result);
+      return row;
+    });
+    historyList.replaceChildren(...rows);
+    if (historyEmpty) historyEmpty.hidden = history.length > 0;
+    if (historySummary) {
+      if (!history.length) {
+        historySummary.textContent = "";
+      } else {
+        const counts = { win: 0, loss: 0, draw: 0, completed: 0 };
+        for (const entry of history) counts[entry.result] = (counts[entry.result] || 0) + 1;
+        const parts = [`最近 ${history.length} 场`, `胜 ${counts.win}`, `负 ${counts.loss}`, `和 ${counts.draw}`];
+        if (counts.completed) parts.push(`完成 ${counts.completed}`);
+        historySummary.textContent = `${parts.join(" · ")} · 只显示当前会话里你自己的对局`;
+      }
+    }
+  }
+
+  function openHistory() {
+    if (!historyDialog) return;
+    renderHistory();
+    if (!historyDialog.open) {
+      historyDialog.returnValue = "";
+      historyDialog.showModal();
+    }
+    if (historyScroll) historyScroll.scrollTop = 0;
   }
 
   // ---------- Achievements shelf ----------
@@ -1610,7 +1734,7 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
     }
     if (searchClear) searchClear.hidden = !search.value;
     clear.hidden = !filtering;
-    recordsClear.hidden = !clearRecords || !records.size;
+    recordsClear.hidden = !clearRecords || (!records.size && !history.length);
     empty.hidden = Boolean(filtered.length);
     if (!filtered.length) renderEmpty();
     renderModeEmpty(mode === "pvp" && filtered.length > 0 && eligibleCount === 0);
@@ -1676,6 +1800,7 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
   dialog.addEventListener("close", () => {
     // Escape, backdrop, close button or a launch all land here: never let a
     // pending dice roll fire after the dialog is gone or leave stale feedback.
+    if (historyDialog?.open) historyDialog.close("library-closed");
     stopRandomFeedback();
     if (!tableBusy) {
       mode = "solo";
@@ -1722,13 +1847,36 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
     }
   });
 
+  // ---------- 对局手账 wiring ----------
+  historyOpen?.addEventListener("click", openHistory);
+  get("history-close")?.addEventListener("click", () => historyDialog?.close("done"));
+  get("history-done")?.addEventListener("click", () => historyDialog?.close("done"));
+  historyDialog?.addEventListener("click", event => {
+    if (event.target === historyDialog) historyDialog.close("done");
+  });
+  historyDialog?.addEventListener("close", () => {
+    if (!dialog.open || !historyOpen) return;
+    if (historyDialog.returnValue === "pick") {
+      content.scrollTop = 0;
+      search.focus({ preventScroll: true });
+      return;
+    }
+    if (historyDialog.returnValue !== "library-closed") historyOpen.focus({ preventScroll: true });
+  });
+  get("history-pick")?.addEventListener("click", () => {
+    historyDialog?.close("pick");
+  });
+
   return {
-    update(nextGames, nextRoom, suggestion = "", nextRecords = {}) {
+    update(nextGames, nextRoom, suggestion = "", nextRecords = {}, nextHistory = []) {
       const signature = JSON.stringify(nextGames);
       const catalogChanged = signature !== catalogSignature;
       const cleanRecords = readRecords(nextRecords);
       const nextRecordsSignature = JSON.stringify([...cleanRecords]);
       const recordsChanged = nextRecordsSignature !== recordsSignature;
+      const cleanHistory = readHistory(nextHistory);
+      const nextHistorySignature = JSON.stringify(cleanHistory);
+      const historyChanged = nextHistorySignature !== historySignature;
       const selectionChanged = room?.game !== nextRoom?.game || room?.phase !== nextRoom?.phase || recommended !== suggestion;
       if (catalogChanged) {
         catalogSignature = signature;
@@ -1741,7 +1889,13 @@ export function gamePicker(get, onSelect, canChoose, options = {}) {
         records = cleanRecords;
         recordsSignature = nextRecordsSignature;
       }
-      if (catalogChanged || selectionChanged || recordsChanged) render();
+      if (historyChanged) {
+        history = cleanHistory;
+        historySignature = nextHistorySignature;
+        syncHistoryBadge();
+        if (historyDialog?.open) renderHistory();
+      }
+      if (catalogChanged || selectionChanged || recordsChanged || historyChanged) render();
     },
     syncAvailability,
     remember,

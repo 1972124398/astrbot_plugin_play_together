@@ -229,8 +229,62 @@
 @media (max-width: 380px) {
   .help-head { padding: 15px 12px 8px; gap: 6px; }
   .help-heading { gap: 7px; }
+  .help-title-copy { min-width: 0; }
   .help-icon { width: 32px; height: 32px; border-radius: 10px; font-size: 17px; }
-  .help-head h2 { font-size: 19px; letter-spacing: 0; }
+  .help-head h2 { font-size: 18px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* 0.35.0 · persistent help affordances: one click before / during a round. */
+.room-help-top {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: none;
+  min-height: 34px;
+  margin: 0;
+  padding: 4px 10px 4px 7px;
+  color: #476153;
+  background: #f7f6ee;
+  border: 1px solid #d9e0d3;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+.room-help-top > span:first-child {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  border-radius: 50%;
+  color: #f8f0d8;
+  background: #416052;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+.room-help-top:hover { color: #274638; background: #edf3e9; border-color: #c9d8c3; transform: translateY(-1px); }
+.room-help-top:active { transform: translateY(0); }
+.room-help-top:focus-visible { outline: 2px solid #1f5f4a; outline-offset: 2px; }
+.room-help-top[hidden] { display: none !important; }
+
+.welcome-help { white-space: nowrap; }
+
+@media (max-width: 550px) and (max-height: 650px) {
+  .room-help-top { min-height: 32px; padding: 3px 8px 3px 6px; font-size: 11.5px; gap: 3px; }
+  .room-help-top > span:first-child { width: 15px; height: 15px; font-size: 10px; }
+}
+@media (max-width: 340px) {
+  .room-help-top { padding: 3px 7px 3px 5px; gap: 2px; }
+  .room-help-top .room-help-label { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-help-top { transition: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .help-close, .help-icon { transition: none; }

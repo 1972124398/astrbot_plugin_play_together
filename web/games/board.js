@@ -59,7 +59,9 @@ export function boardStage(root, columns, rows, players) {
     const pieceMark = el("span", "board-player-mark");
     pieceMark.dataset.color = color;
     pieceMark.setAttribute("aria-hidden", "true");
-    item.append(pieceMark, el("strong", "", name), el("span", "board-player-piece", piece));
+    const playerName = el("strong", "", name);
+    playerName.title = name;
+    item.append(pieceMark, playerName, el("span", "board-player-piece", piece));
     sides.append(item);
     return { role, item };
   });

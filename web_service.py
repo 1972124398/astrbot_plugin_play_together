@@ -19,8 +19,8 @@ from .interactive_story import INTERACTIVE_STORIES
 from .interop import conversation_key
 from .literary_room import LITERARY_PATH, WebLiteraryRoom
 from .novel import NOVEL_PATH, WebNovel
-from .state import (MULTI_RECORD_FIELDS, RECORD_FIELDS, RECORD_KEYS, Room, WebAccess, clean_seats, normalize_seat_name,
-                    public_seats, record_count, seat_for_player)
+from .state import (HISTORY_LIMIT, MULTI_RECORD_FIELDS, RECORD_FIELDS, RECORD_KEYS, Room, WebAccess, clean_seats,
+                    history_for as target_history_for, normalize_seat_name, public_seats, record_count, seat_for_player)
 from .story_media import IDIOM_PICTURE_PATH, ILLUSTRATION_PATH, WebStoryMedia
 from .web_voice import VOICE_PATH, WebVoice, standalone_mode
 
@@ -613,7 +613,8 @@ class WebService:
         pvp_keys = set(plugin.pvp_games())
         web_games = [{**item, "pvp": item["key"] in pvp_keys} for item in catalog(games, plugin.game_registry)]
         return {"stamp": time.time(), "games": web_games,
-                "game_records": self.records_for(access), "player": access.player_name or "你",
+                "game_records": self.records_for(access), "game_history": self.history_for(access),
+                "player": access.player_name or "你",
                 "conversation_id": self.conversation_id(access),
                 "suggested_game": access.game if access.game in games else "",
                 "room": room_snapshot,
@@ -708,12 +709,13 @@ class WebService:
         return merged
 
     def clear_records(self, access):
-        """Remove only this player's own footprint in the current conversation.
+        """Remove only this player's own footprint and 对局手账 in the conversation.
 
         Other players (even on a Target shared with this player), the same
         player's records in other conversations, rooms, chat histories and the
-        anonymous workshop counters are left alone.  Returns True when at least
-        one entry was removed; repeating the call is harmless.
+        anonymous workshop counters, bests and local favorites are left alone.
+        Returns True when at least one counter or history row was removed;
+        repeating the call is harmless.
         """
         if not access.player_id:
             return False
@@ -726,7 +728,30 @@ class WebService:
             if isinstance(records, dict) and access.player_id in records:
                 records.pop(access.player_id, None)
                 removed = True
+            history = target.game_history
+            if isinstance(history, dict) and access.player_id in history:
+                history.pop(access.player_id, None)
+                removed = True
         return removed
+
+    def history_for(self, access):
+        """Merge this player's personal 对局手账 across the conversation.
+
+        Returns newest-first rows only for ``access.player_id``; other seats
+        and other conversations are never exposed.  Rows are sanitized again
+        here, so a hand-edited save or an older server payload cannot break the
+        library.
+        """
+        if not access.player_id:
+            return []
+        conversation = conversation_key(access.origin)
+        merged = []
+        for origin, target in self.plugin.state.targets.items():
+            if conversation_key(origin) != conversation:
+                continue
+            merged.extend(target_history_for(target, access.player_id))
+        merged.sort(key=lambda item: item.get("time", 0), reverse=True)
+        return merged[:HISTORY_LIMIT]
 
     async def state(self, request):
         _, access = self.authenticate(request)

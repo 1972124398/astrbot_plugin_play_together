@@ -210,6 +210,8 @@ export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender,
   const actions = get("room-actions");
   const menu = get("room-menu");
   const start = get("welcome-start");
+  const welcomeHelp = get("welcome-help");
+  const topHelp = get("room-help-top");
   const browse = get("welcome-library");
   const modules = new Map();
   let startKey = "";
@@ -224,6 +226,12 @@ export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender,
 
   start.addEventListener("click", () => {
     if (startKey) send("start", startKey);
+  });
+  welcomeHelp?.addEventListener("click", () => {
+    if (typeof openHelp === "function") openHelp("welcome", welcomeHelp);
+  });
+  topHelp?.addEventListener("click", () => {
+    if (typeof openHelp === "function") openHelp("", topHelp);
   });
 
   // ---- Invite link: lobby members can always get a copyable shared link.
@@ -483,6 +491,10 @@ export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender,
       ? (partyLobby ? ((invite.seats?.length || 0) >= 2 ? "开始游戏" : "等朋友入座…")
         : (invite.seats?.length === 2 ? "开始游戏" : "等朋友入座…"))
       : "开始游戏";
+    if (welcomeHelp) {
+      welcomeHelp.hidden = !(typeof openHelp === "function" && !occupied && !lobbySpectator
+        && Boolean(game?.key || invite?.game));
+    }
     browse.hidden = lobby || !hasGames;
     browse.textContent = startKey || lobby ? "其他游戏" : occupied ? "浏览游戏库" : "挑个游戏";
     browse.classList.toggle("primary", !startKey && !occupied && !lobby);
@@ -661,6 +673,7 @@ export function gameRoom(get, { send, request, getDraft, saveDraft, afterRender,
     const controls = get("game-controls");
     const active = Boolean(room && !finished);
     actions.hidden = !active || spectator;
+    if (topHelp) topHelp.hidden = !(active && !finished && !spectator && typeof openHelp === "function");
     result.hidden = !finished;
     delete result.dataset.outcome;
     delete result.dataset.tone;

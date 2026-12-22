@@ -4,6 +4,7 @@ import random
 import re
 
 from .board_games import GomokuGame
+from .battleship import BattleshipGame
 from .blackjack import BlackjackGame
 from .bomb_game import NumberBombGame
 from .checkers import CheckersGame
@@ -17,6 +18,7 @@ from .jungle_chess import JungleChessGame
 from .link_game import LinkMatchGame
 from .memory_duel import MemoryDuelGame
 from .memory_game import MemoryMatchGame
+from .mastermind import MastermindGame
 from .merge_game import Merge2048Game
 from .minesweeper import MinesweeperGame
 from .nonogram import NonogramGame
@@ -48,6 +50,8 @@ DOTS_BOXES_KEYS = ("dots_boxes",)
 IDIOM_WORDLE_KEYS = ("idiom_wordle",)
 NONOGRAM_KEYS = ("nonogram",)
 CHECKERS_KEYS = ("checkers",)
+BATTLESHIP_KEYS = ("battleship",)
+MASTERMIND_KEYS = ("mastermind",)
 
 
 class NumberGame(Game):
@@ -269,3 +273,5 @@ register_game("dots_boxes", DotsBoxesGame())
 register_game("idiom_wordle", IdiomWordleGame())
 register_game("nonogram", NonogramGame())
 register_game("checkers", CheckersGame())
+register_game("battleship", BattleshipGame())
+register_game("mastermind", MastermindGame())

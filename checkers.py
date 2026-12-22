@@ -1429,6 +1429,25 @@ class CheckersGame(Game):
             "relaxed", True, "bot_won", generated=True,
         )
 
+    def abandon(self, data):
+        """Shell 放弃本局 / idle expiry: stop the view without a win or loss.
+
+        ``concede`` stays the explicit 认输 path (counted as a loss).  The
+        shared stop flow calls this hook instead, so the finished board never
+        shows “伙伴获胜 / 你输了” for a round that was abandoned and left the
+        records untouched.
+        """
+        if not isinstance(data, dict) or not _board_ok(data.get("board")):
+            return Turn(_BROKEN_STATE_TEXT, "relaxed", True, "stopped", generated=True)
+        status = data.get("status", "playing")
+        if status in TERMINAL:
+            existing = data.get("outcome") if data.get("outcome") in TERMINAL else status
+            return Turn("这一局已经结束了，点“再来一局”可以重新开始。",
+                        "relaxed", True, existing, generated=True)
+        self._set_terminal(data, "stopped", "abandoned")
+        return Turn("这局已放弃，未计入胜负。想再玩时点“再来一局”。",
+                    "relaxed", True, "stopped", generated=True)
+
     # -------------------------------------------------------------- projection
     def describe_action(self, data, text):
         """Human-readable activity line for the shared conversation transcript."""

@@ -17,6 +17,27 @@ let fallbackClientId = "";
 // one-line card description.  Every game still gets the full opening/rules
 // message from the live room; these are the hand-written highlights.
 const HELP_NOTES = {
+  battleship: {
+    goal: "先击沉伙伴的全部 5 艘战舰。",
+    steps: [
+      "开局先布阵：8×8 海图上的 5 艘战舰（4/3/3/2/2 格）随机摆好，可以点「重新布阵」换一套，满意后点「开始作战」。",
+      "开战后点敌方海域的格子开炮；命中可以继续开炮，未命中就换伙伴开炮。谁先把对方 5 艘舰全部击沉谁获胜。",
+      "敌方海域只显示已打过的格子和已击沉的舰；自己的海域会显示中弹情况。命中越多、用炮越少，越接近最少炮击纪录。",
+    ],
+    controls: "布阵阶段用「重新布阵 / 开始作战」；开战后点敌方海域的格子开炮，窄屏用「敌方海域 / 我方海域」标签切换。",
+    tip: "命中后先沿着上下左右追打相邻格，更容易把同一艘舰击沉；别在空海域乱撒炮。",
+  },
+  mastermind: {
+    goal: "在 8 次机会内猜出 4 颗彩珠的排列。",
+    steps: [
+      "答案由 4 颗彩珠组成，每颗有 6 种颜色可选，颜色可以重复。",
+      "每次提交后：黑豆＝颜色和位置都正确；白豆＝颜色正确但位置不对。按数量计算，重复颜色也不会多算。",
+      "填满 4 个槽再提交；猜中即胜。8 次都没中则本局结束，会公布答案。",
+      "卡住时可以「更多 → 提示」揭示一个位置，每局最多 2 次；用过提示的局不计最少次数最佳。",
+    ],
+    controls: "点调色板彩珠填入空槽；再点已填的槽可撤回那颗；「提交」或 Enter 提交，Backspace 撤回，C 清空。数字键 1–6 可直接选色。",
+    tip: "先用不同颜色试探哪些颜色存在，再根据黑白反馈收窄位置；重复色要留意数量。",
+  },
   nonogram: {
     goal: "按每行每列的数字涂出正确的格子，还原一幅像素小画。",
     steps: [
@@ -285,19 +306,31 @@ function fillHelpNotes(key) {
   if (grid.childElementCount) host.append(grid);
 }
 
-// Read-only rule sheet: it reads the current room's public description/rules
-// and never sends an action or reveals hidden state.
-function openHelp() {
+// Read-only rule sheet: it reads the current game/lobby/welcome metadata and
+// the current room's public rules; it never sends an action or reveals hidden state.
+let helpReturnFocus = null;
+function openHelp(requestedKey = "", trigger = null) {
   const dialog = $("help-dialog");
-  const table = current?.room && current.room.phase !== "invite" ? current.room : current?.previous;
-  const game = current?.games?.find(item => item.key === table?.game);
-  if (!dialog || !table || !game) return;
+  helpReturnFocus = trigger instanceof HTMLElement
+    ? trigger
+    : (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const room = current?.room;
+  const liveRoom = room && room.phase !== "invite" ? room : null;
+  const inviteRoom = room && room.phase === "invite" ? room : null;
+  const previous = current?.previous;
+  const key = (typeof requestedKey === "string" && requestedKey !== "welcome" ? requestedKey : "")
+    || liveRoom?.game || inviteRoom?.game || current?.suggested_game || previous?.game || "";
+  const game = current?.games?.find(item => item.key === key);
+  // A lobby shows the table being prepared; a welcome screen shows the
+  // suggested game.  Only an actual live/finished round has this-round rules.
+  const table = liveRoom || inviteRoom || (previous?.game === key ? previous : null);
+  if (!dialog || !game) return;
   $("help-icon").textContent = game.icon || "✦";
   $("help-title").textContent = `${game.name} · 玩法说明`;
   $("help-description").textContent = game.description || "一起玩一小会儿。";
   const meta = $("help-meta");
   meta.replaceChildren();
-  const modeName = table.pvp ? "双人对战" : table.party ? "多人同乐" : "单人";
+  const modeName = table?.pvp ? "双人对战" : table?.party ? "多人同乐" : "单人";
   const chips = [[modeName, "mode"]];
   if (game.category) chips.push([game.category, "category"]);
   if (game.duration) chips.push([`约 ${game.duration}`, "time"]);
@@ -307,7 +340,7 @@ function openHelp() {
     meta.append(chip);
   }
   fillHelpNotes(game.key);
-  const ruleText = helpRuleText(table);
+  const ruleText = table && table.phase !== "invite" ? helpRuleText(table) : "";
   $("help-rules").textContent = ruleText;
   $("help-rules-wrap").hidden = !ruleText;
   const scroll = dialog.querySelector(".help-scroll");
@@ -438,7 +471,7 @@ function renderPlay(value) {
   if (active || tableLobby || !recommended || value.previous?.id !== resultBeforeInvitation) preferInvitation = false;
   const result = !active && !tableLobby && !preferInvitation ? value.previous : null;
   const room = result || value.room;
-  library.update(value.games, value.room, recommended?.key, value.game_records || {});
+  library.update(value.games, value.room, recommended?.key, value.game_records || {}, value.game_history || []);
   const definition = room?.phase === "invite" && recommended ? recommended :
     value.games.find(item => item.key === (room?.game || value.suggested_game));
   const finished = Boolean(result);
@@ -755,8 +788,15 @@ $("help-dialog")?.addEventListener("click", event => {
   if (event.target === $("help-dialog")) $("help-dialog").close("done");
 });
 $("help-dialog")?.addEventListener("close", () => {
-  // The opener lives in the "更多" disclosure, which closed itself on click.
-  // Return focus to its visible summary rather than to a hidden menu item.
+  // 0.35: the opener can be the welcome button, the persistent 说明 button or
+  // an item inside the "更多" disclosure (which closes itself on click).  Give
+  // focus back to the actual visible trigger; only fall back to the summary.
+  const preferred = helpReturnFocus;
+  helpReturnFocus = null;
+  if (preferred?.isConnected && preferred.getClientRects().length && !preferred.closest("[hidden]")) {
+    preferred.focus({ preventScroll: true });
+    return;
+  }
   const summary = $("room-actions")?.querySelector("summary");
   if (summary && !$("room-actions").hidden) summary.focus({ preventScroll: true });
 });

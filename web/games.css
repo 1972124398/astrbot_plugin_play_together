@@ -57,11 +57,14 @@
   background: #fffef9; border: 1px solid #e2e6db; border-radius: 12px; padding: 7px 9px;
 }
 .board-turn { flex: 1 0 auto; font-size: 14px; font-weight: 750; color: var(--green); }
-.board-sides { display: flex; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.board-sides { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; min-width: 0; max-width: 100%; }
 .board-player {
   display: flex; align-items: center; gap: 4px; padding: 3px 5px;
   border: 1px solid transparent; border-radius: 7px; color: var(--muted); white-space: nowrap; font-size: 11px;
+  min-width: 0; max-width: 100%; overflow: hidden;
 }
+.board-player strong { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-player-mark { flex: 0 0 auto; }
 .board-player.is-turn { border-color: #cee0ce; background: #eaf3e8; color: var(--ink); }
 .board-player-piece { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .board-player-mark { width: 11px; aspect-ratio: 1; border: 1px solid #393f39; border-radius: 50%; background: #343933; flex: 0 0 auto; }

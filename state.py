@@ -43,6 +43,10 @@ PARTY_RECORD_FIELDS = ("party_played", "party_wins", "party_losses", "party_draw
 MULTI_RECORD_FIELDS = PVP_RECORD_FIELDS + PARTY_RECORD_FIELDS
 RECORD_COUNT_LIMIT = 10 ** 9
 SEAT_NAME_LIMIT = 16
+HISTORY_LIMIT = 30
+HISTORY_MODES = ("solo", "pvp", "party")
+HISTORY_RESULTS = ("win", "loss", "draw", "completed")
+_FIELD_HISTORY_RESULTS = {"wins": "win", "losses": "loss", "draws": "draw", "completed": "completed"}
 
 
 def normalize_seat_name(value):
@@ -129,12 +133,50 @@ def record_count(value):
     return min(value, RECORD_COUNT_LIMIT)
 
 
+def normalize_history_entry(item):
+    """Keep only a safe, well-shaped personal history row (or None)."""
+    if not isinstance(item, dict):
+        return None
+    game = item.get("game")
+    mode = item.get("mode")
+    result = item.get("result")
+    if not (isinstance(game, str) and game and len(game) <= 80
+            and mode in HISTORY_MODES and result in HISTORY_RESULTS):
+        return None
+    outcome = item.get("outcome") if isinstance(item.get("outcome"), str) else ""
+    raw_time = item.get("time", 0)
+    stamp = 0
+    if type(raw_time) in (int, float) and math.isfinite(raw_time) and raw_time > 0:
+        stamp = min(int(raw_time), 10 ** 12)
+    players = item.get("players")
+    if type(players) is not int or not 1 <= players <= 4:
+        players = {"solo": 1, "pvp": 2, "party": 2}.get(mode, 1)
+    return {"game": game, "mode": mode, "result": result, "outcome": outcome[:48],
+            "time": stamp, "players": players}
+
+
+def history_for(target, player):
+    """Return a player's history from one target, newest first (safe copy)."""
+    if not isinstance(target, Target) or not (isinstance(player, str) and player):
+        return []
+    raw = target.game_history.get(player) if isinstance(target.game_history, dict) else []
+    if not isinstance(raw, list):
+        return []
+    pairs = []
+    for index, item in enumerate(raw):
+        clean = normalize_history_entry(item)
+        if clean is not None:
+            pairs.append((clean, index))
+    pairs.sort(key=lambda pair: (pair[0]["time"], pair[1]), reverse=True)
+    return [item for item, _ in pairs[:HISTORY_LIMIT]]
+
+
 # The only view fields a game's ``restart`` reads back for a fresh round.  They
 # are already public (difficulty and personal records); private state such as
 # boards, answers, cards or timers must never be persisted as a "best".
 BEST_FIELDS = (
     "difficulty", "best_score", "best_moves", "best_attempts", "best_time",
-    "best_times", "best_moves_by_difficulty", "difficulties",
+    "best_times", "best_moves_by_difficulty", "difficulties", "best_shots",
 )
 _DROP = object()
 
@@ -200,13 +242,21 @@ def _lifecycle_hook(room, hook, now, registry):
 def _settle_stopped_room(room, registry):
     """Let a game record its own stopped state when the shell ends the room.
 
-    Shared stop actions and idle expiry finish small games without calling
-    ``Game.concede``; without this their saved rule state would still say
-    "playing" and later conversation context would describe a live game.
+    Shared stop actions and idle expiry finish small games without an explicit
+    resign.  A game that separates "认输" (a counted loss via ``concede``) from
+    "放弃本局" can provide ``abandon(data)``; it is preferred here so an
+    abandoned table is never rendered as a victory/defeat.  Older games without
+    the hook keep the previous ``concede`` fallback, while their saved rule
+    state still stops saying "playing".
     Best effort only: a corrupt or removed game must not prevent expiry.
     """
     try:
-        room_game(room, registry).concede(room.data)
+        game = room_game(room, registry)
+        abandon = getattr(game, "abandon", None)
+        if callable(abandon):
+            abandon(room.data)
+        else:
+            game.concede(room.data)
     except Exception as error:  # noqa: BLE001 - stopping bookkeeping is best effort
         logger.warning("Play Together could not settle stopped game %s (%s)", room.game, type(error).__name__)
 
@@ -310,6 +360,12 @@ class Target:
     # Restart-safe personal bests per game; unlike last_room they survive
     # playing another game in between.  Written only by record_bests().
     game_bests: dict = field(default_factory=dict)
+    # {player_id: [{"game", "mode", "result", "outcome", "time", "players"}]}
+    # A bounded, newest-last personal match ledger.  Unlike ``game_records``
+    # (aggregate counters) it lets the library show a 对局手账 without keeping
+    # every room forever; only counted outcomes are appended, and each seat
+    # gets its own perspective (PvP results are mirrored, party results shared).
+    game_history: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -407,6 +463,8 @@ class PlayState:
     idiom_wordle_games_config_migrated: bool = False
     nonogram_games_config_migrated: bool = False
     checkers_games_config_migrated: bool = False
+    battleship_games_config_migrated: bool = False
+    mastermind_games_config_migrated: bool = False
 
     @classmethod
     def from_dict(cls, data):
@@ -423,6 +481,8 @@ class PlayState:
                     "idiom_wordle_games_config_migrated",
                     "nonogram_games_config_migrated",
                     "checkers_games_config_migrated",
+                    "battleship_games_config_migrated",
+                    "mastermind_games_config_migrated",
                     "workshop_stats"):
             if key in data:
                 setattr(state, key, data[key])
@@ -536,7 +596,9 @@ class PlayState:
             target.last_room["ticket"] = room.ticket_id
         target.recent.append({"game": room.game, "result": result[:500], "time": now})
         target.recent = target.recent[-4:]
-        self.record_result(target, room)
+        counted = self.record_result(target, room)
+        if counted:
+            self.record_history(target, room, now)
         view = target.last_room.get("view") if isinstance(target.last_room, dict) else None
         self.record_bests(target, room, view)
 
@@ -644,6 +706,72 @@ class PlayState:
                               family=PARTY_RECORD_FIELDS)
             counted = True
         return counted
+
+    def record_history(self, target, room, now):
+        """Append one counted result per seat to the personal 对局手账.
+
+        Called only for outcomes that also update ``game_records`` (so
+        abandoned/unknown endings never appear as played rounds).  PvP keeps
+        each seat's own perspective; party shares the team's result.  The
+        ledger is bounded to :data:`HISTORY_LIMIT` rows per player.
+        """
+        if not isinstance(room, Room) or not (isinstance(room.game, str) and room.game):
+            return False
+        stamp = 0
+        if type(now) in (int, float) and math.isfinite(now) and now > 0:
+            stamp = min(int(now), 10 ** 12)
+        game = room.game
+        entries = []
+        if room.mode == "pvp":
+            outcome = room.outcome
+            if outcome not in {"user_won", "bot_won", "draw"}:
+                return False
+            seats = clean_pvp_seats(room.seats)
+            if len(seats) != 2:
+                return False
+            for seat in seats:
+                seat_index = seat["seat"]
+                viewer = outcome if seat_index == 0 else {"user_won": "bot_won",
+                                                         "bot_won": "user_won",
+                                                         "draw": "draw"}[outcome]
+                result = {"user_won": "win", "bot_won": "loss", "draw": "draw"}[viewer]
+                entries.append((seat["player_id"], viewer, result, 2))
+        elif room.mode == "party":
+            outcome = room.outcome
+            result = _FIELD_HISTORY_RESULTS.get(RECORD_OUTCOMES.get(outcome))
+            if result is None:
+                return False
+            seats = clean_seats(room.seats, 4)
+            if not seats:
+                return False
+            for seat in seats:
+                entries.append((seat["player_id"], outcome if isinstance(outcome, str) else "",
+                                result, len(seats)))
+        else:
+            outcome = room.outcome
+            result = _FIELD_HISTORY_RESULTS.get(RECORD_OUTCOMES.get(outcome))
+            if result is None or not (isinstance(room.player_id, str) and room.player_id):
+                return False
+            entries.append((room.player_id, outcome, result, 1))
+        history = target.game_history if isinstance(target.game_history, dict) else None
+        if history is None:
+            history = target.game_history = {}
+        wrote = False
+        for player, viewer, result, players in entries:
+            if not (isinstance(player, str) and player):
+                continue
+            old = history.get(player)
+            clean = []
+            if isinstance(old, list):
+                for item in old:
+                    normalized = normalize_history_entry(item)
+                    if normalized is not None:
+                        clean.append(normalized)
+            clean.append({"game": game, "mode": room.mode if room.mode in HISTORY_MODES else "solo",
+                          "result": result, "outcome": viewer, "time": stamp, "players": players})
+            history[player] = clean[-HISTORY_LIMIT:]
+            wrote = True
+        return wrote
 
     @staticmethod
     def _bump_record(target, player, game, field, extra=(), family=()):

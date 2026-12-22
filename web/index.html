@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="./assets/games.css">
   <link rel="stylesheet" href="./assets/library.css">
   <link rel="stylesheet" href="./assets/feedback.css">
+  <link rel="stylesheet" href="./assets/history.css">
   <link rel="stylesheet" href="./assets/help.css">
   <link rel="stylesheet" href="./assets/games-merge2048.css">
   <link rel="stylesheet" href="./assets/games-memory-match.css">
@@ -40,6 +41,8 @@
   <link rel="stylesheet" href="./assets/games-idiom-wordle.css">
   <link rel="stylesheet" href="./assets/games-nonogram.css">
   <link rel="stylesheet" href="./assets/games-checkers.css">
+  <link rel="stylesheet" href="./assets/games-battleship.css">
+  <link rel="stylesheet" href="./assets/games-mastermind.css">
   <script type="module" src="./assets/app.js"></script>
 </head>
 <body>
@@ -48,7 +51,7 @@
       <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">✦</span><span>陪它玩</span></a>
       <div class="presence" id="presence"><span class="presence-dot" aria-hidden="true"></span><span id="connection" role="status">正在连接</span><span id="voice-status" role="status"></span></div>
       <div class="topbar-actions">
-        <button id="open-library" class="secondary" type="button" aria-haspopup="dialog" aria-controls="library-dialog" hidden><span class="library-launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4.5 5.5A1.5 1.5 0 0 1 6 4h4v15H6a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M19.5 5.5A1.5 1.5 0 0 0 18 4h-4v15h4a1.5 1.5 0 0 0 1.5-1.5z"/><path d="M12 4v15"/></svg></span><span class="library-launch-label">游戏库</span><span class="chevron" aria-hidden="true"></span></button>
+<button id="open-library" class="secondary" type="button" aria-haspopup="dialog" aria-controls="library-dialog" aria-label="打开游戏库" title="游戏库" hidden><span class="library-launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4.5 5.5A1.5 1.5 0 0 1 6 4h4v15H6a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M19.5 5.5A1.5 1.5 0 0 0 18 4h-4v15h4a1.5 1.5 0 0 0 1.5-1.5z"/><path d="M12 4v15"/></svg></span><span class="library-launch-label">游戏库</span><span class="chevron" aria-hidden="true"></span></button>
         <button id="experience-toggle" class="secondary experience-toggle" type="button" aria-haspopup="dialog" aria-controls="experience-dialog" aria-label="声音与触感"><svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.6h3.1L12 5.7v12.6l-4.9-3.9H4z"/><path d="M15.2 9.2a4.1 4.1 0 0 1 0 5.6M17.9 6.7a7.5 7.5 0 0 1 0 10.6"/></svg><svg class="sound-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.6h3.1L12 5.7v12.6l-4.9-3.9H4z"/><path d="m15.3 9.4 5.2 5.2M20.5 9.4l-5.2 5.2"/></svg></button>
         <button id="voice-toggle" class="secondary voice-toggle" type="button" aria-pressed="false" hidden>语音</button>
         <button id="chat-toggle" class="secondary chat-toggle" type="button" aria-expanded="false" aria-controls="chat-pane" hidden>
@@ -79,6 +82,7 @@
           </div>
             <div class="welcome-actions">
               <button id="welcome-start" class="primary" type="button" hidden>开始游戏</button>
+              <button id="welcome-help" class="secondary welcome-help" type="button" hidden>玩法说明</button>
               <button id="welcome-library" class="secondary" type="button" aria-haspopup="dialog" aria-controls="library-dialog">挑个游戏</button>
             </div>
           </div>
@@ -89,6 +93,7 @@
             </div>
             <div class="room-tools">
               <span id="thinking" class="thinking" role="status" hidden>处理中</span>
+              <button id="room-help-top" class="room-help-top" type="button" title="玩法说明" aria-label="玩法说明" hidden><span aria-hidden="true">?</span><span class="room-help-label" aria-hidden="true">说明</span></button>
               <details id="room-actions" class="disclosure" hidden>
                 <summary aria-label="更多对局选项">更多<span class="chevron" aria-hidden="true"></span></summary>
                 <div id="room-menu" class="actions-menu"></div>
@@ -154,6 +159,7 @@
           <h2 id="library-title">游戏库</h2>
           <p class="library-subtitle">挑一款想玩的，和伙伴推门入座。</p>
         </div>
+        <button id="library-history" class="library-experience library-history" type="button" aria-haspopup="dialog" aria-controls="history-dialog" aria-label="对局手账"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 4.5h11.5A1.5 1.5 0 0 1 19 6v13H7.5A1.5 1.5 0 0 1 6 17.5z"/><path d="M6 17.5A1.5 1.5 0 0 1 7.5 16H19"/><path d="M9.5 8h6M9.5 11h4"/></svg><span class="library-history-label">手账</span><span id="library-history-count" class="library-history-count" hidden></span></button>
         <button id="library-experience" class="library-experience" type="button" aria-haspopup="dialog" aria-controls="experience-dialog" aria-label="声音与触感"><svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.6h3.1L12 5.7v12.6l-4.9-3.9H4z"/><path d="M15.2 9.2a4.1 4.1 0 0 1 0 5.6M17.9 6.7a7.5 7.5 0 0 1 0 10.6"/></svg><svg class="sound-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.6h3.1L12 5.7v12.6l-4.9-3.9H4z"/><path d="m15.3 9.4 5.2 5.2M20.5 9.4l-5.2 5.2"/></svg></button>
         <form method="dialog" class="library-close-form">
           <button class="library-close" type="submit" autofocus title="关闭（Esc）"><span class="sr-only">关闭游戏库</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
@@ -180,6 +186,34 @@
         <div id="library-empty" class="library-empty" role="status" hidden></div>
         <div id="library-results" class="library-results" aria-label="游戏列表"></div>
       </div>
+    </div>
+  </dialog>
+  <dialog id="history-dialog" class="history-dialog" aria-labelledby="history-title">
+    <div class="history-body">
+      <header class="history-head">
+        <div class="history-heading">
+          <span class="history-mark" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M6 4.5h11.5A1.5 1.5 0 0 1 19 6v13H7.5A1.5 1.5 0 0 1 6 17.5z"/><path d="M6 17.5A1.5 1.5 0 0 1 7.5 16H19"/><path d="M9.5 8h6M9.5 11h4"/></svg></span>
+          <div class="history-title-copy">
+            <p class="history-eyebrow">MATCH LEDGER · 对局手账</p>
+            <h2 id="history-title">对局手账</h2>
+          </div>
+        </div>
+        <button id="history-close" class="history-close" type="button" aria-label="关闭对局手账"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+      </header>
+      <p id="history-summary" class="history-summary" role="status"></p>
+      <div id="history-scroll" class="history-scroll">
+        <ol id="history-list" class="history-list" aria-label="最近对局"></ol>
+        <div id="history-empty" class="history-empty" hidden>
+          <span class="history-empty-mark" aria-hidden="true">✦</span>
+          <p class="history-empty-title">还没有对局手账</p>
+          <p class="history-empty-note">打完一局游戏，胜负、模式和完成时间就会记在这里。</p>
+          <button id="history-pick" class="secondary" type="button">去挑一款</button>
+        </div>
+      </div>
+      <footer class="history-foot">
+        <span>只显示当前会话里你自己的对局；清空战绩时会一并清空手账。</span>
+        <button id="history-done" class="primary" type="button">完成</button>
+      </footer>
     </div>
   </dialog>
   <dialog id="switch-dialog" aria-labelledby="switch-title">
@@ -332,7 +366,7 @@
         </section>
       </div>
       <footer class="help-foot">
-        <span>对局中可随时从「更多 → 玩法说明」回来查看。</span>
+        <span>游戏开始前、对局中都能打开这页说明；对局中也可从「更多 → 玩法说明」查看。</span>
         <button id="help-done" class="primary" type="button">知道了</button>
       </footer>
     </div>

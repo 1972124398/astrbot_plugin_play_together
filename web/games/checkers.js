@@ -684,7 +684,7 @@ export function render(root, room, api) {
         : { text: "伙伴获胜", status: "bot_won" };
     }
     if (view.status === "draw") return { text: "和棋", status: "draw" };
-    if (view.status === "stopped") return { text: "本局已收起", status: "stopped" };
+    if (view.status === "stopped") return { text: "本局已放弃", status: "stopped" };
     return { text: "本局已结束", status: "finished" };
   }
 
@@ -698,7 +698,7 @@ export function render(root, room, api) {
     } else if (view.status === "draw") {
       core = "连续 40 个半回合没有吃子也没有升王，双方和棋。";
     } else if (view.status === "stopped") {
-      core = "这局先收在这里，想再玩就点“再来一局”。";
+      core = "这局已放弃，未计入胜负。想再玩时点“再来一局”。";
     } else {
       core = "这局已经结束。";
     }
