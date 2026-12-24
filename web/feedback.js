@@ -5,6 +5,8 @@
 
 const STORAGE_KEY = "play-together-experience";
 const DEFAULTS = Object.freeze({ sound: true, haptics: true });
+const HAPTICS_SUPPORTED_DESC = "支持的手机在落子与胜利时轻震动";
+const HAPTICS_UNSUPPORTED_DESC = "当前浏览器或设备不支持震动，此开关已停用";
 const WIN_OUTCOMES = new Set([
   "user_won", "puzzle_win", "chain_complete", "adventure_end", "story_finished",
   "web_finished", "divination_finished", "tarot_finished",
@@ -64,6 +66,14 @@ function readPreferences() {
   } catch {
     return { ...DEFAULTS };
   }
+}
+
+// 0.36.0 (F-08): Vibration API capability.  Safari/iOS and some desktops do
+// not expose navigator.vibrate at all.  Re-checked whenever the sheet opens
+// (instead of caching at boot) so a simulated/embedded browser cannot leave a
+// stale "supported" state behind.  A stored preference is always preserved.
+function hapticsSupported() {
+  return typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
 }
 
 function viewSignature(room) {
@@ -151,15 +161,31 @@ export function createFeedback({ get, standalone = false } = {}) {
   }
 
   function vibrate(pattern) {
-    if (!prefs.haptics) return;
-    try { navigator.vibrate?.(pattern); } catch { /* unsupported or denied */ }
+    if (!prefs.haptics || !hapticsSupported()) return;
+    try { navigator.vibrate(pattern); } catch { /* unsupported or denied */ }
   }
 
   function syncUI() {
     const sound = get("experience-sound");
     const haptics = get("experience-haptics");
     if (sound) sound.checked = prefs.sound;
-    if (haptics) haptics.checked = prefs.haptics;
+    const canVibrate = hapticsSupported();
+    if (haptics) {
+      // Never present an inert switch as "on" when this browser cannot
+      // vibrate: keep the saved preference (for a capable device later) but
+      // show the row disabled with an explicit, non-promising explanation.
+      haptics.disabled = !canVibrate;
+      haptics.checked = canVibrate ? prefs.haptics : false;
+      haptics.dataset.supported = String(canVibrate);
+      haptics.setAttribute("aria-disabled", String(!canVibrate));
+      const row = haptics.closest(".experience-row");
+      if (row) {
+        row.classList.toggle("is-unsupported", !canVibrate);
+        row.dataset.supported = String(canVibrate);
+      }
+      const desc = get("experience-haptics-desc");
+      if (desc) desc.textContent = canVibrate ? HAPTICS_SUPPORTED_DESC : HAPTICS_UNSUPPORTED_DESC;
+    }
     const toggle = get("experience-toggle");
     if (toggle) {
       toggle.classList.toggle("is-muted", !prefs.sound);
@@ -167,7 +193,15 @@ export function createFeedback({ get, standalone = false } = {}) {
       toggle.title = prefs.sound ? "声音与触感 · 音效已开" : "声音与触感 · 音效已关";
     }
     const note = get("experience-note");
-    if (note) note.textContent = prefs.sound || prefs.haptics ? "已保存，会在所有游戏里生效。" : "已全部关闭，小屋保持安静。";
+    if (note) {
+      if (canVibrate) {
+        note.textContent = prefs.sound || prefs.haptics ? "已保存，会在所有游戏里生效。" : "已全部关闭，小屋保持安静。";
+      } else {
+        note.textContent = prefs.sound
+          ? "已保存。当前浏览器或设备不支持震动，音效会在所有游戏里生效。"
+          : "音效已关闭；当前浏览器或设备不支持震动。";
+      }
+    }
     const bookButton = get("library-experience");
     if (bookButton) bookButton.setAttribute("aria-label", prefs.sound ? "声音与触感（音效已开）" : "声音与触感（音效已关）");
   }
@@ -186,6 +220,9 @@ export function createFeedback({ get, standalone = false } = {}) {
 
   function setPreference(name, value) {
     if (!(name in DEFAULTS)) return;
+    // Keep the stored haptics preference intact on incapable devices; the
+    // disabled switch must not flip its checked state or write a new value.
+    if (name === "haptics" && !hapticsSupported()) return;
     prefs = { ...prefs, [name]: Boolean(value) };
     persist();
     syncUI();
@@ -304,6 +341,7 @@ export function createFeedback({ get, standalone = false } = {}) {
     play,
     getPreferences: () => ({ ...prefs }),
     setPreference,
+    isHapticsAvailable: () => hapticsSupported(),
     isAvailable: () => Boolean(globalThis.AudioContext || globalThis.webkitAudioContext),
     isStandalone: standalone,
   };

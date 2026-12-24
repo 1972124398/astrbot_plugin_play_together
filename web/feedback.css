@@ -144,6 +144,14 @@
 }
 .experience-row:hover { background: #fffef9; border-color: #ded6c1; }
 .experience-row:has(input:focus-visible) { outline: 2px solid #367761; outline-offset: 2px; }
+.experience-row.is-unsupported { background: #f6f5ef; border-color: #e8e3d7; cursor: default; }
+.experience-row.is-unsupported:hover { background: #f6f5ef; border-color: #e8e3d7; }
+.experience-row.is-unsupported .experience-row-copy strong { color: #667268; }
+.experience-row.is-unsupported .experience-row-copy small { color: #747d74; }
+.experience-row.is-unsupported input { cursor: not-allowed; }
+.experience-row.is-unsupported .experience-switch { opacity: .55; background: #dfe2da; box-shadow: inset 0 1px 2px #243b2c1f; }
+.experience-row.is-unsupported input:checked + .experience-row-copy + .experience-switch { background: #dfe2da; box-shadow: inset 0 1px 2px #243b2c1f; }
+.experience-row.is-unsupported input:checked + .experience-row-copy + .experience-switch::after { transform: none; }
 .experience-row input {
   position: absolute;
   inset: 0;
@@ -200,14 +208,17 @@
 
 /* Narrow screens: keep the header actions on one line. */
 @media (max-width: 550px) {
-  .topbar-actions .experience-toggle { width: 34px; height: 34px; }
-  .topbar-actions .experience-toggle svg { width: 17px; height: 17px; }
+  /* 0.36.0 (F-09): the round sound button now matches the 40px pill height
+     of 游戏库 / 语音 / 聊天 at 320–550, so centres and top/bottom align. */
+  .topbar-actions .experience-toggle { width: 40px; height: 40px; }
+  .topbar-actions .experience-toggle svg { width: 18px; height: 18px; }
+  .topbar-actions .experience-toggle:not(.is-muted)::after { inset-block-start: 8px; inset-inline-end: 8px; }
   .library-experience { width: 34px; height: 34px; margin-inline-end: 4px; }
   .library-experience svg { width: 15px; height: 15px; }
 }
 @media (max-width: 360px) {
-  #open-library { width: 34px; padding: 0; border-radius: 50%; }
-  #open-library .library-launch-icon { width: 16px; height: 16px; }
+  #open-library { width: 40px; height: 40px; padding: 0; border-radius: 50%; }
+  #open-library .library-launch-icon { width: 17px; height: 17px; }
   #open-library .library-launch-label, #open-library .chevron { display: none; }
 }
 @media (max-height: 510px) {

@@ -1,9 +1,9 @@
-# 多人大桌 / 好友对战（0.30.0；0.31.0 起 7 款，0.32.0 起 8 款，0.34.0 起 9 款 PvP 玩法；0.35.0 仍 9 款）
+# 多人大桌 / 好友对战（0.30.0；0.31.0 起 7 款，0.32.0 起 8 款，0.34.0 起 9 款，0.36.0 起 10 款 PvP 玩法）
 
 多人大桌让两位真人共用一张桌子、通过同一条共享链接对弈；打开链接的第三位及之后的朋友进入只读旁观席。
 单人 AI 模式（`/play`、`/play_web`、游戏库）完全保持原样。
 
-支持的玩法（0.35.0 仍 **9 款**）：五子棋 `gomoku`、中国象棋 `xiangqi`、四子棋 `connect_four`、黑白棋 `reversi`、斗兽棋 `jungle_chess`、数字炸弹 `number_bomb`、记忆对决 `memory_duel`（0.31.0 新增）、点格棋 `dots_boxes`（0.32.0 新增），以及 0.34.0 新增的西洋跳棋 `checkers`（`framework.PVP_GAMES`；`pvp_games()` 只列出已注册且已启用的玩法，未注册/停用时自动跳过）。
+支持的玩法（0.36.0 共 **10 款**）：五子棋 `gomoku`、中国象棋 `xiangqi`、四子棋 `connect_four`、黑白棋 `reversi`、斗兽棋 `jungle_chess`、数字炸弹 `number_bomb`、记忆对决 `memory_duel`（0.31.0 新增）、点格棋 `dots_boxes`（0.32.0 新增）、0.34.0 新增的西洋跳棋 `checkers`，以及 0.36.0 新增的终极井字棋 `ultimate_ttt`（`framework.PVP_GAMES`；`pvp_games()` 只列出已注册且已启用的玩法，未注册/停用时自动跳过）。
 只有已启用且属于以上列表的游戏可以开多人大桌；其他游戏不能选入多人大桌（数织 `nonogram`、海战棋 `battleship`、猜珠 `mastermind` 仅支持单人与多人同乐，不在 PvP 名单中）。
 想和 2–4 位朋友一起玩**任意已启用玩法**（共用人方/同一队），请看 [多人同乐 / 好友协作](PARTY.md)（`/play_party`，与多人大桌互斥、不共用房间）。
 
@@ -290,12 +290,32 @@ python -m unittest discover -s tests -p "test_games.py" -q
 - **顶栏/320**：`#open-library` 增加 `aria-label="打开游戏库"` 与 `title="游戏库"`（图标化按钮仍可被读屏/悬停识别）；`help.css` 在 ≤380 宽让帮助标题单行省略；库头新增「手账」pill。
 - 测试：`tests/test_web.py` 更新 31 款 catalog/别名/分类与 stage 18/19 迁移断言（`battleship`/`mastermind` 为非 PvP）；`tests/test_history.py` 见上；新增游戏的规则/UI 测试见 `tests/test_battleship.py`、`tests/test_mastermind.py`。完整回归与浏览器验收**见 QA 报告**（待最终验收；文档不写未确认的通过数）。
 
+## 0.36.0：PvP 第 10 款「终极井字棋」、32 款与 UI 细节
+
+### A. PvP 第 10 款：终极井字棋（`ultimate_ttt`，棋类对弈）
+
+- 注册与配置：`framework.PVP_GAMES` 追加 `ultimate_ttt`（**10 款** = 原 9 款 + 终极井字棋）；`games.py` 注册 `UltimateTttGame`（`ultimate_ttt`，棋类对弈 `board`，5–10 分钟；名称「终极井字棋」/简称「终极井字」，icon「九」，description「九宫连九宫，送子定去向，三线小盘定大局。」，aliases 含 `uttt`/`ultimate`/`终极井字`/`九宫井字棋`，`companion_speech=False`；`controls` 为 `concede_label="认输"`、`again_label="再来一局"`）；`_conf_schema.json` 的 `default/options/labels` 末尾追加 `ultimate_ttt`（32/32/32 项、标签「终极井字棋」）；`main.py` / `state.py` 新增 stage 20 `ultimate_ttt_games_config_migrated`（旧默认在 `mastermind` 后追加，自定义选择不动）。分类：轻松互动 4、文字益智 3、棋类对弈 **8**、益智挑战 12、故事创作 3、传统占卜 2。
+- 规则：9 个 3×3 小盘组成 3×3 井字大盘；席位 0 / `human` 执 **X 先手**，席位 1 / `ai` 执 **O 后手**。第一手可下在任意开放小盘的空格；之后每次落子的**格子 index（相对位置）**决定对手下一手必须去的小盘（例如落在左上角，就把对手送去左上小盘）。若被送去的小盘已经分出胜负或下满（关闭），**或你刚落子的小盘因此关闭（胜/平）**，对手可**自由选择**任意仍开放的小盘。小盘内先三连者为该小盘赢家（之后该小盘关闭）；先在大盘上以横、竖或斜线连成 3 个赢下的小盘者赢得整局；9 个小盘全部关闭仍无人三连则平局。非法落子、落进已关闭/已满的小盘、非当前回合、终局后落子都会被拒绝且不改状态。`restart` 清空全部棋盘与回合重新开始。
+- PvP 对局：两位真人轮流落子，`next` 仍用规则侧键名（`human`=席 0 X，`ai`=席 1 O），没有 AI 调度；由规则层按「被送去的小盘」与「自由选盘」约束合法落点（`legal_moves` 只列当前可落格），锁定的小盘不能下。规则状态 `boards` 为 9×9（0/1/2），`macro` 9 项（0 开放/1 X 胜/2 O 胜/3 平），`active=-1` 自由选盘、`0..8` 指定宫；`end_reason ∈ macro_line/all_closed/resigned/abandoned`。单人 AI 用本地迭代加深 alpha-beta（negamax）搜索；提示只给当前行动席位一个只读建议（不改棋盘/不代走）；只有当前行动席位可提示或认输。`concede` 为当前行动席位认输、对方胜（`user_won`/`bot_won`）；`stop`（「放弃本局」）任一席位可提交，结果为 `stopped`，无胜负。无最佳成绩字段、无秒表；PvP 不写 `game_bests`，`restart` 不继承棋盘/胜负。结局按既有 PvP 规则写入两席总字段与 `pvp_*`，并各自写入手账（逐席视角镜像）；`stopped` 不计。
+- 命令与建桌：`/play_multi 终极井字棋`、`play_together_turn(action="multi", value="终极井字棋")`、`create_table(mode="pvp", game="ultimate_ttt")` 均按 `PVP_GAMES`（10 款）接受；`/play_multi` 缺省/非法列表动态列出全部 10 款（含「终极井字棋」）。`snapshot.games[].pvp` 现有 **10 款**为 true；`battleship`、`mastermind` 仍为 false。
+- 游戏库：双人对战默认 **10 张可开桌卡片**（棋类对弈 8 + 轻松互动 1 + 益智挑战 1）；摘要行「显示全部 32 款」→「仅看可开桌 10 款」，全库 32 张中 **22 张**不可开桌灰卡。多人同乐仍支持全部 **32 款**；成就仍 **18 枚**（不新增）；`HELP_NOTES` 现有 **7 款**（新增 `ultimate_ttt`），其余 25 款在局中用通用规则文本。
+- 测试：新增 `tests/test_ultimate_ttt.py`（规则/非法输入/AI/提示/PvP/party/`abandon` 语义）；`tests/test_web.py` 更新 catalog=32、别名/分类/stage 20 迁移与 `pvp` 10 款断言。完整回归与浏览器验收**见 QA 报告**（待最终验收）。
+
+### B. 0.36.0 UI 细节（`ui-polish-036`）
+
+- **触感能力检测**（`feedback.js`）：每次打开「声音与触感」检查 `navigator.vibrate`；不支持时触感开关 `disabled` 且不勾选，说明改为「当前浏览器或设备不支持震动，此开关已停用」，行变灰并提示音效照常可用。已保存的触感偏好保持不动（换到支持设备上仍生效），`setPreference` 也不会在不支持设备上写入虚构开关。
+- **320 顶栏对齐**（`style.css`）：≤380 窄屏下把 `.topbar-actions` 的间距改为 6px（按钮内 gap 4px），让圆形图标钮与文字胶囊的间距/高度不再挤在一起。
+- **无 JS 兜底**（`index.html` + `style.css`）：`<noscript>` 整页卡片显示「需要浏览器启用 JavaScript 才能开始游戏」、说明与「刷新本页」按钮；仅在禁用脚本时出现，不影响正常布局。
+- **游戏库 chips 横滑渐隐**（`library.css`）：窄屏/短横屏单行横滑容器使用纯 CSS `mask-image` 在右缘 28px 渐隐，提示还有未显示的 chip；配有 `scroll-padding` 让键盘焦点不被渐隐遮住。
+- **帮助弹窗滚动提示**（`help.css`）：`.help-scroll` 在可滚动时底部 24px 渐隐（纯 CSS `mask-image`），提示下面还有规则/页脚；内容不满一屏时不渐隐、不改变原有布局。
+- 以上为最终落盘文件的实际实现（`ui_polish_036/REPORT.md` 待出；未写像素测量/未确认测试数字）。
+
 ## 已知边界
 - 没有“踢人/换座/中途加入”：两席一旦占定，旁观者不会自动补位；想换人请等本桌结束后重新 `/play_multi`。
 - 共享链接过期后需重新发 `/play_multi`；同一会话已有 PvP 桌时重发只会续发链接，不会另开一桌。
 - 并发占座幂等依赖浏览器发送稳定的 `client`（`web/app.js` 已带）；不执行 JS 的裸 HTTP 客户端请自行带同一个 `client` 才能表达“同一浏览器”。
 - 客户端缺少 `client`/`localStorage` 且禁用 cookie 时退化为每次新 id，这与“不同朋友”无法区分，属浏览器能力边界。
 - PvP 没有语音聊天/语音棋盘；桌边聊天仍是文字（可调用伙伴模型），规则事实不经过模型改写。
-- 旧的单人 `previous` 语义、游戏库排序、`game_records` 上限等均未改动；游戏库「双人对战」的**默认展示**只列可开桌的 9 款（0.35.0 起「显示全部」为 31 款，其中 22 张不可开桌），不改变 `/play_multi`/`create_table` 的 9 款 PvP 能力。
+- 旧的单人 `previous` 语义、游戏库排序、`game_records` 上限等均未改动；游戏库「双人对战」的**默认展示**只列可开桌的 10 款（0.36.0 起「显示全部」为 32 款，其中 22 张不可开桌），不改变 `/play_multi`/`create_table` 的 10 款 PvP 能力。
 - 0.32.0 为按 action id 重放不重复发票，WebAccess.invite_urls 会把最近 40 条已签发的共享票 URL（含随机 token）明文存进本机 play.json；这是本机状态文件、与现有 access/ticket 同级的低安全面。旧桌结束/新桌换 ticket 后不再返回旧 URL；如介意可减少 invite_urls 保留数或重放时改为只回 200 无 URL（当前为体验保留）。
 - 结束后游戏库入口只在 previous 展示时可见，活跃大桌（大厅/进行中/暂停）仍隐藏；旁观结束后可开库看 18 成就但卡片禁用（不能代开新局）。

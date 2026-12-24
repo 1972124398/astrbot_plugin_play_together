@@ -25,6 +25,8 @@
 
 0.35.0 的 `battleship`（海战棋，轻松互动，`BATTLESHIP_KEYS=("battleship",)`）与 `mastermind`（猜珠，益智挑战，`MASTERMIND_KEYS=("mastermind",)`）是不改 PvP 名单的新玩法范例：各自带 `web/games/battleship.js` + `web/games-battleship.css`、`web/games/mastermind.js` + `web/games-mastermind.css`，配置迁移为 stage 18 `battleship_games_config_migrated`、stage 19 `mastermind_games_config_migrated`，`_conf_schema.json` 末尾按序追加 `battleship, mastermind`（31 项）。**不改 `PVP_GAMES` 名单**的玩法自动只支持单人与多人同乐，`snapshot.games[].pvp` 为 false。若新最佳是全新字段（如海战棋的 `best_shots`），还要把它加入 `state.BEST_FIELDS` 才会随「再来一局」/跨局保存（`best_attempts` 已在其中）。若玩法区分「认输」与「放弃本局」，实现可选的 `abandon(data)`（见下）。
 
+0.36.0 的 `ultimate_ttt`（终极井字棋，棋类对弈）是**新加入 PvP 名单**的范例：`ULTIMATE_TTT_KEYS=("ultimate_ttt",)`，`web_script="games/ultimate-ttt.js"`（配独立 CSS），`companion_speech=False`；除了注册 `GAMES` 外，还要把键加入 `framework.PVP_GAMES`（现 10 款）、`_conf_schema.json` 默认顺序、stage 20 `ultimate_ttt_games_config_migrated`、`/play_multi` 文案/测试与 `snapshot.games[].pvp` 断言。它没有最佳字段（不加入 `BEST_FIELDS`），但要实现 `abandon(data)` 以便「放弃本局」为 `stopped` 而非认输；`controls` 使用 `concede_label="认输"`。新 PvP 玩法同时自动支持多人同乐，测试需覆盖 solo/PvP/party/旁观与认输/放弃视图。
+
 | 方法或属性 | 用途 |
 | --- | --- |
 | `name` / `aliases` / `description` / `icon` | 名称、聊天邀请中的别名、目录介绍与图标 |
@@ -82,16 +84,25 @@ export function render(root,room,api){
 
 资源放在 `web/` 下，以模块相对路径加载。状态在可见页面每 1.8 秒同步一次。网页用 `/api/state?since=...` 提交上次的状态标识，服务端在鉴权后比较公开视图，状态相同时只返回简短的确认。普通 `/api/state` 仍可获取完整状态。游戏库从已启用玩法的元数据生成卡片和分类选项，自动搜索名称、简称、分类和别名。完成注册和启用后，刷新页面即可在游戏库选择新玩法。
 
-棋类参考 `web/games/gomoku.js` 和 `web/games/board.js`。`boardStage` 布置棋盘和回合信息，游戏模块可通过 `updateStatus` 更新双方状态、步数和上一手；0.35.0 起 `boardStage` 的玩家名带 `title` 且 CSS 单行省略，避免 16 字长昵称挤坏棋盘信息栏。受规则约束的控件使用 `data-game-disabled="true"`，公共页面刷新忙碌状态时会继续尊重这个限制。专用视图占用 `.game-view` 内的可用尺寸，样式可以放在 `web/games.css` 并以玩法容器为作用域；0.34.0 的新玩法使用独立作用域的 `web/games-nonogram.css` / `web/games-checkers.css`，0.35.0 的 `battleship` / `mastermind` 使用 `web/games-battleship.css` / `web/games-mastermind.css`（均在 `web/index.html` 显式引入）。长文本可复用 `web/text-reader.js` 翻页，独立的聊天消息列表由 `web/chat-feed.js` 管理。
+棋类参考 `web/games/gomoku.js` 和 `web/games/board.js`。`boardStage` 布置棋盘和回合信息，游戏模块可通过 `updateStatus` 更新双方状态、步数和上一手；0.35.0 起 `boardStage` 的玩家名带 `title` 且 CSS 单行省略，避免 16 字长昵称挤坏棋盘信息栏。受规则约束的控件使用 `data-game-disabled="true"`，公共页面刷新忙碌状态时会继续尊重这个限制。专用视图占用 `.game-view` 内的可用尺寸，样式可以放在 `web/games.css` 并以玩法容器为作用域；0.34.0 的新玩法使用独立作用域的 `web/games-nonogram.css` / `web/games-checkers.css`，0.35.0 的 `battleship` / `mastermind` 使用 `web/games-battleship.css` / `web/games-mastermind.css`，0.36.0 的 `ultimate_ttt` 使用 `web/games-ultimate-ttt.css`（均在 `web/index.html` 显式引入；以最终文件名为准）。
 
 渲染模块可返回 `{ update(room), destroy() }` 在同局刷新时复用视图与阅读位置，并在切换游戏时释放观察器。暂停可作用于同一局的最新版本，后台先取消当前任务再落盘。普通出招要求匹配局号和版本。网页草稿以会话和房间 ID 隔离，保存在 sessionStorage。
 
 ### 玩法说明、声音与触感、对局手账（0.34.0 起公共层）
 
-- **玩法说明**：`app.js` 的 `HELP_NOTES` 目前为 `battleship`、`mastermind`、`nonogram`、`checkers`、`gomoku`、`idiom_wordle` 共 6 款提供手写要点，其余 25 款在局中回退到卡片 `description` + 本局规则。入口：欢迎页与 PvP/party 大厅的 `#welcome-help`（大厅旁观者/occupied 不显示；只显示简介+要点，**不显示本局规则**）、对局中 `#room-help-top`「? 说明」与 `更多 → 玩法说明`（`#room-help`）。`openHelp()` 的规则文本只在真实 live/finished 房间读取 `view.rules`（没有时取本局最长的一条规则消息，截断 2400 字）；大厅 `phase="invite"` 不带规则文本，避免误用 `previous` 的上一局规则。渲染器只要在 `public()` 里给 `rules` 字符串即可获得完整的本局规则展示（见 `checkers.py`、`battleship.py`、`mastermind.py`）；不要在该弹窗里发 action 或暴露私有状态。关闭后焦点回到实际触发按钮（`helpReturnFocus`），找不到才回退「更多」summary。
+- **玩法说明**：`app.js` 的 `HELP_NOTES` 在 0.35.0 为 `battleship`、`mastermind`、`nonogram`、`checkers`、`gomoku`、`idiom_wordle` 共 6 款；0.36.0 新增 `ultimate_ttt` 后共 7 款提供手写要点，其余 25 款在局中回退到卡片 `description` + 本局规则。入口：欢迎页与 PvP/party 大厅的 `#welcome-help`（大厅旁观者/occupied 不显示；只显示简介+要点，**不显示本局规则**）、对局中 `#room-help-top`「? 说明」与 `更多 → 玩法说明`（`#room-help`）。`openHelp()` 的规则文本只在真实 live/finished 房间读取 `view.rules`（没有时取本局最长的一条规则消息，截断 2400 字）；大厅 `phase="invite"` 不带规则文本，避免误用 `previous` 的上一局规则。渲染器只要在 `public()` 里给 `rules` 字符串即可获得完整的本局规则展示（见 `checkers.py`、`battleship.py`、`mastermind.py`、`ultimate_ttt.py`）；不要在该弹窗里发 action 或暴露私有状态。关闭后焦点回到实际触发按钮（`helpReturnFocus`），找不到才回退「更多」summary。
 - **声音与触感**：`web/feedback.js` 在 `app.js` 里创建一次，监听 `renderPlay` 的房间/视图签名变化：新局 `open`、视图变化按 `last_move.captured`/`last_event.type === "hint"` 区分 `capture`/`hint`/`move`、轮到人类 `turn`、终局按 outcome 播 `win/lose/draw`、请求错误 `error`；点击按钮轻点 `tap`。所有音色由 WebAudio 现场合成，无资源文件、无网络请求；`navigator.vibrate` 不可用时静默忽略。设置以 `localStorage["play-together-experience"]`（默认 `{sound:true,haptics:true}`）持久在当前浏览器；入口为顶栏 `#experience-toggle` 与游戏库 `#library-experience`，对话框 `#experience-dialog`。游戏模块不需要也不应该自己再接入音效层。
 - **停局与确认**：`#abandon-dialog` 的取消/Esc 不提交任何操作；只有 `returnValue === "abandon"` 才 `send("stop")`。`#switch-dialog` 标题会带当前与目标玩法名并说明不保存进度。服务端权限与状态机不变（直接调 API 仍按原契约处理 `stop`）。
 - **对局手账（0.35.0）**：`Target.game_history` 是按玩家的有界手账（`HISTORY_LIMIT=30`），条目字段 `{game, mode, result, outcome, time, players}`；`mode ∈ solo/pvp/party`、`result ∈ win/loss/draw/completed`。`PlayState.record_history(target, room, now)` 仅在 `record_result` 返回 `counted` 后调用：PvP 按每席视角镜像（`user_won`→席 0 `win`、席 1 `loss`；`bot_won` 反之；和棋各 `draw`），party 每个入座 seat 各一条（`players` = 入座数），solo 只写 `room.player_id`；旁观/共享票、`stopped`、未知 outcome 不写，同一局只写一次。`WebService.snapshot(access)` 顶层返回 `game_history`（`WebService.history_for(access)` 仅按该 `player_id` 合并同一原聊天会话的 target，排序取最新 30 条）；`clear_records` 同时清该玩家当前会话的手账。前端 `app.js` 把 `value.game_history || []` 传给 `library.update(..., game_history)`，`game-picker.js` 再清洗并在库头 `#library-history`「手账」pill/`#history-dialog`（`history.css`）里展示；`history-summary` 汇总胜/负/和/完成，时间用本地时区（今天/昨天/月日/年月日）。新增/修改游戏无需自带手账 UI，只要结果进入 `RECORD_OUTCOMES` 与 `record_result` 即可被记录；只有 `stopped` 语义的结局不会出现。详见 [WEB.md](WEB.md#对局手账)。
+
+### 0.36.0 UI 细节（`ui-polish-036`）
+
+- **触感能力检测**（`feedback.js`）：每次打开弹窗检查 `navigator.vibrate`（`hapticsSupported()`）；不支持时把 `#experience-haptics` 设 `disabled`、不勾选、`aria-disabled=true`，行加 `is-unsupported`，描述改为「当前浏览器或设备不支持震动，此开关已停用」，note 提示音效仍可用；已保存的触感偏好保留但不生效，`setPreference("haptics", true)` 在无能力设备上直接忽略。
+- **320 顶栏对齐**（`style.css`）：≤380 窄屏把 `.topbar-actions { gap: 6px; }` 与按钮内 `gap: 4px` 分开设置，圆形图标钮与文字胶囊的间距/对齐一致。
+- **无 JS 兜底**（`index.html` + `style.css`）：`<noscript>` 内 `.noscript-fallback` 整页卡片，标题「需要浏览器启用 JavaScript 才能开始游戏」、说明与「刷新本页」链接；样式全部在同源 `style.css`（不破坏 CSP），正常启用 JS 时不出现。
+- **游戏库 chips 横滑渐隐**（`library.css`）：窄屏/短横屏的 `.library-chips` 用 `mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 28px), transparent 100%)` 做右缘渐隐，并设 `scroll-padding-inline` 保证键盘焦点不落入渐隐；1366×768 不启用（chips 照常换行）。
+- **帮助弹窗滚动提示**（`help.css`）：`.help-scroll` 用 `mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 24px), transparent 100%)` 做底部渐隐提示还有内容；只在内容超出时才可滚动，短内容/1366 原本能完整显示时不引入滚动、不改变原布局。
+- 以上为最终落盘文件的实际实现（`ui_polish_036/REPORT.md` 待出；未写像素测量/未确认测试数字）。
 
 棋类使用 `ai_delay` / `ai_turn` 提供独立 AI 回合，用户提交后先展示棋子，再异步应手；暂停、换局和刷新恢复沿用公共流程。长计算可通过 `asyncio.to_thread` 避免阻塞网页与聊天。目录可用 category、duration 描述类型和大致局长，不需修改网络协议。
 
@@ -118,6 +129,7 @@ python -m pip install "astrbot==4.29.4" -r requirements.txt
 python -m unittest discover -s tests -v
 python -m unittest tests.test_nonogram tests.test_checkers -v
 python -m unittest tests.test_battleship tests.test_mastermind tests.test_history -v
+python -m unittest tests.test_ultimate_ttt -v
 ```
 
-测试包含真实 SDK 加载、热重载、网页游戏、对话连续性、重复操作、恢复、主动邀请、象棋归档恢复和游戏目录分类。棋类覆盖合法走法、胜负与本地 AI 应手；0.34.0 新增 `tests/test_nonogram.py`（151 项，数织规则、唯一解题库、计时/最佳/提示与投影）与 `tests/test_checkers.py`（100 项，西洋跳棋规则、连跳、AI、PvP/party 语义）；0.35.0 新增 `tests/test_battleship.py`、`tests/test_mastermind.py`（规则、AI/提示/最佳/放弃语义）与 `tests/test_history.py`（手账记录、PvP 镜像、party 同记、上限/清洗/清空）。完整回归与通过数以 QA 报告为准。模型使用可控回复。真实模型质量、微信真机和公网入口需在部署环境验证。
+测试包含真实 SDK 加载、热重载、网页游戏、对话连续性、重复操作、恢复、主动邀请、象棋归档恢复和游戏目录分类。棋类覆盖合法走法、胜负与本地 AI 应手；0.34.0 新增 `tests/test_nonogram.py`（151 项，数织规则、唯一解题库、计时/最佳/提示与投影）与 `tests/test_checkers.py`（100 项，西洋跳棋规则、连跳、AI、PvP/party 语义）；0.35.0 新增 `tests/test_battleship.py`、`tests/test_mastermind.py`（规则、AI/提示/最佳/放弃语义）与 `tests/test_history.py`（手账记录、PvP 镜像、party 同记、上限/清洗/清空）；0.36.0 新增 `tests/test_ultimate_ttt.py`（终极井字棋规则、送子/自由选盘、AI/提示、PvP/party、认输/放弃）。完整回归与通过数以 QA 报告为准。模型使用可控回复。真实模型质量、微信真机和公网入口需在部署环境验证。

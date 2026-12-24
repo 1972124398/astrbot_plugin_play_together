@@ -29,6 +29,7 @@ from .slide_puzzle import SlidePuzzleGame
 from .sokoban import SokobanGame
 from .sudoku import SudokuGame
 from .tarot import TarotGame
+from .ultimate_ttt import UltimateTttGame
 from .twentyfour import TwentyFourGame
 from .word_games import IdiomChain, IdiomPicture
 from .xiangqi import XiangqiGame
@@ -52,6 +53,7 @@ NONOGRAM_KEYS = ("nonogram",)
 CHECKERS_KEYS = ("checkers",)
 BATTLESHIP_KEYS = ("battleship",)
 MASTERMIND_KEYS = ("mastermind",)
+ULTIMATE_TTT_KEYS = ("ultimate_ttt",)
 
 
 class NumberGame(Game):
@@ -275,3 +277,4 @@ register_game("nonogram", NonogramGame())
 register_game("checkers", CheckersGame())
 register_game("battleship", BattleshipGame())
 register_game("mastermind", MastermindGame())
+register_game("ultimate_ttt", UltimateTttGame())

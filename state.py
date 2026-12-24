@@ -465,6 +465,7 @@ class PlayState:
     checkers_games_config_migrated: bool = False
     battleship_games_config_migrated: bool = False
     mastermind_games_config_migrated: bool = False
+    ultimate_ttt_games_config_migrated: bool = False
 
     @classmethod
     def from_dict(cls, data):
@@ -483,6 +484,7 @@ class PlayState:
                     "checkers_games_config_migrated",
                     "battleship_games_config_migrated",
                     "mastermind_games_config_migrated",
+                    "ultimate_ttt_games_config_migrated",
                     "workshop_stats"):
             if key in data:
                 setattr(state, key, data[key])

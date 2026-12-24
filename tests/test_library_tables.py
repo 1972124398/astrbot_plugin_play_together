@@ -566,9 +566,9 @@ class LibraryTableTests(unittest.IsolatedAsyncioTestCase):
         games = state["games"]
         pvp_keys = {item["key"] for item in games if item.get("pvp") is True}
         self.assertEqual(pvp_keys, set(self.plugin.pvp_games()))
-        self.assertEqual(len(pvp_keys), 9)
+        self.assertEqual(len(pvp_keys), 10)
         self.assertTrue({"gomoku", "xiangqi", "connect_four", "reversi", "jungle_chess",
-                         "number_bomb", "memory_duel", "dots_boxes", "checkers"} <= pvp_keys)
+                         "number_bomb", "memory_duel", "dots_boxes", "checkers", "ultimate_ttt"} <= pvp_keys)
         self.assertTrue(all(isinstance(item.get("pvp"), bool) for item in games))
         by_key = {item["key"]: item for item in games}
         self.assertFalse(by_key["number"]["pvp"])

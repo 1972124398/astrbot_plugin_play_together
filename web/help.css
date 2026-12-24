@@ -295,3 +295,16 @@
 @media (prefers-reduced-motion: reduce) {
   .help-close, .help-icon { transition: none; }
 }
+
+/* 0.36.0 (F-05) · "there is more below" cue for the scrollable rule sheet.
+   A pure-CSS bottom mask fades the viewport's last 24px while rules continue
+   past the fold (no scroll listener, no layout shift, no overlay to block
+   taps).  The 24px padding-bottom (+ the 10px rule-block margin) keeps the
+   real last text line ~10px above the fade at max scroll — and keeps short
+   content out of the fade entirely — so the final rule stays fully readable
+   without making a 1366×768 rule sheet that used to fit start scrolling. */
+.help-scroll {
+  padding-bottom: 24px;
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 24px), transparent 100%);
+}
