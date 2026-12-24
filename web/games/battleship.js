@@ -875,6 +875,12 @@ export function render(root, room, api) {
     const state = code === ENEMY.MISS ? "miss" : code === ENEMY.HIT ? "hit" : code === ENEMY.SUNK ? "sunk" : "unknown";
     const coord = coordText(row, col);
     const actionable = canFire() && state === "unknown";
+    // The shared shell's syncAvailability() re-enables every button in
+    // #game-view on each refresh unless it carries data-game-disabled="true".
+    // Mark locked cells so tried / off-turn / paused cells stay natively
+    // disabled (not merely aria-disabled) between our paints.
+    if (actionable) node.removeAttribute("data-game-disabled");
+    else node.dataset.gameDisabled = "true";
     node.disabled = !actionable;
     node.tabIndex = actionable && cursor.row === row && cursor.col === col ? 0 : -1;
     node.dataset.state = state;
@@ -900,6 +906,7 @@ export function render(root, room, api) {
     const ship = shipAt(row, col);
     const state = code === MY.SHIP ? "ship" : code === MY.HIT ? "ship-hit" : code === MY.MISS ? "miss" : "unknown";
     const coord = coordText(row, col);
+    node.dataset.gameDisabled = "true";
     node.disabled = true;
     node.tabIndex = -1;
     node.dataset.state = state;

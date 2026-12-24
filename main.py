@@ -126,15 +126,22 @@ class PlayTogether(Star):
         def previous_default(stage):
             """Match the exact default of an older release, ignoring later additions."""
             base = set(GAMES) - additions[stage]
-            allowed = set()
             later = additions[stage + 1:]
-            for mask in range(1 << len(later)):
-                excluded = set()
-                for bit, group in enumerate(later):
-                    if mask & (1 << bit):
-                        excluded |= group
-                allowed.add(frozenset(base - excluded))
-            return frozenset(enabled) in allowed
+            # Linear membership check instead of enumerating every combination
+            # of later additions.  With 19+ addition stages the old 2**n mask
+            # loop made startup take seconds on every initialize (and grew 4×
+            # again when 0.35 added two stages).  The old default was exactly
+            # ``base`` with a whole later group either present or absent:
+            enabled_set = set(enabled)
+            if not enabled_set <= base:
+                return False
+            missing = base - enabled_set
+            later_union = set().union(*later) if later else set()
+            if missing - later_union:
+                return False
+            # A later group must be either fully enabled or fully omitted;
+            # a half-migrated default is not a real previous release.
+            return all(not ((enabled_set & group) and (missing & group)) for group in later)
 
         if not self.state.word_games_config_migrated and previous_default(0):
             index = enabled.index("number") + 1

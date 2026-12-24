@@ -203,9 +203,9 @@
 .battleship::after {
   content: "";
   position: absolute;
-  right: -16%;
-  bottom: -32%;
-  width: 62%;
+  right: 0;
+  bottom: 0;
+  width: 56%;
   aspect-ratio: 1;
   z-index: 0;
   border-radius: 50%;
@@ -1484,10 +1484,25 @@
    title, turn pill, 2x2 HUD, status and last-shot line form a right-hand
    console.  Cells grow from ~28px to ~45px this way.  The compact height
    query above still owns short stages (<= 500px), so the two never fight. */
-/* The root *itself* is the size container, so its own grid switch has to be a
-   viewport media query (container queries cannot style their container). */
-@media (min-width: 1200px) and (min-height: 740px) {
-  .battleship {
+.battleship-deck {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* The root is the size container and the deck inside it carries the actual
+   grid/flex layout.  A container cannot style its own box, so the desktop
+   rail switch lives *inside* the container query below and targets the deck
+   (a descendant).  This keeps the rail in sync with the real height of the
+   stage: a 4-seat party bar or a 1200×740 window falls back to the compact
+   stack instead of auto-placing boards into a rail that has no room. */
+@container battleship (min-width: 1000px) and (min-height: 501px) {
+  .battleship-deck {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(198px, 20%, 242px);
     grid-template-rows: auto auto auto minmax(0, 1fr);
