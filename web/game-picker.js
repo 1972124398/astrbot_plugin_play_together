@@ -47,8 +47,11 @@ const ACHIEVEMENT_DEFAULT_DETAIL = "点选一枚徽章，查看解锁条件与�
 // or removing a game from the catalog never erases history. Category badges
 // need the catalog to map a game key to its `category_id`; a record for a key
 // outside the catalog still counts toward totals but never toward a category.
-// The six multiplayer badges at the end read only the `pvp_*` / `party_*`
+// The six multiplayer badges (v0.32.0) read only the `pvp_*` / `party_*`
 // counters, which older records and older servers simply omit (they read as 0).
+// 0.37.0 appends six collection / long-haul badges that re-use the existing
+// footprint (distinct games, wins by category, total wins, party wins or
+// completions, PvP wins): no new record field, storage or request is involved.
 const ACHIEVEMENTS = [
   {
     id: "first-visit",
@@ -196,6 +199,57 @@ const ACHIEVEMENTS = [
     target: 3,
     description: "在至少 3 款不同游戏的多人模式中留下足迹（多人大桌或多人同乐均可）。",
     measure: footprint => footprint.multiGames,
+  },
+  // Collection / long-haul badges (v0.37.0): appended after the original 18 so
+  // their ids, order, thresholds and copy stay untouched. The list, the
+  // "已解锁 N / 24" counter and the meter all follow the array automatically.
+  {
+    id: "curator",
+    name: "如数家珍",
+    icon: "珍",
+    target: 15,
+    description: "玩过至少 15 款不同的游戏，收藏夹越来越有分量。",
+    measure: footprint => footprint.distinctGames,
+  },
+  {
+    id: "board-master",
+    name: "棋高一着",
+    icon: "匠",
+    target: 10,
+    description: "在棋类对弈中累计赢下 10 局，棋盘上见真章。",
+    measure: footprint => footprint.winsByCategory.get("board") || 0,
+  },
+  {
+    id: "puzzle-master",
+    name: "解谜宗师",
+    icon: "慧",
+    target: 10,
+    description: "在益智挑战中累计赢下 10 局，难题也拦不住你。",
+    measure: footprint => footprint.winsByCategory.get("puzzle") || 0,
+  },
+  {
+    id: "win-legend",
+    name: "百战成钢",
+    icon: "钢",
+    target: 25,
+    description: "累计赢下 25 局游戏，胜利已成了习惯。",
+    measure: footprint => footprint.wins,
+  },
+  {
+    id: "party-devotee",
+    name: "小队中坚",
+    icon: "队",
+    target: 10,
+    description: "在多人同乐中累计获胜或通关 10 场，是队伍里的定心丸。",
+    measure: footprint => footprint.partyWins + footprint.partyCompleted,
+  },
+  {
+    id: "duel-master",
+    name: "大桌王者",
+    icon: "冠",
+    target: 8,
+    description: "在多人大桌累计赢下 8 场对局，牌面十足。",
+    measure: footprint => footprint.pvpWins,
   },
 ];
 

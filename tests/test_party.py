@@ -888,19 +888,19 @@ class PartyTableTests(unittest.IsolatedAsyncioTestCase):
         data, _ = await self.action(c0, "again", "gomoku", body=old_body, expected=409)
         self.assertTrue(data.get("error"))
 
-    async def test_party_accepts_new_pvp_games_and_pvp_list_has_ten(self):
+    async def test_party_accepts_new_pvp_games_and_pvp_list_has_eleven(self):
         expected_pvp = {"gomoku", "xiangqi", "connect_four", "reversi", "jungle_chess",
-                        "number_bomb", "memory_duel", "dots_boxes", "checkers", "ultimate_ttt"}
+                        "number_bomb", "memory_duel", "dots_boxes", "checkers", "ultimate_ttt", "nine_morris"}
         self.assertTrue(expected_pvp.issubset(set(self.plugin.pvp_games())), self.plugin.pvp_games())
-        self.assertEqual(len(self.plugin.pvp_games()), 10)
+        self.assertEqual(len(self.plugin.pvp_games()), 11)
         # Every PvP-facing message is dynamic: 10 names, never the old nine.
         with self.assertRaises(ActionError) as ctx:
             await self.plugin.room_link_multi(self.fixture.event("/play_multi 不存在"), "不存在")
         message = str(ctx.exception)
-        for name in ("五子棋", "中国象棋", "四子棋", "黑白棋", "斗兽棋", "数字炸弹", "记忆对决", "点格棋", "西洋跳棋", "终极井字棋"):
+        for name in ("五子棋", "中国象棋", "四子棋", "黑白棋", "斗兽棋", "数字炸弹", "记忆对决", "点格棋", "西洋跳棋", "终极井字棋", "九子棋"):
             self.assertIn(name, message)
         for game, name in (("number_bomb", "数字炸弹"), ("memory_duel", "记忆对决"),
-                           ("dots_boxes", "点格棋"), ("checkers", "西洋跳棋"), ("ultimate_ttt", "终极井字棋")):
+                           ("dots_boxes", "点格棋"), ("checkers", "西洋跳棋"), ("ultimate_ttt", "终极井字棋"), ("nine_morris", "九子棋")):
             with self.subTest(game=game):
                 message, token, lobby = await self.new_lobby(name)
                 self.assertEqual((lobby.mode, lobby.game, lobby.phase), ("party", game, "invite"))

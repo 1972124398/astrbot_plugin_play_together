@@ -30,6 +30,7 @@ from .sokoban import SokobanGame
 from .sudoku import SudokuGame
 from .tarot import TarotGame
 from .ultimate_ttt import UltimateTttGame
+from .nine_morris import NineMorrisGame
 from .twentyfour import TwentyFourGame
 from .word_games import IdiomChain, IdiomPicture
 from .xiangqi import XiangqiGame
@@ -54,6 +55,7 @@ CHECKERS_KEYS = ("checkers",)
 BATTLESHIP_KEYS = ("battleship",)
 MASTERMIND_KEYS = ("mastermind",)
 ULTIMATE_TTT_KEYS = ("ultimate_ttt",)
+NINE_MORRIS_KEYS = ("nine_morris",)
 
 
 class NumberGame(Game):
@@ -278,3 +280,4 @@ register_game("checkers", CheckersGame())
 register_game("battleship", BattleshipGame())
 register_game("mastermind", MastermindGame())
 register_game("ultimate_ttt", UltimateTttGame())
+register_game("nine_morris", NineMorrisGame())

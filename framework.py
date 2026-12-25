@@ -18,7 +18,7 @@ class ActionError(ValueError):
 # this with the enabled/registered games, so names registered later (or not
 # available in an older config) are simply skipped instead of crashing.
 PVP_GAMES = ("gomoku", "xiangqi", "connect_four", "reversi", "jungle_chess",
-  "number_bomb", "memory_duel", "dots_boxes", "checkers", "ultimate_ttt")
+  "number_bomb", "memory_duel", "dots_boxes", "checkers", "ultimate_ttt", "nine_morris")
 PVP_RESULTS = {"user_won", "bot_won", "draw"}
 PVP_DONE = PVP_RESULTS | {"stopped"}
 

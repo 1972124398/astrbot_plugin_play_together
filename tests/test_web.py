@@ -1197,7 +1197,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
                      "dots_boxes_games_config_migrated", "idiom_wordle_games_config_migrated",
                      "nonogram_games_config_migrated", "checkers_games_config_migrated",
                      "battleship_games_config_migrated", "mastermind_games_config_migrated",
-                     "ultimate_ttt_games_config_migrated")
+                     "ultimate_ttt_games_config_migrated", "nine_morris_games_config_migrated")
         for flag in new_flags:
             self.assertFalse(getattr(self.plugin.state, flag), flag)
         # The previous default ended at hanoi; the 0.31–0.35 games are appended
@@ -1206,7 +1206,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.plugin.config["games"] = [key for key in GAMES
                                        if key not in ("number_bomb", "memory_duel", "dots_boxes",
                                                       "idiom_wordle", "nonogram", "checkers",
-                                                      "battleship", "mastermind", "ultimate_ttt")]
+                                                      "battleship", "mastermind", "ultimate_ttt", "nine_morris")]
         await self.plugin.migrate_game_settings()
         migrated = self.plugin.config["games"]
         self.assertEqual(set(migrated), set(GAMES))
@@ -1219,6 +1219,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(migrated.index("battleship"), migrated.index("checkers") + 1)
         self.assertEqual(migrated.index("mastermind"), migrated.index("battleship") + 1)
         self.assertEqual(migrated.index("ultimate_ttt"), migrated.index("mastermind") + 1)
+        self.assertEqual(migrated.index("nine_morris"), migrated.index("ultimate_ttt") + 1)
         for flag in new_flags:
             self.assertTrue(getattr(self.plugin.state, flag), flag)
 
@@ -1234,33 +1235,33 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         # A default that already had number_bomb + memory_duel adds the rest.
         for flag in new_flags:
             setattr(self.plugin.state, flag, False)
-        self.plugin.config["games"] = [key for key in GAMES if key not in ("dots_boxes", "idiom_wordle", "nonogram", "checkers", "battleship", "mastermind", "ultimate_ttt")]
+        self.plugin.config["games"] = [key for key in GAMES if key not in ("dots_boxes", "idiom_wordle", "nonogram", "checkers", "battleship", "mastermind", "ultimate_ttt", "nine_morris")]
         await self.plugin.migrate_game_settings()
         self.assertEqual(self.plugin.config["games"], list(GAMES))
 
         # One that already had number_bomb but not memory_duel gains the rest in order.
         for flag in new_flags:
             setattr(self.plugin.state, flag, False)
-        self.plugin.config["games"] = [key for key in GAMES if key not in ("memory_duel", "dots_boxes", "idiom_wordle", "nonogram", "checkers", "battleship", "mastermind", "ultimate_ttt")]
+        self.plugin.config["games"] = [key for key in GAMES if key not in ("memory_duel", "dots_boxes", "idiom_wordle", "nonogram", "checkers", "battleship", "mastermind", "ultimate_ttt", "nine_morris")]
         await self.plugin.migrate_game_settings()
         self.assertEqual(self.plugin.config["games"], list(GAMES))
 
         # A default that already had dots_boxes gains the later games in order.
         for flag in new_flags:
             setattr(self.plugin.state, flag, False)
-        self.plugin.config["games"] = [key for key in GAMES if key not in ("idiom_wordle", "nonogram", "checkers", "battleship", "mastermind", "ultimate_ttt")]
+        self.plugin.config["games"] = [key for key in GAMES if key not in ("idiom_wordle", "nonogram", "checkers", "battleship", "mastermind", "ultimate_ttt", "nine_morris")]
         await self.plugin.migrate_game_settings()
         self.assertEqual(self.plugin.config["games"], list(GAMES))
         # A 0.33 default (already has idiom_wordle) only gains nonogram + checkers + 0.35 additions.
         for flag in new_flags:
             setattr(self.plugin.state, flag, False)
-        self.plugin.config["games"] = [key for key in GAMES if key not in ("nonogram", "checkers", "battleship", "mastermind", "ultimate_ttt")]
+        self.plugin.config["games"] = [key for key in GAMES if key not in ("nonogram", "checkers", "battleship", "mastermind", "ultimate_ttt", "nine_morris")]
         await self.plugin.migrate_game_settings()
         self.assertEqual(self.plugin.config["games"], list(GAMES))
         # A 0.34 default (already has nonogram + checkers) only gains battleship + mastermind.
         for flag in new_flags:
             setattr(self.plugin.state, flag, False)
-        self.plugin.config["games"] = [key for key in GAMES if key not in ("battleship", "mastermind", "ultimate_ttt")]
+        self.plugin.config["games"] = [key for key in GAMES if key not in ("battleship", "mastermind", "ultimate_ttt", "nine_morris")]
         await self.plugin.migrate_game_settings()
         self.assertEqual(self.plugin.config["games"], list(GAMES))
         for flag in new_flags:
@@ -2021,7 +2022,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
                                       "xiangqi", "connect_four", "reversi",
                                       "coin_cast", "fortune", "blackjack", "hanoi", "number_bomb", "memory_duel",
                                       "dots_boxes", "idiom_wordle", "nonogram", "checkers", "battleship", "mastermind",
-                                      "ultimate_ttt"})
+                                      "ultimate_ttt", "nine_morris"})
         self.assertEqual(games["gomoku"]["category_id"], games["xiangqi"]["category_id"])
         self.assertEqual(games["connect_four"]["category_id"], games["gomoku"]["category_id"])
         self.assertEqual(games["reversi"]["category_id"], games["gomoku"]["category_id"])
@@ -2055,6 +2056,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("海战棋", games["battleship"]["aliases"])
         self.assertIn("猜珠", games["mastermind"]["aliases"])
         self.assertIn("终极井字棋", games["ultimate_ttt"]["aliases"])
+        self.assertIn("九子棋", games["nine_morris"]["aliases"])
         self.assertEqual(games["number_bomb"]["category_id"], games["blackjack"]["category_id"])
         self.assertEqual(games["memory_duel"]["category_id"], "puzzle")
         self.assertEqual(games["dots_boxes"]["category_id"], games["gomoku"]["category_id"])
@@ -2070,6 +2072,9 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(games["ultimate_ttt"]["category_id"], games["gomoku"]["category_id"])
         self.assertTrue(games["ultimate_ttt"]["pvp"])
         self.assertEqual(games["ultimate_ttt"]["icon"], "九")
+        self.assertEqual(games["nine_morris"]["category_id"], games["gomoku"]["category_id"])
+        self.assertTrue(games["nine_morris"]["pvp"])
+        self.assertEqual(games["nine_morris"]["icon"], "子")
         self.assertIn("四子棋", games["connect_four"]["aliases"])
         self.assertIn("黑白棋", games["reversi"]["aliases"])
         self.assertIn("象棋", games["xiangqi"]["aliases"])

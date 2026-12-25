@@ -1,0 +1,1077 @@
+/* 九子棋 — Nine Men's Morris renderer styles.
+   Scoped under .nine-morris / .nm-* / .morris-* (plus :has(.nine-morris)
+   room-shell tweaks).  No external fonts, images or CDNs.
+   Palette: warm paper room around a deep lacquered-green board with brass
+   inlaid rings and spokes; celadon 青子 and cinnabar 朱子 with ring / diamond
+   facets; red warning rings for removable stones, gold glow for mills. */
+
+.nine-morris {
+  --nm-ink: #17352f;
+  --nm-ink-soft: #526a5f;
+  --nm-paper: #f8f2e2;
+  --nm-gold: #e4bb74;
+  --nm-gold-bright: #ffe4aa;
+  --nm-gold-deep: #9c6f32;
+  --nm-qing: #8fe6cd;
+  --nm-qing-deep: #1e7164;
+  --nm-zhu: #ff9b76;
+  --nm-zhu-deep: #a93a22;
+  --nm-lacquer-1: #16433c;
+  --nm-lacquer-2: #0a2423;
+  --nm-danger: #ff7a5c;
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  container-type: size;
+  container-name: nm-stage;
+  isolation: isolate;
+  color: var(--nm-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nine-morris *,
+.nine-morris *::before,
+.nine-morris *::after { box-sizing: border-box; }
+.nine-morris [hidden] { display: none !important; }
+.nine-morris button { font: inherit; color: inherit; }
+.nine-morris p { margin: 0; }
+
+/* ------------------------------------------------------------------ layout */
+.nm-layout {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  width: 100%;
+  max-width: 68rem;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "side" "board";
+  gap: 4px;
+  padding: 5px;
+  overflow: hidden;
+  border: 1px solid #e0d6ba;
+  border-radius: 15px;
+  color: var(--nm-ink);
+  background:
+    radial-gradient(92% 120% at 96% -12%, rgba(214, 164, 92, 0.26), transparent 56%),
+    radial-gradient(88% 110% at 0% 112%, rgba(52, 128, 112, 0.17), transparent 58%),
+    repeating-conic-gradient(from 0deg, rgba(114, 82, 46, 0.028) 0% 25%, transparent 0% 50%) 0 0 / 32px 32px,
+    linear-gradient(155deg, #fbf6e9 0%, #f2f1e2 56%, #e9eddd 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 252, 0.94),
+    inset 0 0 0 5px rgba(255, 253, 245, 0.24),
+    0 6px 22px rgba(43, 58, 42, 0.08);
+}
+
+.nm-layout::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  z-index: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(166, 139, 81, 0.2);
+  pointer-events: none;
+}
+
+.nm-side {
+  grid-area: side;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* -------------------------------------------------------------------- head */
+.nm-head { display: none; min-width: 0; }
+.nm-eyebrow-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.nm-eyebrow {
+  font-size: 9.5px;
+  font-weight: 760;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #8a6a38;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nm-seal {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 6px;
+  background: linear-gradient(160deg, #c34a30, #9a2e1d);
+  color: #ffe7c6;
+  font-family: "STKaiti", "KaiTi", "FangSong", "Songti SC", "SimSun", serif;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: inset 0 0 0 1px rgba(255, 224, 186, 0.5), 0 2px 5px rgba(80, 24, 12, 0.35);
+  transform: rotate(-3deg);
+}
+.nm-title {
+  margin: 0;
+  font-family: "STKaiti", "KaiTi", "FangSong", "Songti SC", "SimSun", serif;
+  font-size: clamp(19px, 2.05cqw, 26px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  color: #123b34;
+  text-wrap: balance;
+}
+.nm-intro {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--nm-ink-soft);
+}
+
+/* ----------------------------------------------------------------- players */
+.nm-players {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  min-width: 0;
+}
+.morris-player {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid #e3dcc8;
+  border-radius: 10px;
+  background: linear-gradient(160deg, rgba(255, 254, 248, 0.94), rgba(247, 244, 232, 0.9));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 5px -3px rgba(44, 58, 42, 0.2);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.morris-player.is-me { border-color: #d8c48e; }
+.morris-player.is-turn {
+  border-color: #b9863a;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(228, 187, 116, 0.28), transparent 62%),
+    linear-gradient(160deg, #fffdf5, #fbf4e0);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(228, 187, 116, 0.35), 0 4px 12px -6px rgba(120, 86, 34, 0.45);
+}
+.morris-player.is-turn[data-seat="0"] { border-color: #4f9d8b; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(95, 170, 150, 0.35), 0 4px 12px -6px rgba(24, 92, 80, 0.4); }
+.morris-player.is-turn[data-seat="1"] { border-color: #c1694c; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(200, 110, 80, 0.3), 0 4px 12px -6px rgba(130, 52, 26, 0.4); }
+.morris-player.is-winner { background: linear-gradient(160deg, #fff8e4, #fbeecb); border-color: #c79a4a; }
+.morris-player.is-loser { opacity: 0.72; }
+
+.morris-emblem {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 26%, #3a7f70, #163e37 74%);
+  box-shadow: inset 0 0 0 1px rgba(255, 233, 190, 0.45), inset 0 0 0 3px rgba(7, 28, 26, 0.4), 0 2px 5px rgba(12, 40, 34, 0.35);
+}
+.morris-emblem.is-zhu {
+  background: radial-gradient(circle at 32% 26%, #b6492f, #5e1a10 74%);
+  box-shadow: inset 0 0 0 1px rgba(255, 226, 186, 0.45), inset 0 0 0 3px rgba(44, 10, 6, 0.42), 0 2px 5px rgba(70, 20, 10, 0.35);
+}
+.morris-emblem-stone {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-family: "STKaiti", "KaiTi", "Songti SC", "SimSun", serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.morris-emblem.is-qing .morris-emblem-stone {
+  background: radial-gradient(circle at 34% 28%, #f2fff8, #a8e8d2 26%, #5bbb9f 55%, #2d7d6e 84%, #174a43);
+  color: #12453e;
+  box-shadow: inset -1px -2px 3px rgba(4, 42, 34, 0.55), inset 1px 1px 2px rgba(255, 255, 255, 0.6);
+}
+.morris-emblem.is-zhu .morris-emblem-stone {
+  background: radial-gradient(circle at 34% 28%, #ffe2d3, #ff9f80 24%, #df5a3d 55%, #962b1b 84%, #51140d);
+  color: #fff2e2;
+  box-shadow: inset -1px -2px 3px rgba(58, 12, 6, 0.55), inset 1px 1px 2px rgba(255, 240, 220, 0.55);
+}
+
+.morris-player-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.morris-player-name-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.morris-player-name {
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 740;
+  line-height: 1.25;
+  color: #193c35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.morris-player-you {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #1f5a4c;
+  color: #fff6e2;
+  font-size: 8px;
+  line-height: 1.55;
+  font-weight: 700;
+}
+.morris-player-tag {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: #eef2e7;
+  color: #4e665a;
+  font-size: 8.5px;
+  line-height: 1.5;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.morris-player-tag[data-tag="该你了"] { background: #1f5a4c; color: #fff5df; }
+.morris-player[data-seat="1"] .morris-player-tag[data-tag="该你了"] { background: #a3412a; color: #fff2e4; }
+.morris-player-tag[data-tag="胜"] { background: #b8862f; color: #fff8e6; }
+.morris-player-tag[data-tag="负"] { background: #e9e3d2; color: #7a6a52; }
+.morris-player-tag[data-tag="和"] { background: #d9e4dc; color: #3b5c50; }
+.morris-player-tag[data-tag="—"] { background: #ece7dc; color: #81796a; }
+.morris-player-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1px 6px;
+  min-width: 0;
+  font-size: 9.5px;
+  line-height: 1.35;
+  color: #65786c;
+}
+.morris-player-side { white-space: nowrap; }
+.nine-morris .morris-player-meta .morris-player-side { display: none; }
+.morris-player-counts { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; white-space: nowrap; }
+.morris-count-dot { opacity: 0.5; }
+.morris-remaining strong, .morris-onboard strong { color: #234f44; font-weight: 780; font-size: 10px; }
+
+/* ---------------------------------------------------------------- turnbox */
+.nm-turnbox {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 7px;
+  border: 1px solid #e2dcc8;
+  border-radius: 10px;
+  background: linear-gradient(170deg, rgba(255, 253, 245, 0.92), rgba(245, 243, 231, 0.86));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.nm-turnhead { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.morris-phase {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #1d4e43, #123b34);
+  color: #ffe7b8;
+  font-size: 9.5px;
+  font-weight: 760;
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.22), 0 1px 3px rgba(16, 44, 38, 0.3);
+}
+.morris-phase::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffd98d;
+  box-shadow: 0 0 5px rgba(255, 214, 130, 0.85);
+}
+.morris-phase[data-phase="remove"] { background: linear-gradient(180deg, #b8462c, #8e2c1a); color: #fff2e2; }
+.morris-phase[data-phase="remove"]::before { background: #fff2cf; }
+.nm-phase-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: #7b6a4f;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.morris-quiet {
+  display: none;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+  color: #7b6a4f;
+  font-size: 9px;
+  white-space: nowrap;
+}
+.morris-quiet[data-near="true"] { color: #a9482d; font-weight: 700; }
+.morris-quiet-track {
+  display: inline-block;
+  width: 34px;
+  height: 4px;
+  border-radius: 999px;
+  background: #e5dfcd;
+  overflow: hidden;
+}
+.morris-quiet-bar {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #6da99a, #c89a52);
+  transition: width 0.25s ease;
+}
+.morris-quiet[data-near="true"] .morris-quiet-bar { background: linear-gradient(90deg, #d8945a, #c34a30); }
+
+.morris-active-label {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: 7px;
+  background: #edf1e4;
+  color: #2c594c;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.morris-active-label:empty { display: none; }
+.morris-status {
+  min-height: 1.4em;
+  font-size: 11px;
+  line-height: 1.38;
+  font-weight: 560;
+  color: #2c473e;
+  overflow-wrap: anywhere;
+}
+.morris-status[data-tone="notice"] { color: #8d3c26; font-weight: 700; }
+.morris-status[data-tone="result"] { color: #174c40; font-weight: 720; }
+.morris-status[data-tone="paused"] { color: #7b5a2a; font-weight: 700; }
+.morris-status[data-tone="spectating"] { color: #5e7166; }
+.nm-last {
+  display: none;
+  font-size: 9.5px;
+  line-height: 1.45;
+  color: #7c8a7c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ----------------------------------------------------------------- legend */
+.morris-legend {
+  display: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  min-width: 0;
+  font-size: 9.5px;
+  line-height: 1.5;
+  color: #6d7c6d;
+}
+.morris-legend-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.morris-legend-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  border-radius: 50%;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+}
+.morris-legend-mark.is-qing { background: radial-gradient(circle at 35% 28%, #f0fff8, #a8e8d2 28%, #58b89c 62%, #23685c); color: #12453e; }
+.morris-legend-mark.is-zhu { background: radial-gradient(circle at 35% 28%, #ffe6d8, #ff9f80 26%, #d95236 64%, #83251a); color: #fff3e4; }
+.morris-legend-mark.is-target { background: transparent; border: 1.5px solid #c79a4a; color: #a97a37; box-shadow: 0 0 5px rgba(228, 187, 116, 0.55); }
+.morris-legend-mark.is-removable { background: rgba(180, 60, 38, 0.12); border: 1.5px solid #c34a30; color: #a93a22; }
+.morris-legend-mark.is-mill { background: transparent; color: #b8862f; font-size: 10px; }
+.nine-morris .nm-tip {
+  display: none;
+  font-size: 9.5px;
+  line-height: 1.6;
+  color: #7d897a;
+}
+.nm-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ------------------------------------------------------------------ board */
+.nm-board-area {
+  grid-area: board;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  container-name: nm-board;
+  overflow: hidden;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.nm-board-stage {
+  position: relative;
+  width: min(calc(100cqw - 10px), calc(100cqh - 10px), 36rem);
+  aspect-ratio: 1;
+}
+.morris-board {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border: 1px solid #35675c;
+  border-radius: clamp(12px, 3.4cqw, 24px);
+  background:
+    radial-gradient(105% 88% at 14% 0%, rgba(70, 146, 123, 0.42), transparent 60%),
+    radial-gradient(95% 100% at 100% 100%, rgba(158, 62, 42, 0.32), transparent 60%),
+    repeating-linear-gradient(45deg, rgba(255, 226, 170, 0.036) 0 1.5px, transparent 1.5px 15px),
+    repeating-linear-gradient(-45deg, rgba(255, 226, 170, 0.028) 0 1.5px, transparent 1.5px 15px),
+    linear-gradient(155deg, #173f39 0%, #0e2d2b 42%, #081d1e 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 196, 0.32),
+    inset 0 0 0 3px rgba(6, 24, 24, 0.55),
+    inset 0 0 0 4px rgba(222, 183, 116, 0.32),
+    inset 0 0 48px rgba(0, 10, 10, 0.62),
+    0 0 0 1px rgba(8, 24, 22, 0.9),
+    0 0 0 4px #0b2321,
+    0 0 0 5px rgba(223, 185, 120, 0.5),
+    0 16px 32px -14px rgba(12, 28, 24, 0.7),
+    0 6px 14px -6px rgba(12, 28, 24, 0.5);
+  touch-action: manipulation;
+}
+.morris-board::before {
+  content: "";
+  position: absolute;
+  inset: 2.4%;
+  z-index: 0;
+  border-radius: clamp(7px, 1.8cqw, 15px);
+  border: 1px solid rgba(238, 204, 139, 0.2);
+  pointer-events: none;
+}
+.morris-board::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(76% 48% at 28% -4%, rgba(255, 250, 226, 0.14), transparent 68%),
+    radial-gradient(60% 50% at 100% 108%, rgba(0, 0, 0, 0.28), transparent 70%);
+  pointer-events: none;
+}
+.morris-watermark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 0;
+  transform: translate(-50%, -50%);
+  font-family: "STKaiti", "KaiTi", "FangSong", "Songti SC", "SimSun", serif;
+  font-size: clamp(38px, 15cqw, 112px);
+  font-weight: 700;
+  line-height: 1;
+  color: rgba(235, 197, 128, 0.08);
+  text-shadow: 0 0 22px rgba(255, 210, 130, 0.08);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ------------------------------------------------------------------- svg */
+.morris-lines {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.morris-frame { fill: none; stroke: rgba(228, 187, 116, 0.2); stroke-width: 1.4; }
+.morris-edge {
+  fill: none;
+  stroke: rgba(233, 196, 128, 0.62);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55));
+  transition: stroke 0.22s ease, stroke-width 0.22s ease, filter 0.22s ease;
+}
+.morris-edge.is-outer { stroke: rgba(247, 215, 152, 0.84); stroke-width: 3.1; }
+.morris-edge.is-mill-qing {
+  stroke: #a9ffe0;
+  stroke-width: 3.7;
+  filter: drop-shadow(0 0 4px rgba(120, 255, 215, 0.92)) drop-shadow(0 0 9px rgba(100, 240, 200, 0.55));
+}
+.morris-edge.is-mill-zhu {
+  stroke: #ffc386;
+  stroke-width: 3.7;
+  filter: drop-shadow(0 0 4px rgba(255, 170, 100, 0.92)) drop-shadow(0 0 9px rgba(255, 140, 80, 0.55));
+}
+
+/* ----------------------------------------------------------------- points */
+.morris-point {
+  position: absolute;
+  z-index: 2;
+  width: 13.8%;
+  aspect-ratio: 1;
+  min-width: 24px;
+  min-height: 24px;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  color: inherit;
+  cursor: default;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform 0.16s ease;
+}
+.morris-point:focus { outline: none; }
+.morris-point:focus-visible { outline: 2px solid #ffe6a8; outline-offset: 1px; }
+.morris-point.is-target,
+.morris-point.is-movable { cursor: pointer; }
+
+.morris-socket {
+  position: absolute;
+  z-index: 1;
+  width: 21%;
+  height: 21%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #fff0c4, #d4a65c 48%, #8a6129 100%);
+  box-shadow: 0 0 0 1px rgba(18, 10, 2, 0.55), 0 1px 2px rgba(0, 0, 0, 0.65), 0 0 5px rgba(255, 210, 130, 0.35);
+  opacity: 0.62;
+  transition: transform 0.16s ease, opacity 0.16s ease, box-shadow 0.16s ease, width 0.16s ease, height 0.16s ease;
+  pointer-events: none;
+}
+.morris-point[data-state="empty"]:not(.is-target) .morris-socket { opacity: 0.48; width: 19%; height: 19%; }
+.morris-point[data-state="empty"].is-target .morris-socket {
+  opacity: 1;
+  width: 27%;
+  height: 27%;
+  background: radial-gradient(circle at 38% 32%, #fffbe6, #ffe2a0 45%, #d3a254 100%);
+  box-shadow: 0 0 0 1px rgba(255, 240, 200, 0.9), 0 0 10px rgba(255, 214, 130, 0.9), 0 0 18px rgba(255, 196, 100, 0.5);
+}
+.morris-point:not([data-state="empty"]) .morris-socket { display: none; }
+
+.morris-stone {
+  position: absolute;
+  z-index: 2;
+  width: 72%;
+  height: 72%;
+  border-radius: 50%;
+  display: none;
+  place-items: center;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+  will-change: transform;
+}
+.morris-point[data-state="qing"] .morris-stone,
+.morris-point[data-state="zhu"] .morris-stone { display: grid; }
+.morris-point[data-state="qing"] .morris-stone {
+  border: 1px solid rgba(215, 255, 240, 0.72);
+  background:
+    radial-gradient(circle at 60% 76%, rgba(13, 68, 58, 0.55), transparent 48%),
+    radial-gradient(circle at 34% 27%, #f4fff9 0%, #c4f3e1 18%, #86d8be 40%, #4aa98f 62%, #267566 82%, #164a43 100%);
+  box-shadow:
+    inset -2px -3px 5px rgba(4, 42, 34, 0.62),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.62),
+    0 0 0 1px rgba(4, 30, 26, 0.7),
+    0 3px 5px rgba(0, 0, 0, 0.5);
+}
+.morris-point[data-state="zhu"] .morris-stone {
+  border: 1px solid rgba(255, 224, 190, 0.72);
+  background:
+    radial-gradient(circle at 60% 76%, rgba(70, 14, 8, 0.6), transparent 48%),
+    radial-gradient(circle at 34% 27%, #fff0e2 0%, #ffd0b8 16%, #ff9f7e 36%, #e46342 58%, #a23722 80%, #56160e 100%);
+  box-shadow:
+    inset -2px -3px 5px rgba(52, 10, 6, 0.62),
+    inset 2px 2px 4px rgba(255, 236, 214, 0.62),
+    0 0 0 1px rgba(46, 10, 6, 0.72),
+    0 3px 5px rgba(0, 0, 0, 0.5);
+}
+.morris-stone::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+.morris-point[data-state="qing"] .morris-stone::after {
+  inset: 25%;
+  border-radius: 50%;
+  border: 1px solid rgba(238, 255, 248, 0.6);
+  box-shadow: inset 0 0 4px rgba(255, 255, 255, 0.36), 0 0 3px rgba(6, 40, 34, 0.35);
+}
+.morris-point[data-state="zhu"] .morris-stone::after {
+  inset: 27%;
+  border-radius: 17%;
+  transform: rotate(45deg);
+  border: 1px solid rgba(255, 232, 196, 0.72);
+  background: linear-gradient(135deg, rgba(255, 238, 212, 0.34), rgba(120, 20, 10, 0.16));
+  box-shadow: 0 0 3px rgba(64, 14, 8, 0.4);
+}
+.morris-glyph {
+  position: relative;
+  z-index: 2;
+  font-family: "STKaiti", "KaiTi", "Songti SC", "SimSun", serif;
+  font-size: clamp(8px, 2cqw, 13px);
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+}
+.morris-point[data-state="qing"] .morris-glyph { color: rgba(9, 48, 41, 0.82); text-shadow: 0 1px 0 rgba(255, 255, 255, 0.38); }
+.morris-point[data-state="zhu"] .morris-glyph { color: rgba(255, 243, 224, 0.94); text-shadow: 0 1px 1px rgba(70, 16, 8, 0.6); }
+
+/* rings / halos drawn above the stone */
+.morris-point::before {
+  content: "";
+  position: absolute;
+  inset: 4%;
+  z-index: 3;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.morris-point.is-target::before {
+  opacity: 1;
+  border: 1.5px solid rgba(255, 231, 178, 0.92);
+  box-shadow: 0 0 12px rgba(255, 208, 112, 0.58), inset 0 0 10px rgba(255, 222, 150, 0.22);
+  animation: nm-breathe 2.4s ease-in-out infinite;
+}
+.morris-point.is-removable::before {
+  opacity: 1;
+  border: 2px solid var(--nm-danger);
+  box-shadow: 0 0 15px rgba(255, 96, 64, 0.82), inset 0 0 8px rgba(255, 120, 90, 0.26);
+  animation: nm-danger 1.8s ease-in-out infinite;
+}
+.morris-point.is-selected::before {
+  opacity: 1;
+  border: 2px solid #ffe9b6;
+  box-shadow: 0 0 0 2px rgba(255, 224, 160, 0.26), 0 0 20px rgba(255, 212, 122, 0.82);
+}
+.morris-point.is-movable:not(.is-selected)::before {
+  opacity: 1;
+  border: 1px dashed rgba(255, 230, 178, 0.64);
+  animation: nm-halo 2.8s ease-in-out infinite;
+}
+.morris-point.is-movable:not(.is-selected) .morris-stone {
+  filter: drop-shadow(0 0 5px rgba(255, 218, 140, 0.5));
+}
+.morris-point.is-selected .morris-stone {
+  transform: translateY(-7%) scale(1.07);
+  filter: drop-shadow(0 6px 7px rgba(0, 0, 0, 0.52)) drop-shadow(0 0 10px rgba(255, 222, 150, 0.6));
+}
+.morris-point.is-mill .morris-stone {
+  filter: drop-shadow(0 0 6px rgba(255, 216, 136, 0.92)) drop-shadow(0 0 14px rgba(255, 192, 100, 0.55));
+}
+.morris-point.is-mill.is-selected .morris-stone {
+  filter: drop-shadow(0 6px 7px rgba(0, 0, 0, 0.52)) drop-shadow(0 0 8px rgba(255, 222, 150, 0.85)) drop-shadow(0 0 16px rgba(255, 200, 110, 0.65));
+}
+
+.morris-lastmark {
+  position: absolute;
+  top: 2%;
+  right: 7%;
+  z-index: 4;
+  width: 13%;
+  aspect-ratio: 1;
+  transform: rotate(45deg) scale(0.6);
+  border-radius: 1.5px;
+  background: linear-gradient(135deg, #fff6d8, #ffd27a);
+  box-shadow: 0 0 7px rgba(255, 222, 150, 0.95), 0 0 0 1px rgba(120, 70, 16, 0.4);
+  opacity: 0;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  pointer-events: none;
+}
+.morris-point.is-last .morris-lastmark { opacity: 1; transform: rotate(45deg) scale(1); }
+
+@media (hover: hover) {
+  .morris-point.is-target:hover::before {
+    border-color: #fff4d6;
+    box-shadow: 0 0 18px rgba(255, 224, 150, 0.95), inset 0 0 12px rgba(255, 232, 176, 0.35);
+    animation: none;
+  }
+  .morris-point.is-target[data-state="empty"]:hover .morris-socket { transform: scale(1.22); }
+  .morris-point.is-movable:hover .morris-stone { transform: translateY(-4%) scale(1.04); }
+  .morris-point.is-selected:hover .morris-stone { transform: translateY(-8%) scale(1.09); }
+  .morris-point.is-removable:hover .morris-stone { filter: brightness(1.12) drop-shadow(0 0 9px rgba(255, 120, 90, 0.9)); }
+}
+
+/* ----------------------------------------------------------------- banner */
+.morris-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 3.5%;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  max-width: 88%;
+  padding: 7px 18px 8px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(238, 203, 138, 0.58);
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 140% at 50% 0%, rgba(60, 108, 94, 0.55), transparent 64%),
+    linear-gradient(180deg, rgba(11, 32, 30, 0.96), rgba(6, 19, 19, 0.97));
+  color: #fff7e8;
+  text-align: center;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 240, 205, 0.22), 0 0 0 4px rgba(6, 22, 20, 0.32);
+  backdrop-filter: blur(3px);
+  pointer-events: none;
+  animation: nm-banner-in 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.morris-banner[data-status="user_won"] { border-color: rgba(255, 220, 150, 0.78); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 240, 205, 0.3), 0 0 22px rgba(255, 206, 120, 0.24), 0 0 0 4px rgba(6, 22, 20, 0.32); }
+.morris-banner[data-status="bot_won"] { border-color: rgba(255, 170, 130, 0.68); }
+.morris-banner[data-status="stopped"] { border-color: rgba(210, 200, 176, 0.45); background: linear-gradient(180deg, rgba(26, 34, 32, 0.96), rgba(14, 20, 19, 0.97)); }
+.morris-banner-title {
+  font-family: "STKaiti", "KaiTi", "FangSong", "Songti SC", "SimSun", serif;
+  font-size: clamp(15px, 4.2cqw, 24px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  color: #ffe9ba;
+  text-shadow: 0 1px 8px rgba(255, 200, 110, 0.35);
+}
+.morris-banner[data-status="stopped"] .morris-banner-title { color: #e7e0cf; text-shadow: none; }
+.morris-banner-sub {
+  font-size: clamp(8.5px, 2.2cqw, 12px);
+  line-height: 1.5;
+  color: rgba(255, 244, 224, 0.82);
+  letter-spacing: 0.02em;
+}
+
+/* ------------------------------------------------------------- animations */
+@keyframes nm-breathe {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+@keyframes nm-halo {
+  0%, 100% { opacity: 0.42; }
+  50% { opacity: 0.86; }
+}
+@keyframes nm-danger {
+  0%, 100% { opacity: 0.72; box-shadow: 0 0 10px rgba(255, 96, 64, 0.62), inset 0 0 8px rgba(255, 120, 90, 0.2); }
+  50% { opacity: 1; box-shadow: 0 0 20px rgba(255, 104, 70, 0.95), inset 0 0 10px rgba(255, 120, 90, 0.34); }
+}
+@keyframes nm-banner-in {
+  from { opacity: 0; transform: translate(-50%, 8px) scale(0.98); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* ===================================================== narrow phones (base) */
+@container nm-stage (max-width: 39.99rem) {
+  .nm-head { display: none; }
+  .nm-tip { display: none; }
+  .nm-last { display: none; }
+  .nm-players { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .morris-player { padding: 3px 6px; border-radius: 10px; gap: 5px; }
+  .morris-emblem { width: 24px; height: 24px; flex-basis: 24px; }
+  .morris-emblem-stone { width: 17px; height: 17px; font-size: 10px; }
+  .morris-player-name { font-size: 11.5px; }
+  .morris-player-tag { font-size: 8.5px; padding: 1px 4px; }
+  .morris-player-meta { font-size: 9px; gap: 1px 4px; }
+  .morris-player-side { display: none; }
+  .nm-turnbox { padding: 4px 7px; border-radius: 10px; gap: 2px; }
+  .morris-status { font-size: 11px; line-height: 1.38; min-height: 1.4em; }
+  .morris-active-label { font-size: 9.5px; padding: 1px 6px; }
+  .morris-legend { display: none; }
+  .nm-layout { gap: 4px; padding: 5px; border-radius: 14px; }
+  .nm-layout::before { inset: 3px; border-radius: 10px; }
+  .nm-seal { width: 21px; height: 21px; flex-basis: 21px; font-size: 13px; }
+}
+
+@container nm-stage (max-width: 22.5rem) {
+  .morris-player-you { display: none; }
+  .morris-player { padding: 2px 5px; gap: 4px; }
+  .morris-player-name { font-size: 11px; }
+  .morris-emblem { width: 22px; height: 22px; flex-basis: 22px; }
+  .morris-emblem-stone { width: 15px; height: 15px; font-size: 9px; }
+  .morris-player-meta { font-size: 8.5px; gap: 0 3px; }
+  .morris-remaining strong, .morris-onboard strong { font-size: 9.5px; }
+}
+
+@container nm-stage (max-width: 39.99rem) and (max-height: 31rem) {
+  .nm-phase-detail { display: none; }
+  .morris-player { padding: 2px 5px; }
+  .morris-status { min-height: 1.35em; }
+  .nm-layout { gap: 3px; padding: 4px 5px 5px; }
+  .nm-turnbox { padding: 3px 6px; }
+  .nm-board-stage { width: min(calc(100cqw - 8px), calc(100cqh - 8px), 36rem); }
+}
+
+/* ================================================ wide: board + side rail */
+@container nm-stage (min-width: 40rem) {
+  .nm-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(12rem, 21.5cqw, 15rem);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "board side";
+    column-gap: clamp(12px, 2.2cqw, 24px);
+    row-gap: 0;
+    padding: clamp(10px, 1.7cqw, 18px);
+    border-radius: clamp(15px, 2.1cqw, 20px);
+  }
+  .nm-side { justify-content: center; gap: clamp(6px, 1.15cqh, 10px); }
+  .nm-head { display: flex; flex-direction: column; gap: clamp(3px, 0.6cqh, 6px); }
+  .nm-tip { display: block; }
+  .nm-players { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .morris-player { padding: 6px 10px; border-radius: 12px; gap: 8px; }
+  .morris-emblem { width: 30px; height: 30px; flex-basis: 30px; }
+  .morris-emblem-stone { width: 21px; height: 21px; font-size: 12px; }
+  .morris-player-name { font-size: 13.5px; }
+  .morris-player-you { font-size: 9px; padding: 0 5px; }
+  .morris-player-tag { font-size: 9.5px; padding: 1px 6px; }
+  .morris-player-meta { font-size: 10px; gap: 2px 7px; }
+  .nine-morris .morris-player-meta .morris-player-side { display: inline; }
+  .morris-remaining strong, .morris-onboard strong { font-size: 11px; }
+  .nm-turnbox { padding: 8px 11px; border-radius: 12px; gap: 4px; }
+  .nm-turnhead { gap: 7px; }
+  .morris-phase { font-size: 10.5px; padding: 2px 9px; }
+  .nm-phase-detail { font-size: 10px; }
+  .morris-quiet { display: inline-flex; font-size: 9.5px; }
+  .morris-status { font-size: clamp(12.5px, 1.3cqw, 15px); line-height: 1.5; min-height: 2.9em; }
+  .morris-active-label { font-size: 11px; padding: 2px 8px; }
+  .nm-last { display: block; font-size: 10px; }
+  .morris-legend { display: flex; font-size: 10px; gap: 3px 10px; }
+  .nm-tip { font-size: 10px; }
+}
+
+@container nm-stage (min-width: 40rem) and (max-height: 35rem) {
+  .nm-intro, .nm-tip { display: none; }
+  .nm-side { gap: 6px; }
+  .nm-title { font-size: clamp(19px, 1.9cqw, 23px); }
+  .nm-layout { padding: 10px 14px; }
+  .morris-status { min-height: 2.7em; }
+}
+
+@container nm-stage (min-width: 40rem) and (max-height: 30rem) {
+  .nm-last { display: none; }
+  .morris-legend { font-size: 9px; }
+  .morris-status { min-height: 2.65em; }
+  .morris-player { padding: 4px 8px; }
+  .morris-emblem { width: 26px; height: 26px; flex-basis: 26px; }
+  .morris-player-name { font-size: 12.5px; }
+  .morris-player-meta { font-size: 9.5px; }
+}
+
+@container nm-stage (min-width: 40rem) and (max-height: 25rem) {
+  .nm-head { display: none; }
+  .nm-side { justify-content: center; gap: 5px; }
+  .nm-players { gap: 4px; }
+  .morris-player { padding: 3px 7px; }
+  .morris-player-meta .morris-player-side { display: none; }
+  .nm-turnbox { padding: 5px 8px; gap: 2px; }
+  .morris-status { min-height: 2.6em; }
+}
+
+/* ============ short landscape (844×390): board left, slim side rail right.
+   The 21.5rem height cut keeps the compact landscape rules for a 390px-tall
+   phone viewport (stage ≈ 317px) while a desktop 1366×768 finish state
+   (stage ≈ 360px after the result bar appears) keeps its banner subtitle. */
+@container nm-stage (min-width: 24rem) and (max-height: 21.5rem) {
+  .nm-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(8.75rem, 25cqw, 12.5rem);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "board side";
+    column-gap: clamp(8px, 1.7cqw, 14px);
+    row-gap: 0;
+    padding: 7px 10px;
+    border-radius: 16px;
+  }
+  .nm-layout::before { inset: 4px; border-radius: 11px; }
+  .nm-side { justify-content: center; gap: 5px; min-height: 0; }
+  .nm-head, .nm-intro, .nm-tip, .nm-last, .morris-legend { display: none; }
+  .nm-players { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .morris-player { padding: 4px 7px; border-radius: 10px; gap: 5px; }
+  .morris-emblem { width: 21px; height: 21px; flex-basis: 21px; }
+  .morris-emblem-stone { width: 15px; height: 15px; font-size: 9px; }
+  .morris-player-name { font-size: 11.5px; }
+  .morris-player-meta { font-size: 8.5px; gap: 0 4px; }
+  .morris-player-meta .morris-player-side { display: none; }
+  .morris-player-tag { font-size: 8.5px; padding: 1px 4px; }
+  .morris-remaining strong, .morris-onboard strong { font-size: 9.5px; }
+  .nm-turnbox { padding: 4px 7px; border-radius: 10px; gap: 2px; }
+  .morris-phase { font-size: 9.5px; padding: 1px 7px; }
+  .nm-phase-detail { display: none; }
+  .morris-quiet { display: none; }
+  .morris-status { font-size: 10.5px; line-height: 1.36; min-height: 2.7em; }
+  .morris-active-label { font-size: 9px; padding: 1px 6px; }
+  .morris-banner { bottom: 5%; padding: 4px 12px 5px; }
+  .morris-banner-title { font-size: 14px; }
+  .morris-banner-sub { display: none; }
+  .nm-board-stage { width: min(calc(100cqw - 10px), calc(100cqh - 10px), 36rem); }
+}
+
+@container nm-stage (min-width: 24rem) and (max-height: 21rem) {
+  .nm-turnbox { padding: 3px 6px; }
+  .morris-status { font-size: 10px; min-height: 2.6em; }
+  .morris-player { padding: 3px 6px; }
+}
+
+/* ============================================= 844×390 room shell (landscape) */
+@media (min-width: 620px) and (max-height: 510px) {
+  .room-card:has(.nine-morris) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max(125px, 28%);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .room-card:has(.nine-morris) .room-heading { grid-column: 2; grid-row: 1; align-items: stretch; flex-direction: column; }
+  .room-card:has(.nine-morris) .room-title { grid-template-columns: auto minmax(0, 1fr); }
+  .room-card:has(.nine-morris) .phase { grid-column: 2; justify-self: start; }
+  .room-card:has(.nine-morris) .room-tools { justify-content: start; }
+  .room-card:has(.nine-morris) .actions-menu { inset-inline: 0 auto; }
+  .room-card:has(.nine-morris) .game-view { grid-column: 1; grid-row: 1 / -1; min-height: 0; }
+  .room-card:has(.nine-morris) > .multi-bar {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+    padding: 4px 6px;
+    gap: 4px;
+    min-width: 0;
+  }
+  .room-card:has(.nine-morris) .multi-bar .multi-seat { padding: 2px 5px; }
+  .room-card:has(.nine-morris) .multi-bar .multi-seat-name { font-size: 11px; }
+  .room-card:has(.nine-morris) .multi-bar .multi-seat-role { padding: 0 4px; font-size: 9px; }
+  .room-card:has(.nine-morris) .multi-bar .multi-seat-note,
+  .room-card:has(.nine-morris) .multi-bar .multi-seat-turn { font-size: 9px; }
+  .room-card:has(.nine-morris) .multi-seats[data-slots="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+  .room-card:has(.nine-morris) .multi-bar-status { font-size: 10px; line-height: 1.35; text-align: left; }
+  .room-card:has(.nine-morris) .game-controls { grid-column: 2; grid-row: 3; }
+  .room-card:has(.nine-morris) .room-footer { grid-column: 2; grid-row: 4; flex-direction: column; }
+}
+
+/* ===================================================== very small phones 320 */
+@media (max-width: 350px) {
+  .room-card:has(.nine-morris) { padding: 4px; gap: 3px; }
+  .room-card:has(.nine-morris) .nm-layout { padding-left: 3px; padding-right: 3px; }
+  .room-card:has(.nine-morris) .room-heading { padding-bottom: 2px; gap: 2px; }
+  .room-card:has(.nine-morris) .room-heading .disclosure > summary { min-height: 32px; padding-block: 4px; }
+  .room-card:has(.nine-morris) .room-title h1 { font-size: 19px; }
+  .room-card:has(.nine-morris) .room-icon { width: 27px; height: 27px; font-size: 15px; }
+  .room-card:has(.nine-morris) .multi-bar { padding: 3px 4px; gap: 2px; }
+  .room-card:has(.nine-morris) .multi-bar-head,
+  .room-card:has(.nine-morris) .multi-bar-status { display: none; }
+  .room-card:has(.nine-morris) .multi-seats.multi-bar-seats {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 3px;
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
+  .room-card:has(.nine-morris) .multi-bar .multi-seat {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    gap: 2px;
+    padding: 2px 4px;
+  }
+  .room-card:has(.nine-morris) .multi-bar .multi-seat-role,
+  .room-card:has(.nine-morris) .multi-bar .multi-seat-note,
+  .room-card:has(.nine-morris) .multi-bar .multi-seat-turn { display: none; }
+  .room-card:has(.nine-morris) .multi-bar .multi-seat-name {
+    font-size: 10px;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    overflow-wrap: normal;
+  }
+  .room-card:has(.nine-morris) .room-footer { display: none !important; }
+  .room-card:has(.nine-morris) .game-controls .game-input > .primary {
+    width: auto;
+    min-width: 0;
+    min-height: 31px;
+    padding: 4px 14px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  .room-card:has(.nine-morris) .game-controls[data-state="finished"] {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 0;
+    padding: 2px 10px;
+    border-radius: 11px;
+    animation: none;
+  }
+  .room-card:has(.nine-morris) .game-controls[data-state="finished"]::before { display: none; }
+  .room-card:has(.nine-morris) .game-controls[data-state="finished"] .result {
+    gap: 5px;
+    font-size: 12.5px;
+    line-height: 1.25;
+  }
+  .room-card:has(.nine-morris) .game-controls[data-state="finished"] .result::before {
+    width: 18px;
+    font-size: 10px;
+  }
+  .room-card:has(.nine-morris) .game-controls[data-state="finished"] .game-input {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+  .room-card:has(.nine-morris) .game-controls[data-state="finished"] .game-input > .primary {
+    width: auto;
+    min-width: 0;
+    min-height: 26px;
+    padding: 2px 10px;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+}
+
+.game-view:has(.nine-morris) { min-height: 0; }
+
+/* Ultra-short stages: let the board win over the secondary lines. */
+@container nm-stage (max-height: 19rem) {
+  .morris-legend { display: none; }
+  .nm-last { display: none; }
+  .nm-head { display: none; }
+  .morris-status { min-height: 1.35em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nine-morris *,
+  .nine-morris *::before,
+  .nine-morris *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

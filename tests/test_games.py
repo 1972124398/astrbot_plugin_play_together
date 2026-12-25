@@ -148,6 +148,8 @@ class GameTests(unittest.TestCase):
         self.assertEqual(game_key("西洋跳棋"), "checkers")
         self.assertEqual(game_key("终极井字棋"), "ultimate_ttt")
         self.assertEqual(game_key("uttt"), "ultimate_ttt")
+        self.assertEqual(game_key("九子棋"), "nine_morris")
+        self.assertEqual(game_key("nine_morris"), "nine_morris")
         self.assertEqual(choose_game(["number", "fortune"], "number"), "fortune")
 
     def test_idiom_chain_enforces_exact_tail_membership_and_no_reuse(self):

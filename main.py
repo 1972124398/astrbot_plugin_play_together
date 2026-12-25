@@ -21,7 +21,8 @@ from .divination import DIVINATION_KEYS
 from .games import (BATTLESHIP_KEYS, BLACKJACK_KEYS, CHECKERS_KEYS, DOTS_BOXES_KEYS, EXPANSION_KEYS, GAMES,
                     HANOI_KEYS, IDIOM_WORDLE_KEYS, JUNGLE_KEYS, LINK_KEYS, MASTERMIND_KEYS, MEMORY_DUEL_KEYS,
                     NONOGRAM_KEYS, NUMBER_BOMB_KEYS, PUZZLE_KEYS, REVERSI_KEYS, SLIDE_KEYS, SOKOBAN_KEYS,
-                    SUDOKU_KEYS, TWENTYFOUR_KEYS, ULTIMATE_TTT_KEYS, Turn, choose_game, game_key, game_terms)
+                    SUDOKU_KEYS, TWENTYFOUR_KEYS, ULTIMATE_TTT_KEYS, NINE_MORRIS_KEYS,
+                    Turn, choose_game, game_key, game_terms)
 from .framework import ActionError, PVP_GAMES, committed_scene, public_room, pvp_turn_state, room_game
 from .interactive_story import CHAPTER_SYSTEM, INTERACTIVE_STORIES, bounded_int, writing_options, writing_text
 from .interop import CompanionLink, conversation_key, event_kind, human_dialogue, message_text
@@ -121,7 +122,8 @@ class PlayTogether(Star):
                      set(LINK_KEYS), set(JUNGLE_KEYS), set(BLACKJACK_KEYS), set(HANOI_KEYS),
                      set(NUMBER_BOMB_KEYS), set(MEMORY_DUEL_KEYS), set(DOTS_BOXES_KEYS),
                      set(IDIOM_WORDLE_KEYS), set(NONOGRAM_KEYS), set(CHECKERS_KEYS),
-                     set(BATTLESHIP_KEYS), set(MASTERMIND_KEYS), set(ULTIMATE_TTT_KEYS)]
+                     set(BATTLESHIP_KEYS), set(MASTERMIND_KEYS), set(ULTIMATE_TTT_KEYS),
+                     set(NINE_MORRIS_KEYS)]
 
         def previous_default(stage):
             """Match the exact default of an older release, ignoring later additions."""
@@ -310,6 +312,17 @@ class PlayTogether(Star):
                 enabled.insert(enabled.index(anchor) + 1, "ultimate_ttt")
             else:
                 enabled.append("ultimate_ttt")
+        # Stage 21: nine_morris (0.37.0 PvP #11) — appended after ultimate_ttt.
+        if not self.state.nine_morris_games_config_migrated and previous_default(21) and "nine_morris" not in enabled:
+            anchor = ""
+            for candidate in ("ultimate_ttt", "mastermind", "battleship", "checkers"):
+                if candidate in enabled:
+                    anchor = candidate
+                    break
+            if anchor:
+                enabled.insert(enabled.index(anchor) + 1, "nine_morris")
+            else:
+                enabled.append("nine_morris")
         removed_setting = "rps_best_of" in self.config
         self.config.pop("rps_best_of", None)
         if original != enabled or removed_setting:
@@ -338,6 +351,7 @@ class PlayTogether(Star):
         self.state.battleship_games_config_migrated = True
         self.state.mastermind_games_config_migrated = True
         self.state.ultimate_ttt_games_config_migrated = True
+        self.state.nine_morris_games_config_migrated = True
 
     async def initialize(self):
         await configure_model_choices(self.config)

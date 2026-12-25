@@ -1,9 +1,9 @@
-# 多人大桌 / 好友对战（0.30.0；0.31.0 起 7 款，0.32.0 起 8 款，0.34.0 起 9 款，0.36.0 起 10 款 PvP 玩法）
+# 多人大桌 / 好友对战（0.30.0；0.31.0 起 7 款，0.32.0 起 8 款，0.34.0 起 9 款，0.36.0 起 10 款，0.37.0 起 11 款 PvP 玩法）
 
 多人大桌让两位真人共用一张桌子、通过同一条共享链接对弈；打开链接的第三位及之后的朋友进入只读旁观席。
 单人 AI 模式（`/play`、`/play_web`、游戏库）完全保持原样。
 
-支持的玩法（0.36.0 共 **10 款**）：五子棋 `gomoku`、中国象棋 `xiangqi`、四子棋 `connect_four`、黑白棋 `reversi`、斗兽棋 `jungle_chess`、数字炸弹 `number_bomb`、记忆对决 `memory_duel`（0.31.0 新增）、点格棋 `dots_boxes`（0.32.0 新增）、0.34.0 新增的西洋跳棋 `checkers`，以及 0.36.0 新增的终极井字棋 `ultimate_ttt`（`framework.PVP_GAMES`；`pvp_games()` 只列出已注册且已启用的玩法，未注册/停用时自动跳过）。
+支持的玩法（0.37.0 共 **11 款**）：五子棋 `gomoku`、中国象棋 `xiangqi`、四子棋 `connect_four`、黑白棋 `reversi`、斗兽棋 `jungle_chess`、数字炸弹 `number_bomb`、记忆对决 `memory_duel`（0.31.0 新增）、点格棋 `dots_boxes`（0.32.0 新增）、0.34.0 新增的西洋跳棋 `checkers`，0.36.0 新增的终极井字棋 `ultimate_ttt`，以及 0.37.0 新增的九子棋 `nine_morris`（`framework.PVP_GAMES`；`pvp_games()` 只列出已注册且已启用的玩法，未注册/停用时自动跳过）。
 只有已启用且属于以上列表的游戏可以开多人大桌；其他游戏不能选入多人大桌（数织 `nonogram`、海战棋 `battleship`、猜珠 `mastermind` 仅支持单人与多人同乐，不在 PvP 名单中）。
 想和 2–4 位朋友一起玩**任意已启用玩法**（共用人方/同一队），请看 [多人同乐 / 好友协作](PARTY.md)（`/play_party`，与多人大桌互斥、不共用房间）。
 
@@ -310,12 +310,28 @@ python -m unittest discover -s tests -p "test_games.py" -q
 - **帮助弹窗滚动提示**（`help.css`）：`.help-scroll` 在可滚动时底部 24px 渐隐（纯 CSS `mask-image`），提示下面还有规则/页脚；内容不满一屏时不渐隐、不改变原有布局。
 - 以上为最终落盘文件的实际实现（`ui_polish_036/REPORT.md` 待出；未写像素测量/未确认测试数字）。
 
+## 0.37.0：PvP 第 11 款「九子棋」、33 款与 24 枚成就
+
+### A. PvP 第 11 款：九子棋（`nine_morris`，棋类对弈）
+
+- 注册与配置：`framework.PVP_GAMES` 追加 `nine_morris`（**11 款** = 原 10 款 + 九子棋）；`games.py` 注册 `NineMorrisGame` 并导出 `NINE_MORRIS_KEYS=("nine_morris",)`；`_conf_schema.json` 的 `default/options/labels` 末尾追加 `nine_morris`（33/33/33 项、标签「九子棋」）；`main.py` / `state.py` 新增 stage 21 `nine_morris_games_config_migrated`（旧默认在 `ultimate_ttt` 后追加，自定义不动）；`metadata.yaml` 0.37.0。元数据：name/short_name「九子棋」、icon「子」、description「落子成三，提走一子；九子归位后沿线路步步为营。」、board、duration「5–10 分钟」、`web_script="games/nine-morris.js"`、`companion_speech=False`、`controls={"type":"custom","concede_label":"认输","again_label":"再来一局"}`；aliases 含 `nine_morris`/`nine men's morris`/`nine mens morris`/`nine-morris`/`morris`/`nine men morris`/`九子棋`/`九子莫里斯`/`磨坊棋`/`成三棋`。分类：轻松互动 4、文字益智 3、棋类对弈 **9**、益智挑战 12、故事创作 3、传统占卜 2。
+- 规则：7×7 网格上的 **24 个点**（外环 0–7、中环 8–15、内环 16–23；沿环邻居与 4 条辐条连线移动）；双方各 **9 子**，青（`human` / 席 0 / 多人同乐全队）**先手**、朱（`ai` / 席 1）后手。先**摆放** 9 子（轮流在空点落子），成三（16 条磨坊三连线之一）必须立刻提走对方 1 子——**不能提对方已成三的子，除非对方所有在盘棋子都在成三中**；提子是独立动作、提完才换手，同时成两条三线也只提 1 子，对方在盘无子时无需提子直接换手；9 子摆完后进入**行棋**，每步沿相邻点连线走一格到空点，成三同样必须提子。只剩**恰好 3 子**时行棋可**飞**到任意空点（不受相邻限制）。把对方打到 **在盘 + 待放总子数不足 3**，或对方在行棋时**无合法移动**即获胜（`end_reason` ∈ `fewer_than_three`/`no_moves`/`move_limit`/`resigned`/`abandoned`）；**和棋**：行棋阶段双方合计**连续 40 手成功移动**无提子（每方走一步算 1 手，不是 20 回合）；提子成功清零并重计，提子动作本身不计，落子阶段不计，第 40 手成三则先提子（提完清零）不判和。认输计负；「放弃本局」为 `stopped`/`abandoned`，无胜负、不计记录；无最佳成绩、无秒表。
+- PvP 对局：席位 0 执青先手、席位 1 执朱后手；`next` 仍用 `human`=席 0、`ai`=席 1 的规则侧键名（PvP 两席皆真人，不调度 AI）；非法/非回合/终局操作拒绝且不改状态。单人 AI 用本地迭代加深 negamax + alpha-beta（24 点位掩码）+ 启发式（约 0.36 秒/步、提子约 0.12 秒、节点上限 36000，不调用模型）。提示只给当前行动席位建议（不代走/不改盘）；只有当前行动席位可提示或认输。`concede` 为 PvP 当前行动席位认输、对方胜（`user_won`/`bot_won`）；`stop` 任一席位可提交，结果 `stopped`；`restart` 清空重开。结局写入两席总字段与 `pvp_*`，各按席位视角写入手账；`stopped` 不计。`snapshot.games[].pvp` 现有 **11 款**为 true。
+- 建桌与游戏库：`/play_multi 九子棋`、`play_together_turn(action="multi", value="九子棋")`、`create_table(mode="pvp", game="nine_morris")` 均按 `PVP_GAMES`（11 款）接受。双人对战默认 **11 张可开桌卡片**（棋类对弈 9 + 轻松互动 1 + 益智挑战 1）；摘要行「显示全部 33 款」/「仅看可开桌 11 款」，全库 33 张中 **22 张**不可开桌灰卡。多人同乐仍支持全部 **33 款**；`HELP_NOTES` 现有 **8 款**（新增 `nine_morris`），其余 25 款通用规则文本。
+- 测试：新增 `tests/test_nine_morris.py`（规则、成三提子/禁提成三子、飞子、无子可动/少于 3 子、40 手和、AI/提示、PvP/party、认输/放弃）；`tests/test_web.py` 更新 catalog=33、stage 21 迁移/别名分类与 `pvp` 11 款；`tests/test_library_tables.py` / `tests/test_party.py` / `tests/test_games.py` 更新 11 款名单。完整回归与浏览器验收**见 QA 报告**（待最终验收）。
+
+### B. 成就 18 → 24 枚（追加 6 枚）
+
+- 原有 18 枚不变，追加 6 枚（图标：珍、匠、慧、钢、队、冠）：`curator`「如数家珍」玩过 ≥15 款不同游戏（`distinctGames ≥ 15`）；`board-master`「棋高一着」棋类对弈累计 ≥10 胜（`winsByCategory.board ≥ 10`）；`puzzle-master`「解谜宗师」益智挑战累计 ≥10 胜（`winsByCategory.puzzle ≥ 10`）；`win-legend`「百战成钢」累计 ≥25 胜（`wins ≥ 25`）；`party-devotee`「小队中坚」多人同乐获胜或通关 ≥10 场（`partyWins + partyCompleted ≥ 10`）；`duel-master`「大桌王者」多人大桌累计 ≥8 胜（`pvpWins ≥ 8`）。
+- 实现仍在前端 `web/game-picker.js` 的 `ACHIEVEMENTS`：只读取 `snapshot.game_records` 已有的总战绩、分类胜场、`pvp_*`/`party_*` 计数，**不新增服务端字段或 API**；显示「已解锁 N / 24」，进度由当前会话本人战绩实时推导；清空战绩会一并清零全部 24 枚的进度。PvP 的 `pvp_wins`（含九子棋的逐席镜像胜负）会推动「大桌王者」等；多人同乐每个入座席位同记，推动「小队中坚」；九子棋的胜负也计入棋类胜场与总胜场。
+- 测试/验收：成就 UI 的 24 枚计数、6 枚新条件边界与四视口由 QA 浏览器套件验收；完整结果**见 QA 报告**。
+
 ## 已知边界
 - 没有“踢人/换座/中途加入”：两席一旦占定，旁观者不会自动补位；想换人请等本桌结束后重新 `/play_multi`。
 - 共享链接过期后需重新发 `/play_multi`；同一会话已有 PvP 桌时重发只会续发链接，不会另开一桌。
 - 并发占座幂等依赖浏览器发送稳定的 `client`（`web/app.js` 已带）；不执行 JS 的裸 HTTP 客户端请自行带同一个 `client` 才能表达“同一浏览器”。
 - 客户端缺少 `client`/`localStorage` 且禁用 cookie 时退化为每次新 id，这与“不同朋友”无法区分，属浏览器能力边界。
 - PvP 没有语音聊天/语音棋盘；桌边聊天仍是文字（可调用伙伴模型），规则事实不经过模型改写。
-- 旧的单人 `previous` 语义、游戏库排序、`game_records` 上限等均未改动；游戏库「双人对战」的**默认展示**只列可开桌的 10 款（0.36.0 起「显示全部」为 32 款，其中 22 张不可开桌），不改变 `/play_multi`/`create_table` 的 10 款 PvP 能力。
+- 旧的单人 `previous` 语义、游戏库排序、`game_records` 上限等均未改动；游戏库「双人对战」的**默认展示**只列可开桌的 11 款（0.37.0 起「显示全部」为 33 款，其中 22 张不可开桌），不改变 `/play_multi`/`create_table` 的 11 款 PvP 能力。
 - 0.32.0 为按 action id 重放不重复发票，WebAccess.invite_urls 会把最近 40 条已签发的共享票 URL（含随机 token）明文存进本机 play.json；这是本机状态文件、与现有 access/ticket 同级的低安全面。旧桌结束/新桌换 ticket 后不再返回旧 URL；如介意可减少 invite_urls 保留数或重放时改为只回 200 无 URL（当前为体验保留）。
-- 结束后游戏库入口只在 previous 展示时可见，活跃大桌（大厅/进行中/暂停）仍隐藏；旁观结束后可开库看 18 成就但卡片禁用（不能代开新局）。
+- 结束后游戏库入口只在 previous 展示时可见，活跃大桌（大厅/进行中/暂停）仍隐藏；旁观结束后可开库看 24 枚成就但卡片禁用（不能代开新局）。
